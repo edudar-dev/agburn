@@ -19,10 +19,10 @@ codex       | 8d71e0c4 | 11-29 16:03 | 11-29 16:41 |    38m |   $2.87 |   $2.87 
 Requires Python 3.9+ and [Bun](https://bun.sh) (used to run ccusage).
 
 ```bash
-uv tool install git+https://github.com/<owner>/agburn
+uv tool install git+https://github.com/edudar/agburn
 ```
 
-or `pipx install git+https://github.com/<owner>/agburn`.
+or `pipx install git+https://github.com/edudar/agburn`.
 
 ## Usage
 
