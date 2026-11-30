@@ -1,0 +1,80 @@
+# agburn
+
+See where your AI coding-agent spend goes, one row per session.
+
+`agburn` joins cost and token data from [ccusage](https://github.com/ryoppippi/ccusage)
+with session titles and activity times read from each agent's local files. Subagent
+and child sessions are folded into their parent.
+
+Supported agents: **Claude Code**, **Codex CLI**, **Antigravity** (IDE and CLI).
+
+```
+AGENT       | ID       | STARTED     | UPDATED     |    DUR |   TOTAL |    MAIN |   CHILD | KIDS |      IN |    CACHE |     OUT | CACHE% | CHAT NAME
+claude      | 3f9c2a1b | 11-30 09:12 | 11-30 11:40 |  2h28m |  $14.20 |  $11.05 |   $3.15 |   +4 |  210.4k |   18.32M |   96.1k |    99% | Refactor billing export
+codex       | 8d71e0c4 | 11-29 16:03 | 11-29 16:41 |    38m |   $2.87 |   $2.87 |   $0.00 |    0 |   88.0k |    1.21M |   12.5k |    93% | Fix flaky integration test
+```
+
+## Install
+
+Requires Python 3.9+ and [Bun](https://bun.sh) (used to run ccusage).
+
+```bash
+uv tool install git+https://github.com/<owner>/agburn
+```
+
+or `pipx install git+https://github.com/<owner>/agburn`.
+
+## Usage
+
+```bash
+agburn                      # 15 most recent sessions, all agents
+agburn --today              # everything active today
+agburn --since 2026-11-01 -a claude -p   # Claude only, with each session's % share
+agburn --now --watch -i 30  # live view of sessions active since launch
+agburn -f csv > usage.csv   # also: json, jsonl
+```
+
+| Column | Meaning |
+| --- | --- |
+| TOTAL / MAIN / CHILD | Cost of the whole tree / the root session / its subagents |
+| KIDS | Number of child sessions folded in |
+| IN / CACHE / OUT | Uncached input (incl. cache writes) / cache reads / output incl. reasoning |
+| CACHE% | Cache reads as a share of all input |
+
+### Configuration
+
+| Variable | Default | Purpose |
+| --- | --- | --- |
+| `AGBURN_CCUSAGE` | `bunx ccusage@latest` | Command used to run ccusage, e.g. `npx ccusage@<version>` to pin |
+
+## Data sources & privacy
+
+agburn only reads local files and never sends anything anywhere itself (ccusage is
+fetched by Bun from npm unless you point `AGBURN_CCUSAGE` at a local install).
+
+| Agent | Files |
+| --- | --- |
+| Claude Code | `~/.claude/projects/**/*.jsonl`, `~/.config/claude/projects/**/*.jsonl` |
+| Codex | `~/.codex/session_index.jsonl`, `~/.codex/sessions/**/*.jsonl` |
+| Antigravity | `~/.gemini/antigravity*/{annotations,conversations,brain}/` |
+
+Output includes chat titles and the start of your first prompt; review it before sharing.
+
+The Antigravity formats are undocumented and were reverse-engineered, so titles there
+may disappear after an Antigravity update.
+
+## Development
+
+```bash
+python3 -m venv .venv && . .venv/bin/activate
+pip install -e '.[dev]'
+pytest && ruff check .
+```
+
+Adding an agent: create `src/agburn/providers/<name>.py` with
+`collect(home, since) -> Metadata`, register it in `providers/__init__.py` and
+`common.AGENTS`, and add sample files to the `fake_home` fixture in `tests/conftest.py`.
+
+## License
+
+MIT
