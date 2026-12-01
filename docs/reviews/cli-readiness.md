@@ -1,7 +1,7 @@
 # CLI readiness review
 
 Status: R01 and R17 implemented and independently verified.
-The full P00 gate remains open.
+Four-way CI passed at `7d41804`; P00 remains open for the `.5Z` decision and final review.
 Decision: implement agburn in Rust; preserve the agreed distribution channel order.
 Reviewed: 2026-11-30, source revision `507fc0147f9c34de80b64748902fce9ab28f8af5`.
 
@@ -602,6 +602,18 @@ This progress-only edit changes no executable files and reuses those independent
 verified results; no new tests were run for the documentation edit. A new pushed
 four-way CI run must pass before that gate closes; Python 3.13 success is not claimed.
 The `.5Z` decision, final parity review and other P00 gates remain pending.
+The local reference remains untouched, and no Rust work has begun.
+
+The fixture fix was committed and pushed as `7d41804d6011b89729824f163827df5bd1f1fe30`.
+The [CI run for that revision](https://github.com/edudar/agburn/actions/runs/46595101333)
+completed successfully. Ruff and pytest passed in all four jobs: Ubuntu 24.04 and
+macOS, each with Python 3.9 and 3.13. This supersedes the pending Python 3.13/four-way
+CI result above while retaining the earlier failure as historical evidence.
+
+This documentation-only update changes no source or test code and reuses the verified
+CI results and local checks above; no new tests were run for this edit. P00 remains
+open for the `.5Z` decision and final matrix/provider-type review. Four-way CI success
+does not establish complete parity or fixes for all R02–R16 findings.
 The local reference remains untouched, and no Rust work has begun.
 
 ## Rust implementation and distribution action plan
