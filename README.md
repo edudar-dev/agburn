@@ -16,8 +16,53 @@ codex       | 8d71e0c4 | 11-29 16:03 | 11-29 16:41 |    38m |   $2.87 |   $2.87 
 
 ## Install
 
-`agburn` is a native Rust binary. Building from source requires Rust 1.100.1+ and a C
-compiler/linker (for bundled SQLite):
+`agburn` is a native Rust binary distributed with a sibling `ccusage` executable
+(`ccusage.exe` on Windows), so prebuilt installs require no Node.js, Bun, or Python
+runtime. Prebuilt releases target `macos-arm64`, `macos-x64`, `linux-x64`, `linux-arm64`,
+and `windows-x64`.
+
+**npm / Bun:**
+
+```bash
+npm install -g agburn
+# or
+bun add -g agburn
+```
+
+**pip / uv:**
+
+```bash
+pip install agburn
+# or
+uv tool install agburn
+```
+
+**Standalone installers (macOS, Linux, Windows):**
+
+On macOS and Linux (installs to `~/.local/bin` by default; supports `--version` and
+`--dir`):
+
+```bash
+curl -fsSL https://raw.githubusercontent.com/edudar/agburn/main/packaging/install/install.sh | sh
+```
+
+On Windows PowerShell (installs to `%LOCALAPPDATA%\agburn\bin` by default; supports
+`-Version` and `-InstallDir`):
+
+```powershell
+irm https://raw.githubusercontent.com/edudar/agburn/main/packaging/install/install.ps1 | iex
+```
+
+**Homebrew (macOS / Linux):**
+
+```bash
+brew tap edudar/agburn
+brew install agburn
+```
+
+**From source:**
+
+Building from source requires Rust 1.100.1+ and a C compiler/linker (for bundled SQLite):
 
 ```bash
 cargo install --path . --locked
@@ -26,6 +71,15 @@ cargo install --path . --locked
 At runtime, `agburn` invokes a sibling `ccusage` executable (`ccusage.exe` on Windows)
 next to the `agburn` binary, or the command configured in `AGBURN_CCUSAGE` (for example,
 `AGBURN_CCUSAGE="bunx ccusage@latest"` with [Bun](https://bun.sh)).
+
+**Bundled `ccusage` updates & pricing-data network access:**
+
+Prebuilt packages bundle a compiled `ccusage` binary pinned in
+`packaging/ccusage-version.txt` and refreshed regularly with `agburn` releases. Reporting
+never fetches executables at runtime unless you explicitly configure `AGBURN_CCUSAGE` to
+use a package runner such as `bunx ...`. `agburn` always passes `DO_NOT_TRACK=1` to
+`ccusage`; `ccusage` itself may still fetch model pricing data from the network unless
+`--offline` or cached pricing data is used.
 
 ## Usage
 

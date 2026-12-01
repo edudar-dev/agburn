@@ -1,10 +1,10 @@
 # CLI readiness review
 
-Status: P00 verification complete; known R02–R16 remain Rust regression targets.
-Intentional exceptions and evidence are recorded below. Milestones 1–10 are complete
-across all three agents, all four output formats, time windows, watch mode,
-`windows-latest` CI, real-data reconciliation, primary-command cutover, and Python
-removal; milestone 11 (native release artifacts and npm/Bun/pip delivery) is next.
+Status: Milestones 0–12 complete and verified locally; live release-tag publishing awaits
+`v0.1.0`. Intentional exceptions and evidence are recorded below. Milestones 1–12 cover
+all three agents, all four output formats, time windows, watch mode, `windows-latest` CI,
+real-data reconciliation, primary-command cutover, Python removal, native release
+artifacts, npm/Bun/pip delivery, sh/PowerShell installers, and the custom Homebrew tap.
 Decision: implement agburn in Rust; preserve the agreed distribution channel order.
 Reviewed: 2026-11-30, source revision `507fc0147f9c34de80b64748902fce9ab28f8af5`.
 
@@ -993,9 +993,11 @@ review after each logical change; this document does not authorize commits or pu
     Test installation, upgrades, removal, interpreter independence and helper resolution.
     **Done** (`299d8ae`, `4451003`, and `packaging/pip/` wheel builder + smoke tests; live
     registry publishing awaits a `v*` release tag).
-12. **Pending:** Add sh and PowerShell installers separately, then the custom Homebrew tap.
-    Document install prerequisites, supported targets, updates and pricing-data network
-    access.
+12. Add sh and PowerShell installers separately, then the custom Homebrew tap. Document
+    install prerequisites, supported targets, updates and pricing-data network access.
+    **Done** (`84af1d0` and `packaging/homebrew/Formula/agburn.rb` + README docs; all 0–12
+    milestones implemented and verified locally, with live release-tag publishing awaiting
+    `v0.1.0`).
 
 ## Verification performed and remaining release gate
 
