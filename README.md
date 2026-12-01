@@ -102,14 +102,20 @@ The prototype supports only `--help` (`-h`) and `--version`; session reporting c
 later. Its library command configuration resolves a sibling native `ccusage` helper
 (`ccusage.exe` on Windows) from an absolute agburn executable path, or parses an explicit
 `AGBURN_CCUSAGE` value with POSIX quoting and no shell expansion. It appends `session --json`;
-empty commands, malformed quoting and NUL are errors. This API does not run the helper and
-is not connected to the CLI yet. The pricing parser uses pinned `serde_json` 1.0.154
+empty commands, malformed quoting and NUL are errors. The process library executes configured
+commands with a timeout and validates their output; it is not connected to the CLI yet.
+The pricing parser uses pinned `serde_json` 1.0.154
 with its default `std` feature;
 its runtime dependencies are `itoa`, `memchr`, `serde_core` and `zmij`. All offer the MIT
 license and require no additional native libraries. Building requires
-the pinned Rust toolchain and the host's native linker/build tools. Fetch locked crates
+the pinned Rust toolchain and the host's native linker/build tools. The pure timestamp parser
+uses pinned `chrono` 0.4.45 with only its `std` feature (no clock/timezone discovery).
+It accepts provider ISO calendar dates/times, UTC or numeric offsets and naive UTC;
+fractions truncate to microseconds. Fractional timezone offsets are unsupported.
+Chrono and its `num-traits`/build-time `autocfg` dependencies offer MIT or Apache-2.0
+licenses and require no additional native libraries. Fetch locked crates
 at build time before the offline checks; reporting must never fetch executables.
-Date and SQLite crates await implemented paths; bundled SQLite and its build/license
+SQLite awaits an implemented path; bundled SQLite and its build/license
 requirements remain to be evaluated. The project's own code is MIT licensed.
 
 Adding an agent: create `src/agburn/providers/<name>.py` with

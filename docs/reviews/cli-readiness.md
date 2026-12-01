@@ -3,7 +3,8 @@
 Status: P00 verification complete; known R02–R16 remain Rust regression targets.
 Intentional exceptions and evidence are recorded below. Rust foundation milestone 1 has
 passed all six CI jobs. Milestone 2 contracts and the portable compatibility fixture are
-complete and independently verified; milestone 3 pricing implementation is in progress.
+complete and independently verified. Milestone 3 pricing library paths are ready for
+integration; milestone 4 timestamps/metadata/aggregation work is in progress.
 Decision: implement agburn in Rust; preserve the agreed distribution channel order.
 Reviewed: 2026-11-30, source revision `507fc0147f9c34de80b64748902fce9ab28f8af5`.
 
@@ -762,6 +763,28 @@ native reporting is unconnected; Linux/Windows execution remains unverified. Thi
 progress-only update changes no executable files and reuses those checks. Milestone 3
 library paths are ready for integration; CLI acceptance remains open. Milestone 4 timestamp
 work awaits maintainer approval of chrono; this increment adds no dependencies.
+
+### Milestone 4 progress
+
+The pure timestamp parser uses approved pinned `chrono` 0.4.45 with only `std` enabled.
+The approved `clock` feature is deferred until a local-timezone path needs it. The parser
+accepts provider ISO calendar dates, `T`/space-separated hour/minute/second precision,
+UTC `Z`, numeric `+/-HH:MM[:SS]` offsets and naive UTC. It trims outer whitespace,
+normalizes/truncates fractions to microseconds, preserves explicit offsets and compares
+values by instant. Invalid calendar/time values and leap seconds return `None`.
+Fractional timezone offsets and exotic non-provider forms are outside this increment;
+provider readers will validate absent/non-string fields before calling the string API.
+README records dependency licenses and unchanged native build requirements.
+
+A valid-offset regression failed against the compiling stub before implementation.
+Independent verification passed `cargo fmt --check`,
+`cargo clippy --offline --locked --all-targets -- -D warnings`,
+`cargo test --offline --locked` (39 integration tests), `ruff check .`, Python 3.9
+`python -m pytest -q` (176 passed) and the diff check. Real-data runs were skipped because
+native reporting is unconnected; Linux/Windows execution remains unverified. This
+progress-only update changes no executable files and reuses those independent results;
+no new test run is claimed. Shared metadata and agent-scoped aggregation are next.
+Milestone 4 remains incomplete; native reporting and CLI acceptance remain open.
 
 ### Milestone 2 CLI/output contracts
 
