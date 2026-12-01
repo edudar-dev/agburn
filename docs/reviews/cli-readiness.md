@@ -580,6 +580,30 @@ This does not claim complete parity or fixes for all R02–R16 findings. This pr
 edit changes no executable files and reuses the checks above; no new test run is claimed.
 The local reference remains untouched, and no Rust work has begun.
 
+The final-contract tests above were committed and pushed as `40859dd`.
+The [CI run for that revision](https://github.com/edudar/agburn/actions/runs/46584196811)
+completed: Ubuntu and macOS Python 3.9 passed; both Python 3.13 jobs failed in the
+Antigravity test fixture. Its `Path.stat` replacement rejected `follow_symlinks`, which
+Python 3.13 pathlib supplies. The narrow test-only fix forwards positional and keyword
+arguments to `controlled_stat`, which forwards them to the original `os.stat`.
+All ten Antigravity title/span cases remain enabled; runtime behavior is unchanged.
+
+Independent verification of the unchanged fixture fix on Python 3.9:
+
+- `ruff check .`: passed.
+- `python -m pytest -q`: 176 passed.
+- Controlled metadata reference replay: 19 complete JSON comparisons passed.
+- A real temporary-file/symlink probe reproduced the original keyword failure and
+  verified default, `follow_symlinks=True` and `follow_symlinks=False` forwarding after
+  the fix, preserving non-database stat behavior.
+- Real-data CLI runs were skipped because this increment changes tests only.
+
+This progress-only edit changes no executable files and reuses those independently
+verified results; no new tests were run for the documentation edit. A new pushed
+four-way CI run must pass before that gate closes; Python 3.13 success is not claimed.
+The `.5Z` decision, final parity review and other P00 gates remain pending.
+The local reference remains untouched, and no Rust work has begun.
+
 ## Rust implementation and distribution action plan
 
 Reimplement agburn in Rust. This replaces the planned Python 3.15 upgrade and interpreter

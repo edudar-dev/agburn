@@ -93,7 +93,9 @@ def test_reference_antigravity_title_sources_and_filesystem_span(
         return SimpleNamespace(**fields)
 
     monkeypatch.setattr(os, "stat", controlled_stat)
-    monkeypatch.setattr(Path, "stat", lambda path: controlled_stat(path))
+    monkeypatch.setattr(Path, "stat", lambda path, *args, **kwargs: controlled_stat(
+        path, *args, **kwargs,
+    ))
     usage[:] = [{"agent": "antigravity", "sessionId": AG_ID, "cost": 1}]
     rows = json.loads(run("-a", "antigravity", "-f", "json"))
     started = DB_STARTED if has_birthtime else DB_UPDATED
