@@ -1,0 +1,18 @@
+{
+  "name": "@agburn/win32-x64",
+  "version": "0.1.0",
+  "description": "Native agburn binary for Windows x64",
+  "license": "MIT",
+  "os": [
+    "win32"
+  ],
+  "cpu": [
+    "x64"
+  ],
+  "files": [
+    "bin/",
+    "LICENSE",
+    "README.md",
+    "THIRD_PARTY_NOTICES.md"
+  ]
+}
