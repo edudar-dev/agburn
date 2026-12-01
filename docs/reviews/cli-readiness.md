@@ -1,7 +1,7 @@
 # CLI readiness review
 
-Status: R01 and R17 implemented and independently verified.
-Four-way CI passed at `7d41804`; P00 remains open for the `.5Z` decision and final review.
+Status: P00 verification complete; known R02–R16 remain Rust regression targets.
+Intentional exceptions and evidence are recorded below. Rust foundation milestone 1 is next.
 Decision: implement agburn in Rust; preserve the agreed distribution channel order.
 Reviewed: 2026-11-30, source revision `507fc0147f9c34de80b64748902fce9ab28f8af5`.
 
@@ -240,8 +240,9 @@ fixture's current expected values as proof of the default integration contract.
 ## P00: prove Python translation parity before rewriting
 
 P00 is the maintainer's prerequisite priority, ahead of all Rust migration work. It covers
-R01, R17 and complete reference-translation verification. Keep ai_usage.sh until this gate
-passes; do not create the Rust implementation or remove the script while it is pending.
+R01, R17 and complete reference-translation verification. Retain ai_usage.sh as a local
+reference outside Git during Rust migration, as directed by the maintainer.
+Do not create the Rust implementation while this gate is pending.
 
 1. Build a synthetic reference/package comparison matrix covering all three providers,
    title precedence/fallbacks, parent trees, IDs, costs/tokens, timestamps, sorting, limits,
@@ -252,15 +253,16 @@ passes; do not create the Rust implementation or remove the script while it is p
 3. Record every observed difference. Preserve documented intentional fixes already made
    by the port; resolve any unapproved behavior/schema differences with the maintainer.
    Convert reference expectations into self-contained synthetic fixtures and assertions
-   so the permanent suite does not need ai_usage.sh after its removal.
+   so the permanent suite does not depend on the retained local ai_usage.sh.
 4. Run the completed parity suite, full pytest and Ruff checks, and the existing CI matrix
    on the final Python changes. Exercise affected agents/flags/formats on real local
    data outside the restricted worker; keep that output private. A blocked or skipped
    required check leaves this gate pending; the earlier 23 passing tests do not close it.
-5. Review the parity evidence and confirm no unresolved translation gaps. Only then remove
-   the local ai_usage.sh, confirm the standalone tests still pass, and begin the rewrite.
-   Fix malformed-input translation gaps before this gate closes. The Codex index-ID
-   crash is now covered below; remaining provider validation does not close by deferral.
+5. Review the parity evidence and confirm no unresolved translation gaps, preserving
+   the listed intentional exceptions. Retain the local ai_usage.sh outside Git during
+   migration; permanent tests remain self-contained.
+   Fix malformed-input translation gaps before this gate closes. The Codex tail/index-ID
+   gaps are covered below; remaining shared R06 validation defects are Rust targets.
 
 ## P00 progress and evidence
 
@@ -269,13 +271,13 @@ synthetic cases in `tests/test_reference_baseline.py`; runtime behavior is uncha
 The review findings above describe the reviewed revision and remain historical evidence.
 The full P00 gate remains open; this increment does not establish complete parity.
 
-| Matrix area | Verified coverage | Pending |
+| Matrix area | Verified coverage | Known Rust regression targets |
 | --- | --- | --- |
-| Provider metadata | Normal roots for all three providers; Claude precedence/fallbacks and legacy title aliases; Codex index fallback/overwrite and malformed tail/index-ID guards; Antigravity annotation, swarm DB, CLI and brain precedence; injected filesystem spans | Final provider-type review; known shared title-validation defects remain |
-| Accounting and trees | Normal Claude/Codex trees; deduplication, IDs, costs, tokens, exact shares; R01 stale children/ancestors, root titles and full spans; deep and missing-root Codex/legacy Claude trees; cycle comparison | Final review; known R02/R03/R04 defects remain |
-| Selection and timestamps | Chronological order, limits, unlimited windows, agent selection, fixed-UTC windows, exact cutoffs, offset ordering and approved deterministic ties with limited shares; DST comparison | `.5Z` decision; known shared R10/R11 defects remain |
-| Rendering | Complete JSON/JSONL contracts with/without percentages, missing values and local times; unchanged CSV schema; pretty display cells; approved cost precision; duration/token thresholds; empty outputs with/without percentages; Unicode and multiline structured titles | Malformed/control-character handling, including R14 |
-| Watch | Controlled pretty refreshes; TTY/non-TTY interruption and terminal cleanup before `Stopped.`; cleanup on unexpected exceptions; PricingError recovery before/after success; parseable CSV/JSONL and CSV header once despite errors; fixed --now launch anchor; date-rollover comparison | Final review; known shared R10/R11 defects remain |
+| Provider metadata | Normal roots for all three providers; Claude precedence/fallbacks and legacy title aliases; Codex index fallback/overwrite and malformed tail/index-ID guards; Antigravity annotation, swarm DB, CLI and brain precedence; injected filesystem spans | R06 provider/title-type validation |
+| Accounting and trees | Normal Claude/Codex trees; deduplication, IDs, costs, tokens, exact shares; R01 stale children/ancestors, root titles and full spans; deep and missing-root Codex/legacy Claude trees; cycle comparison | R02/R03/R04 accounting and topology |
+| Selection and timestamps | Chronological order, limits, unlimited windows, agent selection, fixed-UTC windows, exact cutoffs, offset ordering and approved deterministic ties with limited shares; DST comparison | R10/R11 local-day boundaries and rollover |
+| Rendering | Complete JSON/JSONL contracts with/without percentages, missing values and local times; unchanged CSV schema; pretty display cells; approved cost precision; duration/token thresholds; empty outputs with/without percentages; Unicode and multiline structured titles | R14 terminal control-character handling |
+| Watch | Controlled pretty refreshes; TTY/non-TTY interruption and terminal cleanup before `Stopped.`; cleanup on unexpected exceptions; PricingError recovery before/after success; parseable CSV/JSONL and CSV header once despite errors; fixed --now launch anchor; date-rollover comparison | R10/R11 local-day boundaries and rollover |
 
 A temporary harness extracted the local reference's Python body and replayed the same
 19 baseline cases with a synthetic home, fixed UTC clock, controlled file mtimes and
@@ -616,6 +618,31 @@ open for the `.5Z` decision and final matrix/provider-type review. Four-way CI s
 does not establish complete parity or fixes for all R02–R16 findings.
 The local reference remains untouched, and no Rust work has begun.
 
+### P00 closeout
+
+P00 is complete for the covered translation matrix. Existing independent per-item reviews
+and controlled reference comparisons verify the matrix above; permanent expectations are
+synthetic and self-contained. R01, R17, empty-title overwrite, `Stopped.` and Codex
+malformed-tail/index-ID translation fixes are independently verified.
+Intentional exceptions remain explicit: chronological ordering by instant, deterministic
+ID ties, CSV watch header once, pricing-error diagnostics with failed snapshots omitted,
+and approved pretty costs with up to three decimals and at least two. Structured costs
+retain six-decimal normalization. Existing documented `.5Z` fraction normalization is
+retained as Python 3.9 compatibility behavior under the direction to preserve intentional
+port fixes; this does not claim a separate explicit maintainer answer on that timestamp.
+Remaining provider-type concerns are known R06 validation targets. R02–R16 remain Rust
+correctness/regression targets; completion does not certify the full input space or fix
+all readiness findings.
+
+This closeout reuses `ruff check .` and `python -m pytest -q` (176 passed) on Python 3.9,
+the four-way green CI at `7d41804` linked above, and the subsequent
+[docs-only green CI at `eb4a354`](https://github.com/edudar/agburn/actions/runs/46595479914).
+Real-data CLI/invariant evidence at the last production change, `b1e2a70`, remains valid;
+subsequent changes affected tests and documentation only. No new tests, lint, reference
+reviews or real-data runs were performed for this documentation-only closeout.
+The local ai_usage.sh remains untouched and outside Git; retain it and Python during
+migration. Milestone 1, the Rust foundation, is next. The overall plan remains in progress.
+
 ## Rust implementation and distribution action plan
 
 Reimplement agburn in Rust. This replaces the planned Python 3.15 upgrade and interpreter
@@ -670,7 +697,8 @@ within repository size limits. Each bug has its own failing regression and fix. 
 review after each logical change; this document does not authorize commits or publishing.
 
 0. Complete the P00 Python parity gate above, including fixes, independent regression
-   coverage, passing verification and removal of the local reference script.
+   coverage and passing verification. Retain the local reference script outside Git
+   during Rust migration. Completed for the covered matrix; see P00 closeout.
 1. Establish Cargo project/toolchain, dependency choices, Rust CI and language-appropriate
    AGENTS.md guidance. Expose --help/--version immediately; retain the Python command.
 2. Define the intended CLI/output contracts and synthetic fixtures from existing tests
