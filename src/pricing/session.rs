@@ -31,15 +31,41 @@ pub struct PricedSession {
 pub fn normalize_unified_sessions(
     sessions: &[Map<String, Value>],
 ) -> Result<Vec<PricedSession>, String> {
+    normalize_sessions(sessions, None)
+}
+
+/// Normalize a focused single-agent ccusage report (`ccusage <agent> session --json`).
+///
+/// Missing `agent` defaults to `agent` rather than `Agent::Claude`; rows with a
+/// string `agent` for another agent are skipped, and non-string `agent` values
+/// return an indexed error. All other field extraction matches `normalize_unified_sessions`.
+pub fn normalize_focused_sessions(
+    sessions: &[Map<String, Value>],
+    agent: Agent,
+) -> Result<Vec<PricedSession>, String> {
+    normalize_sessions(sessions, Some(agent))
+}
+
+fn parse_agent(raw: &str) -> Option<Agent> {
+    match raw.to_ascii_lowercase().as_str() {
+        "claude" => Some(Agent::Claude),
+        "codex" => Some(Agent::Codex),
+        "antigravity" => Some(Agent::Antigravity),
+        _ => None,
+    }
+}
+
+fn normalize_sessions(
+    sessions: &[Map<String, Value>],
+    focused_agent: Option<Agent>,
+) -> Result<Vec<PricedSession>, String> {
     let mut normalized = Vec::new();
     for (index, session) in sessions.iter().enumerate() {
         let error = |message| format!("invalid pricing session at index {index}: {message}");
         let agent = match session.get("agent") {
-            None => Agent::Claude,
-            Some(Value::String(agent)) => match agent.to_ascii_lowercase().as_str() {
-                "claude" => Agent::Claude,
-                "codex" => Agent::Codex,
-                "antigravity" => Agent::Antigravity,
+            None => focused_agent.unwrap_or(Agent::Claude),
+            Some(Value::String(raw)) => match parse_agent(raw) {
+                Some(parsed) if focused_agent.is_none_or(|target| parsed == target) => parsed,
                 _ => continue,
             },
             Some(_) => return Err(error("agent must be a string")),

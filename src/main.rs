@@ -2,7 +2,7 @@ use agburn::aggregate::{build_rows, select};
 use agburn::metadata::{Agent, Metadata};
 use agburn::pricing::command::{PricingCommand, session_command_for_agent};
 use agburn::pricing::process::run_sessions;
-use agburn::pricing::session::normalize_unified_sessions;
+use agburn::pricing::session::{normalize_focused_sessions, normalize_unified_sessions};
 use agburn::providers::{collect_antigravity, collect_claude, collect_codex};
 use agburn::render::{OutputFormat, render_csv, render_json, render_jsonl, render_pretty};
 use agburn::watch::{WatchConfig, run_watch};
@@ -259,10 +259,10 @@ fn run_report(
     };
     let cmd = resolve_pricing_command(selected_agent)?;
     let raw = run_sessions(&cmd, Duration::from_secs(PRICING_TIMEOUT_SECS))?;
-    let mut sessions = normalize_unified_sessions(&raw)?;
-    if let Some(agent) = selected_agent {
-        sessions.retain(|s| s.key.agent == agent);
-    }
+    let sessions = match selected_agent {
+        Some(agent) => normalize_focused_sessions(&raw, agent)?,
+        None => normalize_unified_sessions(&raw)?,
+    };
     let mut meta = Metadata::default();
     let mut warnings = Vec::new();
     if matches!(opts.agent, AgentFilter::All | AgentFilter::Claude) {

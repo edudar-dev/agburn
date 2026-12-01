@@ -105,30 +105,21 @@ fn default_rejects_nul_in_the_executable_path() {
 }
 
 #[test]
-fn session_command_for_agent_appends_source_only_when_selected() {
-    for (agent, expected_source) in [
+fn session_command_for_agent_uses_focused_subcommand_when_selected() {
+    for (agent, expected_subcommand) in [
         (Agent::Claude, "claude"),
         (Agent::Codex, "codex"),
         (Agent::Antigravity, "antigravity"),
     ] {
         let command = session_command_for_agent(None, executable(), Some(agent)).unwrap();
-        assert_eq!(
-            command.args,
-            ["session", "--json", "--source", expected_source]
-        );
+        assert_eq!(command.args, [expected_subcommand, "session", "--json"]);
 
         let overridden =
             session_command_for_agent(Some("ccusage --offline"), Path::new("unused"), Some(agent))
                 .unwrap();
         assert_eq!(
             overridden.args,
-            [
-                "--offline",
-                "session",
-                "--json",
-                "--source",
-                expected_source
-            ]
+            ["--offline", expected_subcommand, "session", "--json"]
         );
     }
 

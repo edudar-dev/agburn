@@ -18,6 +18,16 @@ pub fn session_command(
     override_value: Option<&str>,
     agburn_executable: &Path,
 ) -> Result<PricingCommand, String> {
+    session_command_for_agent(override_value, agburn_executable, None)
+}
+
+/// Configure `ccusage <agent> session --json` when an agent is selected, or
+/// `ccusage session --json` for all agents.
+pub fn session_command_for_agent(
+    override_value: Option<&str>,
+    agburn_executable: &Path,
+    agent: Option<Agent>,
+) -> Result<PricingCommand, String> {
     let mut words = match override_value {
         Some(value) => split_override(value)?,
         None => {
@@ -49,31 +59,19 @@ pub fn session_command(
         return Err("AGBURN_CCUSAGE must contain a nonempty program".to_owned());
     }
     let program = words.remove(0);
+    if let Some(selected) = agent {
+        let subcommand = match selected {
+            Agent::Claude => "claude",
+            Agent::Codex => "codex",
+            Agent::Antigravity => "antigravity",
+        };
+        words.push(OsString::from(subcommand));
+    }
     words.extend([OsString::from("session"), OsString::from("--json")]);
     Ok(PricingCommand {
         program,
         args: words,
     })
-}
-
-/// Configure `session --json`, appending `--source <agent>` when a single agent is selected.
-pub fn session_command_for_agent(
-    override_value: Option<&str>,
-    agburn_executable: &Path,
-    agent: Option<Agent>,
-) -> Result<PricingCommand, String> {
-    let mut command = session_command(override_value, agburn_executable)?;
-    if let Some(selected) = agent {
-        let source = match selected {
-            Agent::Claude => "claude",
-            Agent::Codex => "codex",
-            Agent::Antigravity => "antigravity",
-        };
-        command
-            .args
-            .extend([OsString::from("--source"), OsString::from(source)]);
-    }
-    Ok(command)
 }
 
 #[derive(Clone, Copy, PartialEq, Eq)]

@@ -1,5 +1,8 @@
 use agburn::metadata::Agent;
-use agburn::pricing::{parse_sessions, session::normalize_unified_sessions};
+use agburn::pricing::{
+    parse_sessions,
+    session::{normalize_focused_sessions, normalize_unified_sessions},
+};
 use agburn::timestamps::parse_timestamp;
 use serde_json::{Value, json};
 
@@ -216,4 +219,61 @@ fn activity_timestamps_follow_precedence_and_ignore_invalid_values() {
         )
     );
     assert_eq!((rows[2].started, rows[2].updated), (None, None));
+}
+
+#[test]
+fn focused_sessions_assign_selected_agent_when_missing_and_keep_input_uncached() {
+    let codex_sessions = parse_sessions(
+        &json!({
+            "sessions": [
+                {"sessionId": "cx-1", "costUSD": 2.5, "inputTokens": 100, "cacheReadTokens": 40, "outputTokens": 15},
+                {"agent": "claude", "sessionId": "cl-skip", "totalCost": 9.0, "inputTokens": 1, "outputTokens": 1},
+                {"agent": "codex", "sessionId": "cx-2", "costUSD": 1.0, "inputTokens": 50, "cacheReadTokens": 80, "outputTokens": 5}
+            ]
+        })
+        .to_string(),
+    )
+    .unwrap();
+    let codex_rows = normalize_focused_sessions(&codex_sessions, Agent::Codex).unwrap();
+    assert_eq!(codex_rows.len(), 2);
+    assert_eq!(codex_rows[0].key.agent, Agent::Codex);
+    assert_eq!(codex_rows[0].key.id, "cx-1");
+    assert_eq!(codex_rows[0].cost, 2.5);
+    assert_eq!(
+        (
+            codex_rows[0].input_tokens,
+            codex_rows[0].cache_tokens,
+            codex_rows[0].output_tokens
+        ),
+        (100, 40, 15)
+    );
+    assert_eq!(codex_rows[1].key.agent, Agent::Codex);
+    assert_eq!(codex_rows[1].key.id, "cx-2");
+    assert_eq!(
+        (codex_rows[1].input_tokens, codex_rows[1].cache_tokens),
+        (50, 80)
+    );
+
+    let ag_sessions = parse_sessions(
+        &json!({
+            "sessions": [
+                {"sessionId": "ag-1", "totalCost": 3.25, "inputTokens": 70, "cacheReadTokens": 20, "outputTokens": 10}
+            ]
+        })
+        .to_string(),
+    )
+    .unwrap();
+    let ag_rows = normalize_focused_sessions(&ag_sessions, Agent::Antigravity).unwrap();
+    assert_eq!(ag_rows.len(), 1);
+    assert_eq!(ag_rows[0].key.agent, Agent::Antigravity);
+    assert_eq!(ag_rows[0].key.id, "ag-1");
+    assert_eq!(ag_rows[0].input_tokens, 70);
+
+    let bad_agent =
+        parse_sessions(&json!([{"agent": 42, "sessionId": "cx-bad"}]).to_string()).unwrap();
+    let error = normalize_focused_sessions(&bad_agent, Agent::Codex).unwrap_err();
+    assert!(
+        error.contains("index 0") && error.contains("agent"),
+        "{error}"
+    );
 }
