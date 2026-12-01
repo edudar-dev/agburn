@@ -948,34 +948,47 @@ review after each logical change; this document does not authorize commits or pu
 
 0. Complete the P00 Python parity gate above, including fixes, independent regression
    coverage and passing verification. Retain the local reference script outside Git
-   during Rust migration. Completed for the covered matrix; see P00 closeout.
+   during Rust migration. **Done** (`60edfe5`; four-way CI green at `7d41804`/`eb4a354`).
 1. Establish Cargo project/toolchain, dependency choices, Rust CI and language-appropriate
    AGENTS.md guidance. Expose --help/--version immediately; retain the Python command.
+   **Done** (`ae8d9eb`; all six CI jobs green at run `46711145551`).
 2. Define the intended CLI/output contracts and synthetic fixtures from existing tests
    and R01–R17, using the verified Python parity suite as the migration baseline. Keep
    intended fixes separate from compatibility; port assertions as each Rust path opens.
+   **Done** (`f96f0c2`; `serde_json = "=1.0.154"` approved).
 3. Implement pricing command configuration, subprocess errors and envelope/numeric
    validation, covering R07–R09. Use a synthetic executable for integration tests.
+   **Done (library)** (`234f920`, `2760afc`, `16bfd83`, `1763c2b`; CLI error-path
+   acceptance awaits CLI integration in milestones 5–9).
 4. Implement shared metadata, timestamps and agent-scoped aggregation. Address R02/R03
    and test deep trees, cycles, missing roots, duplicates, costs, tokens and shares.
-5. Implement Claude collection and JSON output as an exercisable end-to-end CLI increment.
-   Preserve the P00 R01 regression coverage; cover R05/R06 file and record failures.
-6. Add Codex collection, including validated nested parents, stale topology and long-tail
-   timestamps (R01/R04/R05/R06/R12). Exercise agent filtering through the CLI.
-7. Add Antigravity SQLite/title collection and all fallbacks, covering R13. Resolve parent
-   extraction and estimated activity-time semantics before promising complete rollups.
-8. Add pretty/CSV/JSONL output, exact schemas, escaping and formatting boundaries.
-   Address R14/R15 with safe terminal output and intentional closed-pipe handling.
-9. Complete selection, local-date cutoffs and watch behavior (R10/R11), including retries,
-   CSV headers, fixed --now anchor, interruption and terminal restoration. Scope ccusage
-   collection by agent with a validated report contract (R16).
-10. Validate Windows and real local data, reconcile usage totals, and switch the primary
-    command to Rust only after required behavior passes. Remove the superseded Python
-    implementation/tooling in a separate verified change; update README and CHANGELOG.
-11. Build native release artifacts and deliver npm/Bun/pip, one channel change at a time.
-    Test installation, upgrades, removal, interpreter independence and helper resolution.
-12. Add sh and PowerShell installers separately, then the custom Homebrew tap. Document
-    install prerequisites, supported targets, updates and pricing-data network access.
+   **In progress**: timestamps (`62298c4`), agent-qualified metadata (`6373f83`), unified
+   pricing normalization (`4140977`) and accounting rollup (`9f44dfc`) are done; tree
+   timestamps, final activity sorting, share percentages and CLI acceptance remain pending.
+5. **Pending:** Implement Claude collection and JSON output as an exercisable end-to-end
+   CLI increment. Preserve the P00 R01 regression coverage; cover R05/R06 file and record
+   failures.
+6. **Pending:** Add Codex collection, including validated nested parents, stale topology
+   and long-tail timestamps (R01/R04/R05/R06/R12). Exercise agent filtering through the CLI.
+7. **Pending:** Add Antigravity SQLite/title collection and all fallbacks, covering R13.
+   Resolve parent extraction and estimated activity-time semantics before promising complete
+   rollups.
+8. **Pending:** Add pretty/CSV/JSONL output, exact schemas, escaping and formatting
+   boundaries. Address R14/R15 with safe terminal output and intentional closed-pipe
+   handling.
+9. **Pending:** Complete selection, local-date cutoffs and watch behavior (R10/R11),
+   including retries, CSV headers, fixed --now anchor, interruption and terminal
+   restoration. Scope ccusage collection by agent with a validated report contract (R16).
+10. **Pending:** Validate Windows and real local data, reconcile usage totals, and switch
+    the primary command to Rust only after required behavior passes. Remove the superseded
+    Python implementation/tooling in a separate verified change; update README and
+    CHANGELOG.
+11. **Pending:** Build native release artifacts and deliver npm/Bun/pip, one channel
+    change at a time. Test installation, upgrades, removal, interpreter independence and
+    helper resolution.
+12. **Pending:** Add sh and PowerShell installers separately, then the custom Homebrew tap.
+    Document install prerequisites, supported targets, updates and pricing-data network
+    access.
 
 ## Verification performed and remaining release gate
 
