@@ -16,6 +16,15 @@ const TOKENS_PER_MILLION: u64 = 1_000_000;
 const PRETTY_COST_DECIMALS: usize = 3;
 const PRETTY_SEPARATOR_EXTRA: usize = 25;
 
+/// Output serialization format.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum OutputFormat {
+    Pretty,
+    Csv,
+    Json,
+    Jsonl,
+}
+
 /// Format a token count using compact pretty-table units (`k`, `M`).
 pub fn fmt_tokens(n: u64) -> String {
     if n >= TOKENS_PER_MILLION {

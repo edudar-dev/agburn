@@ -4,4 +4,5 @@ pub mod pricing;
 pub mod providers;
 pub mod render;
 pub mod timestamps;
+pub mod watch;
 pub mod window;

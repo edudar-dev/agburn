@@ -4,16 +4,20 @@ use agburn::pricing::command::{PricingCommand, session_command};
 use agburn::pricing::process::run_sessions;
 use agburn::pricing::session::normalize_unified_sessions;
 use agburn::providers::{collect_antigravity, collect_claude, collect_codex};
-use agburn::render::{render_csv, render_json, render_jsonl, render_pretty};
+use agburn::render::{OutputFormat, render_csv, render_json, render_jsonl, render_pretty};
+use agburn::watch::{WatchConfig, run_watch};
 use agburn::window::{WindowMode, cutoff_at, effective_limit, parse_since_date};
 use chrono::{DateTime, Local};
 use std::ffi::OsString;
-use std::io::{self, Write};
+use std::io::{self, IsTerminal, Write};
 use std::path::PathBuf;
 use std::process::ExitCode;
-use std::time::Duration;
+use std::sync::atomic::{AtomicBool, Ordering};
+use std::time::{Duration, Instant};
 
 const PRICING_TIMEOUT_SECS: u64 = 120;
+const DEFAULT_INTERVAL_SECS: u64 = 60;
+const WATCH_POLL_MILLIS: u64 = 100;
 
 const HELP: &str = "\
 agburn - Show cost and token usage per AI coding-agent session.
@@ -30,6 +34,8 @@ Options:
   -a, --agent AGENT           Filter by agent: all, claude, codex, antigravity (default: all)
   -p, --pct, --percent        Show share of displayed total (requires -a)
   -f, --format, --output FMT  Output format: pretty, csv, json, jsonl (default: pretty)
+  -w, --watch                 Refresh continuously
+  -i, --interval N            Refresh interval in seconds (default: 60)
 ";
 
 #[derive(Clone, Copy, PartialEq, Eq)]
@@ -40,20 +46,14 @@ enum AgentFilter {
     Antigravity,
 }
 
-#[derive(Clone, Copy, PartialEq, Eq)]
-enum OutputFormat {
-    Pretty,
-    Csv,
-    Json,
-    Jsonl,
-}
-
 struct CliOptions {
     limit: Option<usize>,
     window: WindowMode,
     agent: AgentFilter,
     show_pct: bool,
     format: OutputFormat,
+    watch: bool,
+    interval_secs: u64,
 }
 
 enum CliAction {
@@ -80,6 +80,15 @@ fn parse_limit(val: &str) -> Result<usize, CliError> {
         Ok(n) if n >= 1 => Ok(n),
         _ => Err(err2(format!(
             "invalid limit `{val}`; expected a positive integer"
+        ))),
+    }
+}
+
+fn parse_interval(val: &str) -> Result<u64, CliError> {
+    match val.parse::<u64>() {
+        Ok(n) if n >= 1 => Ok(n),
+        _ => Err(err2(format!(
+            "invalid interval `{val}`; expected a positive integer"
         ))),
     }
 }
@@ -142,6 +151,8 @@ fn parse_args(raw: &[OsString], launched: DateTime<Local>) -> Result<CliAction, 
         agent: AgentFilter::All,
         show_pct: false,
         format: OutputFormat::Pretty,
+        watch: false,
+        interval_secs: DEFAULT_INTERVAL_SECS,
     };
     let mut i = 0;
     while i < args.len() {
@@ -173,6 +184,12 @@ fn parse_args(raw: &[OsString], launched: DateTime<Local>) -> Result<CliAction, 
             .or_else(|| arg.strip_prefix("--output="))
         {
             opts.format = parse_format(val)?;
+        } else if arg == "-w" || arg == "--watch" {
+            opts.watch = true;
+        } else if arg == "-i" || arg == "--interval" {
+            opts.interval_secs = parse_interval(next_val(&args, &mut i, arg)?)?;
+        } else if let Some(val) = arg.strip_prefix("--interval=") {
+            opts.interval_secs = parse_interval(val)?;
         } else if arg == "-h" || arg == "--help" || arg == "--version" {
             return Err(err2(format!("unexpected arguments with `{arg}`")));
         } else if arg.starts_with('-') {
@@ -189,6 +206,11 @@ fn parse_args(raw: &[OsString], launched: DateTime<Local>) -> Result<CliAction, 
     if opts.show_pct && opts.agent == AgentFilter::All {
         return Err(err2(
             "--pct requires filtering to a specific agent (e.g. -a claude)",
+        ));
+    }
+    if opts.watch && opts.format == OutputFormat::Json {
+        return Err(err2(
+            "--watch with --format json is not a valid JSON stream; use jsonl or csv",
         ));
     }
     Ok(CliAction::Run(opts))
@@ -220,10 +242,14 @@ fn resolve_pricing_command() -> Result<PricingCommand, String> {
     session_command(override_str, &exe)
 }
 
-fn run_report(opts: &CliOptions, launched: DateTime<Local>) -> Result<String, String> {
-    let cutoff = cutoff_at(&opts.window, launched);
+fn run_report(
+    opts: &CliOptions,
+    now: DateTime<Local>,
+    include_csv_header: bool,
+) -> Result<String, String> {
+    let cutoff = cutoff_at(&opts.window, now);
     let limit = effective_limit(opts.limit, &opts.window);
-    let display_offset = Some(*launched.offset());
+    let display_offset = Some(*now.offset());
     let home = resolve_home()?;
     let cmd = resolve_pricing_command()?;
     let raw = run_sessions(&cmd, Duration::from_secs(PRICING_TIMEOUT_SECS))?;
@@ -251,35 +277,110 @@ fn run_report(opts: &CliOptions, launched: DateTime<Local>) -> Result<String, St
     let rows = select(build_rows(&sessions, &meta)?, cutoff, limit);
     match opts.format {
         OutputFormat::Pretty => Ok(render_pretty(&rows, opts.show_pct, display_offset)),
-        OutputFormat::Csv => Ok(render_csv(&rows, opts.show_pct, display_offset, true)),
+        OutputFormat::Csv => Ok(render_csv(
+            &rows,
+            opts.show_pct,
+            display_offset,
+            include_csv_header,
+        )),
         OutputFormat::Json => render_json(&rows, opts.show_pct, display_offset),
         OutputFormat::Jsonl => render_jsonl(&rows, opts.show_pct, display_offset),
     }
 }
 
-fn execute(arguments: &[OsString]) -> Result<String, CliError> {
-    let launched = Local::now();
-    match parse_args(arguments, launched)? {
-        CliAction::Help => Ok(HELP.to_owned()),
-        CliAction::Version => Ok(format!("agburn {}\n", env!("CARGO_PKG_VERSION"))),
-        CliAction::Run(opts) => run_report(&opts, launched).map_err(|msg| CliError(1, msg)),
+static INTERRUPTED: AtomicBool = AtomicBool::new(false);
+
+#[cfg(unix)]
+extern "C" fn handle_sigint(_sig: i32) {
+    INTERRUPTED.store(true, Ordering::SeqCst);
+}
+
+#[cfg(unix)]
+fn install_sigint_handler() {
+    const SIGINT: i32 = 2;
+    unsafe extern "C" {
+        fn signal(sig: i32, handler: extern "C" fn(i32)) -> usize;
+    }
+    // SAFETY: `handle_sigint` only performs an async-signal-safe atomic store.
+    unsafe {
+        signal(SIGINT, handle_sigint);
+    }
+}
+
+#[cfg(not(unix))]
+fn install_sigint_handler() {}
+
+fn wait_next_interval(interval_secs: u64) -> bool {
+    let poll_step = Duration::from_millis(WATCH_POLL_MILLIS);
+    let deadline = Instant::now() + Duration::from_secs(interval_secs);
+    while !INTERRUPTED.load(Ordering::SeqCst) {
+        let remaining = deadline.saturating_duration_since(Instant::now());
+        if remaining.is_zero() {
+            return true;
+        }
+        std::thread::sleep(remaining.min(poll_step));
+    }
+    false
+}
+
+fn write_output(output: &str) -> ExitCode {
+    match io::stdout().lock().write_all(output.as_bytes()) {
+        Ok(()) => ExitCode::SUCCESS,
+        Err(err) if err.kind() == io::ErrorKind::BrokenPipe => ExitCode::SUCCESS,
+        Err(err) => {
+            let _ = writeln!(io::stderr().lock(), "agburn: could not write output: {err}");
+            ExitCode::FAILURE
+        }
     }
 }
 
 fn main() -> ExitCode {
     let arguments: Vec<OsString> = std::env::args_os().skip(1).collect();
-    match execute(&arguments) {
-        Ok(output) => match io::stdout().lock().write_all(output.as_bytes()) {
-            Ok(()) => ExitCode::SUCCESS,
-            Err(err) if err.kind() == io::ErrorKind::BrokenPipe => ExitCode::SUCCESS,
-            Err(err) => {
-                let _ = writeln!(io::stderr().lock(), "agburn: could not write output: {err}");
+    let launched = Local::now();
+    let action = match parse_args(&arguments, launched) {
+        Ok(action) => action,
+        Err(CliError(code, msg)) => {
+            let _ = writeln!(io::stderr().lock(), "agburn: {msg}");
+            return ExitCode::from(code);
+        }
+    };
+    match action {
+        CliAction::Help => write_output(HELP),
+        CliAction::Version => write_output(&format!("agburn {}\n", env!("CARGO_PKG_VERSION"))),
+        CliAction::Run(opts) if opts.watch => {
+            INTERRUPTED.store(false, Ordering::SeqCst);
+            install_sigint_handler();
+            let config = WatchConfig {
+                format: opts.format,
+                show_pct: opts.show_pct,
+                interval_secs: opts.interval_secs,
+                is_tty: io::stdout().is_terminal(),
+                now_anchored: matches!(opts.window, WindowMode::Now(_)),
+                launched,
+            };
+            let mut out = io::stdout().lock();
+            let mut err = io::stderr().lock();
+            match run_watch(
+                &config,
+                Local::now,
+                |now, include_header| run_report(&opts, now, include_header),
+                wait_next_interval,
+                &mut out,
+                &mut err,
+            ) {
+                Ok(()) => ExitCode::SUCCESS,
+                Err(e) => {
+                    let _ = writeln!(err, "agburn: could not write output: {e}");
+                    ExitCode::FAILURE
+                }
+            }
+        }
+        CliAction::Run(opts) => match run_report(&opts, launched, true) {
+            Ok(output) => write_output(&output),
+            Err(msg) => {
+                let _ = writeln!(io::stderr().lock(), "agburn: {msg}");
                 ExitCode::FAILURE
             }
         },
-        Err(CliError(code, msg)) => {
-            let _ = writeln!(io::stderr().lock(), "agburn: {msg}");
-            ExitCode::from(code)
-        }
     }
 }

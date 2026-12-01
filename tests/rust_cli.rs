@@ -67,6 +67,8 @@ fn help_and_version_exit_zero() {
             "--agent",
             "--pct",
             "--format",
+            "--watch",
+            "--interval",
         ] {
             assert!(stdout.contains(flag), "help missing {flag}");
         }
@@ -104,6 +106,11 @@ fn invalid_arguments_exit_two() {
         &["--today", "--since", "2026-11-30"],
         &["--since=2026-11-30", "--now"],
         &["--today", "--today"],
+        &["--watch", "-f", "json"],
+        &["--interval", "0"],
+        &["--interval=0"],
+        &["--interval", "abc"],
+        &["-i"],
     ];
     for args in cases {
         let out = run(args);
