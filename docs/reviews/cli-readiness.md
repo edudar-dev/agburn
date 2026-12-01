@@ -271,11 +271,11 @@ The full P00 gate remains open; this increment does not establish complete parit
 
 | Matrix area | Verified coverage | Pending |
 | --- | --- | --- |
-| Provider metadata | Normal roots for all three providers; Claude precedence/fallbacks; Codex index fallback/overwrite; Antigravity annotation, swarm DB, CLI and brain precedence; injected birthtime/mtime spans | Remaining malformed-input and format variants |
-| Accounting and trees | Normal Claude/Codex trees; deduplication, IDs, costs, tokens, exact shares; R01 stale children/ancestors, root titles and full spans; deep Codex and missing-root trees | Other deep/missing-root variants, cycles; known R02/R03/R04 defects |
-| Selection and timestamps | Basic chronological order, limits, unlimited windows, agent selection, fixed-UTC time windows, exact cutoff inclusion and chronological offset ordering | Ties, DST and watch date rollover |
+| Provider metadata | Normal roots for all three providers; Claude precedence/fallbacks and legacy title aliases; Codex index fallback/overwrite and malformed tail/index-ID guards; Antigravity annotation, swarm DB, CLI and brain precedence; injected filesystem spans | Final provider-type review; known shared title-validation defects remain |
+| Accounting and trees | Normal Claude/Codex trees; deduplication, IDs, costs, tokens, exact shares; R01 stale children/ancestors, root titles and full spans; deep and missing-root Codex/legacy Claude trees; cycle comparison | Final review; known R02/R03/R04 defects remain |
+| Selection and timestamps | Chronological order, limits, unlimited windows, agent selection, fixed-UTC windows, exact cutoffs, offset ordering and approved deterministic ties with limited shares; DST comparison | `.5Z` decision; known shared R10/R11 defects remain |
 | Rendering | Complete JSON/JSONL contracts with/without percentages, missing values and local times; unchanged CSV schema; pretty display cells; approved cost precision; duration/token thresholds; empty outputs with/without percentages; Unicode and multiline structured titles | Malformed/control-character handling, including R14 |
-| Watch | Controlled pretty refreshes; TTY/non-TTY interruption and terminal cleanup before `Stopped.`; cleanup on unexpected exceptions; PricingError recovery before/after success; parseable CSV/JSONL and CSV header once despite errors; fixed --now launch anchor across advancing clock | Date rollover, including known R10/R11 behavior |
+| Watch | Controlled pretty refreshes; TTY/non-TTY interruption and terminal cleanup before `Stopped.`; cleanup on unexpected exceptions; PricingError recovery before/after success; parseable CSV/JSONL and CSV header once despite errors; fixed --now launch anchor; date-rollover comparison | Final review; known shared R10/R11 defects remain |
 
 A temporary harness extracted the local reference's Python body and replayed the same
 19 baseline cases with a synthetic home, fixed UTC clock, controlled file mtimes and
@@ -549,10 +549,36 @@ Independent verification of the unchanged final index-ID fix on Python 3.9:
   and agent isolation checked. Private output is omitted.
 
 This progress-only update changes no executable files and reuses those independently
-verified results; no new tests were run for this documentation edit. Permanent tie and
-legacy/deep Claude regressions, the `.5Z` parsing decision, final parity review and the
-four-way OS/Python CI matrix keep P00 open. The reference remains untouched; no Rust
-work has begun.
+verified results; no new tests were run for this documentation edit. The final-contract
+increment below supplies the permanent tie and legacy/deep Claude regressions.
+
+The index-ID fix above was committed as `b1e2a70`.
+
+The final-contract increment adds five self-contained cases in
+`tests/test_reference_final_contracts.py`, with no runtime changes. Forward and reversed
+pricing input preserve approved descending-ID tie ordering, the two-row limit and exact
+42.9%/57.1% shares. Legacy Claude custom-title, AI-title and missing-root cases verify
+complete JSON, including deep descendants, snapshot timestamps, malformed-line recovery,
+titles, lifetime costs, tokens and spans. Permanent tests require no reference script.
+
+Independent verification of the unchanged tests on Python 3.9:
+
+- `ruff check .`: passed.
+- `python -m pytest -q`: 176 passed.
+- Controlled reference replay: five probes passed, comprising three complete legacy-tree
+  JSON equalities and two approved tie exceptions. Reference tie ordering varies by hash
+  seed; deterministic package ordering is intentional.
+- Real-data CLI runs were skipped for this test-only increment; the unchanged runtime
+  retains the independently verified real-data evidence for `b1e2a70` above.
+
+The valid-input matrix and identified Codex tail/index-ID translation gaps now have
+coverage, subject to final independent review and verification of the covered matrix.
+P00 still requires the `.5Z` parsing decision, that final review and the four-way OS/Python
+CI run. Remaining provider-type cases must be checked for translation differences;
+known shared validation defects are not unresolved translation gaps or approved behavior.
+This does not claim complete parity or fixes for all R02–R16 findings. This progress-only
+edit changes no executable files and reuses the checks above; no new test run is claimed.
+The local reference remains untouched, and no Rust work has begun.
 
 ## Rust implementation and distribution action plan
 
