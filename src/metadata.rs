@@ -1,7 +1,7 @@
 use chrono::{DateTime, FixedOffset};
 use std::collections::HashMap;
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Hash)]
 pub enum Agent {
     Claude,
     Codex,

@@ -1,0 +1,94 @@
+use crate::metadata::{Metadata, SessionKey};
+use crate::pricing::session::PricedSession;
+use std::collections::{HashMap, HashSet};
+
+#[derive(Clone, Debug, PartialEq)]
+pub struct Row {
+    pub key: SessionKey,
+    pub title: String,
+    main_cost: f64,
+    child_cost: f64,
+    pub kids: usize,
+    pub input_tokens: u64,
+    pub cache_tokens: u64,
+    pub output_tokens: u64,
+}
+
+impl Row {
+    pub fn main_cost(&self) -> f64 {
+        self.main_cost
+    }
+
+    pub fn child_cost(&self) -> f64 {
+        self.child_cost
+    }
+
+    /// The finite, unrounded sum validated during row construction.
+    pub fn total_cost(&self) -> f64 {
+        self.main_cost + self.child_cost
+    }
+}
+
+/// Fold complete same-agent trees, counting only the first priced record per key.
+/// Root titles preserve explicit empty strings; absent titles become `(untitled)`.
+/// Reject non-finite costs and overflowing cost/token sums without changing inputs.
+/// Interim ordering is descending root ID, then Claude, Codex, Antigravity.
+pub fn build_rows(sessions: &[PricedSession], metadata: &Metadata) -> Result<Vec<Row>, String> {
+    let mut seen = HashSet::new();
+    let mut roots = HashMap::new();
+    for session in sessions {
+        if !seen.insert(&session.key) {
+            continue;
+        }
+        if !session.cost.is_finite() {
+            return Err(format!("non-finite cost for {:?}", session.key));
+        }
+        let root = metadata.root_of(&session.key);
+        let row = roots.entry(root.clone()).or_insert_with(|| Row {
+            title: metadata
+                .get(&root)
+                .and_then(|record| record.title.clone())
+                .unwrap_or_else(|| "(untitled)".into()),
+            key: root,
+            main_cost: 0.0,
+            child_cost: 0.0,
+            kids: 0,
+            input_tokens: 0,
+            cache_tokens: 0,
+            output_tokens: 0,
+        });
+        if session.key == row.key {
+            row.main_cost = session.cost;
+        } else {
+            row.child_cost = add_cost(row.child_cost, session.cost)?;
+            row.kids = row.kids.checked_add(1).ok_or("child count exceeds usize")?;
+        }
+        add_cost(row.main_cost, row.child_cost)?;
+        row.input_tokens = add_tokens(row.input_tokens, session.input_tokens, "input")?;
+        row.cache_tokens = add_tokens(row.cache_tokens, session.cache_tokens, "cache")?;
+        row.output_tokens = add_tokens(row.output_tokens, session.output_tokens, "output")?;
+    }
+    let mut rows: Vec<Row> = roots.into_values().collect();
+    rows.sort_by(|left, right| {
+        right
+            .key
+            .id
+            .cmp(&left.key.id)
+            .then_with(|| left.key.agent.cmp(&right.key.agent))
+    });
+    Ok(rows)
+}
+
+fn add_cost(left: f64, right: f64) -> Result<f64, String> {
+    let sum = left + right;
+    if sum.is_finite() {
+        Ok(sum)
+    } else {
+        Err("tree cost sum is not finite".into())
+    }
+}
+
+fn add_tokens(left: u64, right: u64, field: &str) -> Result<u64, String> {
+    left.checked_add(right)
+        .ok_or_else(|| format!("tree {field} token sum exceeds u64"))
+}

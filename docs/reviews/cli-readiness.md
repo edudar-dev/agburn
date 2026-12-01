@@ -818,6 +818,17 @@ progress-only update changes no executable files and reuses those independent ch
 no new test run is claimed. Rollup is next; R03 CLI acceptance awaits integration and
 milestone 4 remains incomplete.
 
+The R02 native accounting rollup isolates agents, keeps the first price per qualified key
+and folds lifetime trees, including missing roots, self-links and cycles. Root titles
+preserve explicit empty strings; checked integer counts and finite cost sums reject overflow.
+Independent verification passed `cargo fmt --check`,
+`cargo clippy --offline --locked --all-targets -- -D warnings`,
+`cargo test --offline --locked` (64 integration tests), `ruff check .`, Python 3.9
+`python -m pytest -q` (176 passed) and the diff check. Real-data runs were skipped because
+native reporting is unconnected. This progress-only edit changes no executable files and
+reuses those checks; no new test run is claimed. R02 native accounting is verified;
+tree timestamps, final activity sorting, shares and CLI integration remain pending.
+
 ### Milestone 2 CLI/output contracts
 
 These are migration acceptance contracts, not claims that Rust reporting is implemented.
