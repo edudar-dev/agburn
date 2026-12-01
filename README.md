@@ -16,13 +16,16 @@ codex       | 8d71e0c4 | 11-29 16:03 | 11-29 16:41 |    38m |   $2.87 |   $2.87 
 
 ## Install
 
-Requires Python 3.9+ and [Bun](https://bun.sh) (used to run ccusage).
+`agburn` is a native Rust binary. Building from source requires Rust 1.100.1+ and a C
+compiler/linker (for bundled SQLite):
 
 ```bash
-uv tool install git+https://github.com/edudar/agburn
+cargo install --path . --locked
 ```
 
-or `pipx install git+https://github.com/edudar/agburn`.
+At runtime, `agburn` invokes a sibling `ccusage` executable (`ccusage.exe` on Windows)
+next to the `agburn` binary, or the command configured in `AGBURN_CCUSAGE` (for example,
+`AGBURN_CCUSAGE="bunx ccusage@latest"` with [Bun](https://bun.sh)).
 
 ## Usage
 
@@ -60,15 +63,16 @@ CSV includes only raw fields and keeps its existing column order.
 
 | Variable | Default | Purpose |
 | --- | --- | --- |
-| `AGBURN_CCUSAGE` | `bunx ccusage@latest` | Command used to run ccusage, e.g. `npx ccusage@<version>` to pin |
+| `AGBURN_CCUSAGE` | sibling `ccusage` (`ccusage.exe` on Windows) | Command used to run ccusage, e.g. `bunx ccusage@latest` or `npx ccusage@<version>` |
 
 ## Data sources & privacy
 
-agburn only reads local files and never sends anything anywhere itself (ccusage is
-fetched by Bun from npm unless you point `AGBURN_CCUSAGE` at a local install).
-When `-a <agent>` is specified, `agburn` invokes `ccusage <agent> session --json`;
-with `-a all` (the default), it invokes `ccusage session --json` across its supported
-sources and filters the result to `claude`, `codex`, and `antigravity`.
+agburn only reads local files and never sends anything anywhere itself. It invokes a local
+`ccusage` binary with `DO_NOT_TRACK=1` and performs no runtime `bunx` fetching unless you
+explicitly set `AGBURN_CCUSAGE` to a package runner such as `bunx ...`. When `-a <agent>`
+is specified, `agburn` invokes `ccusage <agent> session --json`; with `-a all` (the
+default), it invokes `ccusage session --json` across its supported sources and filters
+the result to `claude`, `codex`, and `antigravity`.
 
 | Agent | Files |
 | --- | --- |
@@ -84,47 +88,36 @@ birthtime (or mtime where unsupported) as an estimate and has no parent-link ext
 
 ## Development
 
-```bash
-python3 -m venv .venv && . .venv/bin/activate
-pip install -e '.[dev]'
-pytest && ruff check .
-```
-
-The installed `agburn` command remains the Python implementation. A Rust migration
-prototype is available through Cargo, using Rust 1.100.1 (also its minimum version):
+Requires Rust 1.100.1 (also the minimum supported version) and a C compiler/linker for
+bundled SQLite. Fetch locked crates first, then run the offline checks:
 
 ```bash
 cargo fetch --locked
-cargo run --offline --locked -- --help
-cargo run --offline --locked -- --version
 cargo fmt --check
 cargo clippy --offline --locked --all-targets -- -D warnings
 cargo test --offline --locked
 ```
 
-The prototype supports only `--help` (`-h`) and `--version`; session reporting comes
-later. Its library command configuration resolves a sibling native `ccusage` helper
-(`ccusage.exe` on Windows) from an absolute agburn executable path, or parses an explicit
-`AGBURN_CCUSAGE` value with POSIX quoting and no shell expansion. It appends `session --json`;
-empty commands, malformed quoting and NUL are errors. The process library executes configured
-commands with a timeout and validates their output; it is not connected to the CLI yet.
-The pricing parser uses pinned `serde_json` 1.0.154 with its default `std` feature;
-its runtime dependencies are `itoa`, `memchr`, `serde_core` and `zmij`. All offer the MIT
-license and require no additional native libraries. Timestamp parsing and local
-timezone discovery use pinned `chrono` 0.4.45 with its `std` and `clock` features; it
-accepts provider ISO calendar dates/times, UTC or numeric offsets and naive UTC;
-fractions truncate to microseconds and fractional timezone offsets are unsupported.
-Chrono and its `num-traits`/build-time `autocfg` dependencies offer MIT or Apache-2.0
-licenses. Antigravity SQLite state reading uses pinned `rusqlite` 0.43.0 with its
-`bundled` feature (MIT license for `rusqlite`, public domain for bundled SQLite), which
-compiles SQLite from source and requires a C compiler and native linker/build tools
-at build time with no separate runtime SQLite install. Fetch locked crates at build
-time before the offline checks; reporting must never fetch executables. The project's
-own code is MIT licensed.
+`agburn` resolves a sibling native `ccusage` executable (`ccusage.exe` on Windows) from
+an absolute `agburn` executable path, or parses `AGBURN_CCUSAGE` with POSIX quoting and
+no shell expansion (empty commands, malformed quoting, and NUL are errors). Reporting
+never fetches executables at runtime.
 
-Adding an agent: create `src/agburn/providers/<name>.py` with
-`collect(home, since) -> Metadata`, register it in `providers/__init__.py` and
-`common.AGENTS`, and add sample files to the `fake_home` fixture in `tests/conftest.py`.
+The pricing parser uses pinned `serde_json` 1.0.154 with its default `std` feature; its
+runtime dependencies are `itoa`, `memchr`, `serde_core`, and `zmij`. All offer the MIT
+license and require no additional native libraries. Timestamp parsing and local timezone
+discovery use pinned `chrono` 0.4.45 with its `std` and `clock` features; it accepts
+provider ISO calendar dates/times, UTC or numeric offsets, and naive UTC (fractions
+truncate to microseconds, and fractional timezone offsets are unsupported). Chrono and
+its `num-traits`/build-time `autocfg` dependencies offer MIT or Apache-2.0 licenses.
+Antigravity SQLite state reading uses pinned `rusqlite` 0.43.0 with its `bundled` feature
+(MIT license for `rusqlite`, public domain for bundled SQLite), which compiles SQLite
+from source and requires a C compiler and native linker/build tools at build time with
+no separate runtime SQLite install. The project's own code is MIT licensed.
+
+Adding an agent: create `src/providers/<name>.rs` to collect metadata, register the
+variant on `Agent` in `src/metadata.rs`, wire its pricing source in
+`src/pricing/session.rs`, and hook its collector and CLI flag into `src/main.rs`.
 
 ## License
 

@@ -2,11 +2,31 @@
 
 ## 0.1.0 — unreleased
 
-First packaged release, ported from the single-file `ai_usage.sh`.
+First packaged release, ported from the single-file `ai_usage.sh` and cut over to the
+native Rust CLI.
 
-- Installable `agburn` command; stdlib only, Python 3.9+.
-- Added a Cargo Rust prototype with `--help`/`--version`; Python remains the primary CLI.
-- Fixed: non-ASCII Antigravity titles were garbled.
+- Native Rust `agburn` binary invoking a sibling `ccusage` executable (or `AGBURN_CCUSAGE`)
+  with `DO_NOT_TRACK=1` and no runtime package fetching by default.
+- Fixed: agent-scoped trees and accounting keep identical session IDs across different
+  agents separate.
+- Fixed: unified Codex `inputTokens` are no longer reduced twice by cache reads.
+- Fixed: nested Codex parent metadata (`payload.source.subagent.thread_spawn.parent_thread_id`)
+  is folded into its parent tree.
+- Fixed: per-file metadata errors and structurally malformed records degrade gracefully
+  with stderr warnings instead of aborting the report.
+- Fixed: strict pricing envelope and numeric validation rejects malformed output and
+  non-finite costs or tokens instead of producing silent empty reports or invalid JSON.
+- Fixed: `--today` resolves local midnight across DST transitions and advances across date
+  rollovers in `--watch` mode.
+- Fixed: long final Codex JSONL records (>4096 bytes) preserve last activity times.
+- Fixed: Antigravity text-format octal/hex byte escapes and literal Unicode titles decode
+  properly.
+- Fixed: pretty table output sanitizes line-breaking and terminal control characters in
+  titles while preserving structured CSV/JSON/JSONL values.
+- Fixed: closed output pipes exit cleanly without a traceback while preserving watch
+  terminal cleanup.
+- `-a <agent>` invokes `ccusage <agent> session --json` to scope pricing collection to the
+  selected agent.
 - Fixed: timestamps are compared as datetimes, not strings.
 - Fixed: `--limit=N` / `-nN` were ignored when a time window was set.
 - `--today`, `--since`, `--now` are now mutually exclusive; bad dates give a clear error.
