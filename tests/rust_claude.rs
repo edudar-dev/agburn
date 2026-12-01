@@ -1,0 +1,304 @@
+use std::fs::{self, File};
+use std::io::Write;
+use std::path::{Path, PathBuf};
+use std::sync::atomic::{AtomicUsize, Ordering};
+use std::time::{Duration, SystemTime};
+
+use agburn::metadata::{Agent, Metadata, SessionKey};
+use agburn::providers::collect_claude;
+use agburn::timestamps::parse_timestamp;
+
+static NEXT_TEMP_ID: AtomicUsize = AtomicUsize::new(0);
+
+struct TempHome {
+    path: PathBuf,
+}
+
+impl TempHome {
+    fn new(prefix: &str) -> Self {
+        let id = NEXT_TEMP_ID.fetch_add(1, Ordering::Relaxed);
+        let path =
+            std::env::temp_dir().join(format!("agburn_test_{prefix}_{}_{id}", std::process::id()));
+        let _ = fs::remove_dir_all(&path);
+        fs::create_dir_all(&path).unwrap();
+        Self { path }
+    }
+
+    fn path(&self) -> &Path {
+        &self.path
+    }
+}
+
+impl Drop for TempHome {
+    fn drop(&mut self) {
+        let _ = fs::remove_dir_all(&self.path);
+    }
+}
+
+fn claude_key(id: &str) -> SessionKey {
+    SessionKey {
+        agent: Agent::Claude,
+        id: id.to_string(),
+    }
+}
+
+fn write_file(path: &Path, bytes: &[u8]) {
+    if let Some(parent) = path.parent() {
+        fs::create_dir_all(parent).unwrap();
+    }
+    let mut file = File::create(path).unwrap();
+    file.write_all(bytes).unwrap();
+}
+
+fn set_mtime(path: &Path, time: SystemTime) {
+    let file = File::options().write(true).open(path).unwrap();
+    file.set_modified(time).unwrap();
+}
+
+#[test]
+fn collects_root_subagent_spans_and_title_precedence() {
+    let home = TempHome::new("claude_basic");
+    let proj = home.path().join(".claude/projects/my-proj");
+
+    write_file(
+        &proj.join("root-custom.jsonl"),
+        concat!(
+            r#"{"type":"user","message":{"content":"First user prompt"},"timestamp":"2026-11-30T09:00:00.5Z"}"#,
+            "\n",
+            r#"{"type":"ai-title","aiTitle":"AI generated","timestamp":"2026-11-30T09:30:00Z"}"#,
+            "\n",
+            r#"{"type":"custom-title","customTitle":"Custom title","timestamp":"2026-11-30T10:00:00Z"}"#,
+            "\n",
+        )
+        .as_bytes(),
+    );
+    write_file(
+        &proj.join("root-custom/subagents/agent-1.jsonl"),
+        concat!(
+            r#"{"type":"custom-title","customTitle":"Subagent ignored"}"#,
+            "\n",
+            r#"{"snapshot":{"timestamp":"2026-11-30T11:00:00Z"}}"#,
+            "\n",
+        )
+        .as_bytes(),
+    );
+    write_file(
+        &proj.join("root-ai.jsonl"),
+        concat!(
+            r#"{"type":"user","message":{"content":"Prompt ignored"}}"#,
+            "\n",
+            r#"{"type":"ai-title","title":"AI via title alias"}"#,
+            "\n",
+        )
+        .as_bytes(),
+    );
+    write_file(
+        &proj.join("root-prompt.jsonl"),
+        concat!(
+            r#"{"type":"user","message":{"content":"<command>skip</command>"}}"#,
+            "\n",
+            r#"{"type":"user","message":{"content":"Line one\nline two café 🚀 1234567890123456789012345678901234567890"}}"#,
+            "\n",
+            r#"{"type":"user","message":{"content":"Second prompt ignored"}}"#,
+            "\n",
+        )
+        .as_bytes(),
+    );
+    write_file(
+        &proj.join("root-untitled.jsonl"),
+        b"{\"type\":\"assistant\"}\n",
+    );
+
+    let mut meta = Metadata::default();
+    let warnings = collect_claude(home.path(), None, &mut meta);
+    assert!(warnings.is_empty(), "unexpected warnings: {warnings:?}");
+
+    let root = meta.get(&claude_key("root-custom")).unwrap();
+    assert_eq!(root.title.as_deref(), Some("Custom title"));
+    assert_eq!(root.started, parse_timestamp("2026-11-30T09:00:00.5Z"));
+    assert_eq!(root.updated, parse_timestamp("2026-11-30T10:00:00Z"));
+    assert_eq!(root.parent_id, None);
+
+    let sub = meta.get(&claude_key("agent-1")).unwrap();
+    assert_eq!(sub.title, None);
+    assert_eq!(sub.parent_id.as_deref(), Some("root-custom"));
+    assert_eq!(sub.started, parse_timestamp("2026-11-30T11:00:00Z"));
+    assert_eq!(sub.updated, parse_timestamp("2026-11-30T11:00:00Z"));
+
+    assert_eq!(
+        meta.get(&claude_key("root-ai")).unwrap().title.as_deref(),
+        Some("AI via title alias")
+    );
+    let expected_prompt: String =
+        "Line one line two café 🚀 1234567890123456789012345678901234567890"
+            .chars()
+            .take(55)
+            .collect();
+    assert_eq!(
+        meta.get(&claude_key("root-prompt"))
+            .unwrap()
+            .title
+            .as_deref(),
+        Some(expected_prompt.as_str())
+    );
+    assert_eq!(
+        meta.get(&claude_key("root-untitled"))
+            .unwrap()
+            .title
+            .as_deref(),
+        Some("(untitled)")
+    );
+}
+
+#[test]
+fn collects_legacy_config_claude_root() {
+    let home = TempHome::new("claude_legacy");
+    let legacy = home.path().join(".config/claude/projects/legacy-proj");
+    write_file(
+        &legacy.join("legacy-root.jsonl"),
+        concat!(
+            r#"{"type":"custom-title","title":"Legacy custom","timestamp":"2026-11-30T08:00:00Z"}"#,
+            "\n",
+        )
+        .as_bytes(),
+    );
+
+    let mut meta = Metadata::default();
+    let warnings = collect_claude(home.path(), None, &mut meta);
+    assert!(warnings.is_empty(), "unexpected warnings: {warnings:?}");
+
+    let record = meta.get(&claude_key("legacy-root")).unwrap();
+    assert_eq!(record.title.as_deref(), Some("Legacy custom"));
+    assert_eq!(record.started, parse_timestamp("2026-11-30T08:00:00Z"));
+}
+
+#[test]
+fn time_window_preserves_stale_child_and_stale_root_trees_while_skipping_unrelated() {
+    let home = TempHome::new("claude_r01");
+    let proj = home.path().join(".claude/projects/proj");
+
+    let old_mtime = SystemTime::UNIX_EPOCH + Duration::from_secs(1_000_000);
+    let recent_mtime = SystemTime::now();
+    let since = parse_timestamp("2026-01-01T00:00:00Z");
+
+    // Case 1: active root, stale child
+    let active_root = proj.join("active-root.jsonl");
+    write_file(
+        &active_root,
+        b"{\"type\":\"custom-title\",\"customTitle\":\"Active Root\",\"timestamp\":\"2026-11-30T11:00:00Z\"}\n",
+    );
+    set_mtime(&active_root, recent_mtime);
+
+    let stale_child = proj.join("active-root/subagents/stale-child.jsonl");
+    write_file(&stale_child, b"{\"timestamp\":\"2026-11-28T08:00:00Z\"}\n");
+    set_mtime(&stale_child, old_mtime);
+
+    // Case 2: stale root, active child
+    let stale_root = proj.join("stale-root.jsonl");
+    write_file(
+        &stale_root,
+        b"{\"type\":\"ai-title\",\"aiTitle\":\"Stale Root Title\",\"timestamp\":\"2026-11-28T09:00:00Z\"}\n",
+    );
+    set_mtime(&stale_root, old_mtime);
+
+    let active_child = proj.join("stale-root/subagents/active-child.jsonl");
+    write_file(&active_child, b"{\"timestamp\":\"2026-11-30T12:00:00Z\"}\n");
+    set_mtime(&active_child, recent_mtime);
+
+    // Case 3: unrelated stale file
+    let unrelated = proj.join("unrelated-stale.jsonl");
+    write_file(
+        &unrelated,
+        b"{\"type\":\"custom-title\",\"customTitle\":\"Should Skip\",\"timestamp\":\"2026-11-20T00:00:00Z\"}\n",
+    );
+    set_mtime(&unrelated, old_mtime);
+
+    let mut meta = Metadata::default();
+    let warnings = collect_claude(home.path(), since, &mut meta);
+    assert!(warnings.is_empty(), "unexpected warnings: {warnings:?}");
+
+    assert_eq!(
+        meta.get(&claude_key("active-root"))
+            .unwrap()
+            .title
+            .as_deref(),
+        Some("Active Root")
+    );
+    let sc = meta.get(&claude_key("stale-child")).unwrap();
+    assert_eq!(sc.parent_id.as_deref(), Some("active-root"));
+    assert_eq!(sc.started, parse_timestamp("2026-11-28T08:00:00Z"));
+
+    let sr = meta.get(&claude_key("stale-root")).unwrap();
+    assert_eq!(sr.title.as_deref(), Some("Stale Root Title"));
+    assert_eq!(sr.started, parse_timestamp("2026-11-28T09:00:00Z"));
+    let ac = meta.get(&claude_key("active-child")).unwrap();
+    assert_eq!(ac.parent_id.as_deref(), Some("stale-root"));
+    assert_eq!(ac.updated, parse_timestamp("2026-11-30T12:00:00Z"));
+
+    assert!(meta.get(&claude_key("unrelated-stale")).is_none());
+}
+
+#[test]
+fn missing_or_unreadable_files_warn_without_aborting_other_sessions() {
+    let home = TempHome::new("claude_r05");
+    let proj = home.path().join(".claude/projects/proj");
+
+    write_file(
+        &proj.join("good.jsonl"),
+        b"{\"type\":\"custom-title\",\"customTitle\":\"Good Session\"}\n",
+    );
+
+    #[cfg(unix)]
+    {
+        let broken = proj.join("broken.jsonl");
+        std::os::unix::fs::symlink(proj.join("does-not-exist.jsonl"), &broken).unwrap();
+    }
+
+    let mut meta = Metadata::default();
+    let warnings = collect_claude(home.path(), None, &mut meta);
+
+    assert_eq!(
+        meta.get(&claude_key("good")).unwrap().title.as_deref(),
+        Some("Good Session")
+    );
+    #[cfg(unix)]
+    {
+        assert_eq!(warnings.len(), 1, "expected warning for broken symlink");
+        assert!(
+            warnings[0].contains("broken.jsonl"),
+            "warning should mention path: {}",
+            warnings[0]
+        );
+    }
+}
+
+#[test]
+fn skips_malformed_json_non_objects_invalid_utf8_and_non_string_fields() {
+    let home = TempHome::new("claude_r06");
+    let proj = home.path().join(".claude/projects/proj");
+
+    let mut content = Vec::new();
+    content.extend_from_slice(b"not json at all\n");
+    content.extend_from_slice(b"[1, 2, 3]\n");
+    content.extend_from_slice(b"\"just a string\"\n");
+    content.extend_from_slice(b"{\"timestamp\":[1],\"snapshot\":{\"timestamp\":123}}\n");
+    content
+        .extend_from_slice(b"{\"type\":\"custom-title\",\"customTitle\":[\"bad\"],\"title\":42}\n");
+    content.extend_from_slice(b"{\"type\":\"ai-title\",\"aiTitle\":{\"nested\":true}}\n");
+    content.extend_from_slice(b"{\"type\":\"user\",\"message\":{\"content\":[123]}}\n");
+    // Invalid UTF-8 byte in a line followed by a valid line.
+    content.extend_from_slice(b"{\"type\":\"user\",\"message\":{\"content\":\"bad\xffbytes\"}}\n");
+    content.extend_from_slice(
+        b"{\"type\":\"custom-title\",\"customTitle\":\"Recovered\",\"timestamp\":\"2026-11-30T10:00:00Z\"}\n",
+    );
+
+    write_file(&proj.join("noisy.jsonl"), &content);
+
+    let mut meta = Metadata::default();
+    let warnings = collect_claude(home.path(), None, &mut meta);
+    assert!(warnings.is_empty(), "unexpected warnings: {warnings:?}");
+
+    let record = meta.get(&claude_key("noisy")).unwrap();
+    assert_eq!(record.title.as_deref(), Some("Recovered"));
+    assert_eq!(record.started, parse_timestamp("2026-11-30T10:00:00Z"));
+}
