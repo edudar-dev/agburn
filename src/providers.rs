@@ -1,3 +1,4 @@
+pub mod antigravity;
 pub mod claude;
 pub mod codex;
 
@@ -8,6 +9,7 @@ use chrono::{DateTime, Utc};
 
 use crate::timestamps::Timestamp;
 
+pub use antigravity::collect_antigravity;
 pub use claude::collect_claude;
 pub use codex::collect_codex;
 
