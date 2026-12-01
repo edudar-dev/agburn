@@ -1,5 +1,6 @@
 use agburn::metadata::Agent;
 use agburn::pricing::{parse_sessions, session::normalize_unified_sessions};
+use agburn::timestamps::parse_timestamp;
 use serde_json::{Value, json};
 
 fn normalize(value: Value) -> Vec<agburn::pricing::session::PricedSession> {
@@ -160,4 +161,59 @@ fn portable_fixture_preserves_individual_costs_and_duplicate_records() {
     );
     assert_eq!(rows[1].key.id, "agent-abc123");
     assert_eq!(rows[3].key, rows[4].key);
+    assert_eq!((rows[0].started, rows[0].updated), (None, None));
+    assert_eq!(
+        (rows[5].started, rows[5].updated),
+        (
+            parse_timestamp("2026-11-28T08:00:00Z"),
+            parse_timestamp("2026-11-28T08:05:00Z"),
+        )
+    );
+}
+
+#[test]
+fn activity_timestamps_follow_precedence_and_ignore_invalid_values() {
+    let rows = normalize(json!([
+        {
+            "id": "precedence",
+            "firstActivity": "2026-11-30T09:00:00+05:30",
+            "lastActivity": "2026-11-30T10:00:00Z",
+            "metadata": {
+                "firstActivity": "2026-11-30T08:00:00Z",
+                "lastActivity": "2026-11-30T11:00:00-08:00"
+            }
+        },
+        {
+            "id": "fallback-from-invalid",
+            "firstActivity": 123,
+            "lastActivity": "2026-11-30T12:00:00Z",
+            "metadata": {
+                "firstActivity": "2026-11-30T07:00:00Z",
+                "lastActivity": "not-a-timestamp"
+            }
+        },
+        {
+            "id": "non-object-metadata-and-unparseable",
+            "firstActivity": "not-a-timestamp",
+            "lastActivity": null,
+            "metadata": ["unexpected"]
+        }
+    ]));
+    assert_eq!(
+        (rows[0].started, rows[0].updated),
+        (
+            parse_timestamp("2026-11-30T09:00:00+05:30"),
+            parse_timestamp("2026-11-30T11:00:00-08:00"),
+        )
+    );
+    assert_eq!(rows[0].started.unwrap().offset().local_minus_utc(), 19_800);
+    assert_eq!(rows[0].updated.unwrap().offset().local_minus_utc(), -28_800);
+    assert_eq!(
+        (rows[1].started, rows[1].updated),
+        (
+            parse_timestamp("2026-11-30T07:00:00Z"),
+            parse_timestamp("2026-11-30T12:00:00Z"),
+        )
+    );
+    assert_eq!((rows[2].started, rows[2].updated), (None, None));
 }

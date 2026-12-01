@@ -1,5 +1,7 @@
 use chrono::{DateTime, FixedOffset, NaiveDate, NaiveTime, TimeZone, Timelike};
 
+pub type Timestamp = DateTime<FixedOffset>;
+
 const MICROSECOND_DIGITS: usize = 6;
 const FIRST_CALENDAR_YEAR: i32 = 1;
 const CALENDAR_DATE_LENGTH: usize = 10;

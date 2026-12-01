@@ -1,5 +1,6 @@
 use super::{cost_value, count_value, validate_numbers};
 use crate::metadata::{Agent, SessionKey};
+use crate::timestamps::{Timestamp, parse_timestamp};
 use serde_json::{Map, Value};
 use std::path::Path;
 
@@ -10,6 +11,8 @@ pub struct PricedSession {
     pub input_tokens: u64,
     pub cache_tokens: u64,
     pub output_tokens: u64,
+    pub started: Option<Timestamp>,
+    pub updated: Option<Timestamp>,
 }
 
 /// Normalize the default unified ccusage schema, normally after `parse_sessions`.
@@ -21,7 +24,10 @@ pub struct PricedSession {
 /// cacheReadTokens/cachedInputTokens. Zero wins over later aliases. Missing numbers
 /// default to zero. Input includes cacheCreationTokens (checked u64 addition), cache
 /// reads stay separate, and outputTokens already includes reasoning. Costs remain
-/// unrounded. Preserve duplicate records and order for subsequent aggregation.
+/// unrounded. Activity timestamps extract `started` (top-level `firstActivity`, then
+/// `metadata.firstActivity`) and `updated` (`metadata.lastActivity`, then top-level
+/// `lastActivity`), returning `None` when absent, non-string or unparseable.
+/// Preserve duplicate records and order for subsequent aggregation.
 pub fn normalize_unified_sessions(
     sessions: &[Map<String, Value>],
 ) -> Result<Vec<PricedSession>, String> {
@@ -49,6 +55,15 @@ pub fn normalize_unified_sessions(
         let input_tokens = count("inputTokens")
             .checked_add(count("cacheCreationTokens"))
             .ok_or_else(|| error("inputTokens + cacheCreationTokens exceeds u64"))?;
+        let extra = session.get("metadata").and_then(Value::as_object);
+        let started = extract_timestamp(
+            session.get("firstActivity"),
+            extra.and_then(|map| map.get("firstActivity")),
+        );
+        let updated = extract_timestamp(
+            extra.and_then(|map| map.get("lastActivity")),
+            session.get("lastActivity"),
+        );
         normalized.push(PricedSession {
             key: SessionKey { agent, id },
             cost: ["totalCost", "costUSD", "cost"]
@@ -63,9 +78,19 @@ pub fn normalize_unified_sessions(
                 .and_then(count_value)
                 .unwrap_or(0),
             output_tokens: count("outputTokens"),
+            started,
+            updated,
         });
     }
     Ok(normalized)
+}
+
+fn extract_timestamp(primary: Option<&Value>, fallback: Option<&Value>) -> Option<Timestamp> {
+    [primary, fallback]
+        .into_iter()
+        .flatten()
+        .filter_map(Value::as_str)
+        .find_map(parse_timestamp)
 }
 
 fn session_id(raw: &str) -> Option<String> {

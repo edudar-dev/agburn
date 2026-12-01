@@ -1,5 +1,6 @@
 use crate::metadata::{Metadata, SessionKey};
 use crate::pricing::session::PricedSession;
+use crate::timestamps::Timestamp;
 use std::collections::{HashMap, HashSet};
 
 #[derive(Clone, Debug, PartialEq)]
@@ -12,6 +13,8 @@ pub struct Row {
     pub input_tokens: u64,
     pub cache_tokens: u64,
     pub output_tokens: u64,
+    pub started: Option<Timestamp>,
+    pub updated: Option<Timestamp>,
 }
 
 impl Row {
@@ -32,7 +35,8 @@ impl Row {
 /// Fold complete same-agent trees, counting only the first priced record per key.
 /// Root titles preserve explicit empty strings; absent titles become `(untitled)`.
 /// Reject non-finite costs and overflowing cost/token sums without changing inputs.
-/// Interim ordering is descending root ID, then Claude, Codex, Antigravity.
+/// Merge activity timestamps across each tree and sort by descending `updated` instant
+/// (missing timestamps last), then descending root ID, then Claude, Codex, Antigravity.
 pub fn build_rows(sessions: &[PricedSession], metadata: &Metadata) -> Result<Vec<Row>, String> {
     let mut seen = HashSet::new();
     let mut roots = HashMap::new();
@@ -56,6 +60,8 @@ pub fn build_rows(sessions: &[PricedSession], metadata: &Metadata) -> Result<Vec
             input_tokens: 0,
             cache_tokens: 0,
             output_tokens: 0,
+            started: None,
+            updated: None,
         });
         if session.key == row.key {
             row.main_cost = session.cost;
@@ -67,16 +73,41 @@ pub fn build_rows(sessions: &[PricedSession], metadata: &Metadata) -> Result<Vec
         row.input_tokens = add_tokens(row.input_tokens, session.input_tokens, "input")?;
         row.cache_tokens = add_tokens(row.cache_tokens, session.cache_tokens, "cache")?;
         row.output_tokens = add_tokens(row.output_tokens, session.output_tokens, "output")?;
+
+        let session_meta = metadata.get(&session.key);
+        let start = earliest(session.started, session_meta.and_then(|r| r.started));
+        let end = latest(
+            latest(session.updated, session_meta.and_then(|r| r.updated)),
+            start,
+        );
+        row.started = earliest(row.started, start);
+        row.updated = latest(row.updated, end);
     }
     let mut rows: Vec<Row> = roots.into_values().collect();
     rows.sort_by(|left, right| {
         right
-            .key
-            .id
-            .cmp(&left.key.id)
+            .updated
+            .cmp(&left.updated)
+            .then_with(|| right.key.id.cmp(&left.key.id))
             .then_with(|| left.key.agent.cmp(&right.key.agent))
     });
     Ok(rows)
+}
+
+fn earliest(left: Option<Timestamp>, right: Option<Timestamp>) -> Option<Timestamp> {
+    match (left, right) {
+        (Some(left), Some(right)) => Some(left.min(right)),
+        (Some(ts), None) | (None, Some(ts)) => Some(ts),
+        (None, None) => None,
+    }
+}
+
+fn latest(left: Option<Timestamp>, right: Option<Timestamp>) -> Option<Timestamp> {
+    match (left, right) {
+        (Some(left), Some(right)) => Some(left.max(right)),
+        (Some(ts), None) | (None, Some(ts)) => Some(ts),
+        (None, None) => None,
+    }
 }
 
 fn add_cost(left: f64, right: f64) -> Result<f64, String> {

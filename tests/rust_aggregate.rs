@@ -2,6 +2,7 @@ use Agent::{Antigravity, Claude, Codex};
 use agburn::aggregate::build_rows;
 use agburn::metadata::{Agent, Metadata, SessionKey, SessionMetadata};
 use agburn::pricing::session::PricedSession;
+use agburn::timestamps::parse_timestamp;
 
 fn key(agent: Agent, id: &str) -> SessionKey {
     SessionKey {
@@ -17,6 +18,8 @@ fn priced(agent: Agent, id: &str, cost: f64) -> PricedSession {
         input_tokens: 10,
         cache_tokens: 20,
         output_tokens: 3,
+        started: None,
+        updated: None,
     }
 }
 
@@ -236,4 +239,144 @@ fn normalized_compatibility_prices_form_three_trees_totaling_seventeen() {
     assert_eq!(rows.iter().map(|row| row.cache_tokens).sum::<u64>(), 1000);
     assert_eq!(rows.iter().map(|row| row.output_tokens).sum::<u64>(), 35);
     assert!(rows.windows(2).all(|pair| pair[0].key.id > pair[1].key.id));
+}
+
+#[test]
+fn tree_timestamps_merge_pricing_and_metadata_across_root_and_children() {
+    let mut metadata = Metadata::default();
+    metadata.record(
+        key(Claude, "root"),
+        SessionMetadata {
+            started: parse_timestamp("2026-11-30T09:00:00Z"),
+            updated: parse_timestamp("2026-11-30T09:30:00Z"),
+            ..SessionMetadata::default()
+        },
+    );
+    metadata.record(
+        key(Claude, "child-1"),
+        SessionMetadata {
+            parent_id: Some("root".into()),
+            started: parse_timestamp("2026-11-30T08:45:00Z"),
+            ..SessionMetadata::default()
+        },
+    );
+    metadata.record(
+        key(Claude, "child-2"),
+        SessionMetadata {
+            parent_id: Some("root".into()),
+            updated: parse_timestamp("2026-11-30T11:00:00+02:00"),
+            ..SessionMetadata::default()
+        },
+    );
+    link(&mut metadata, &key(Claude, "child-3"), "root");
+
+    let mut child_1 = priced(Claude, "child-1", 1.0);
+    child_1.started = parse_timestamp("2026-11-30T08:30:00Z");
+
+    let mut child_2 = priced(Claude, "child-2", 1.0);
+    child_2.started = parse_timestamp("2026-11-30T10:00:00+02:00");
+
+    let mut child_3 = priced(Claude, "child-3", 1.0);
+    child_3.updated = parse_timestamp("2026-11-30T12:00:00-05:00");
+
+    let mut dup_child_3 = priced(Claude, "child-3", 99.0);
+    dup_child_3.started = parse_timestamp("2026-11-30T07:00:00Z");
+    dup_child_3.updated = parse_timestamp("2026-11-30T20:00:00Z");
+
+    let mut start_only = priced(Codex, "start-only", 1.0);
+    start_only.started = parse_timestamp("2026-11-29T10:00:00Z");
+
+    let rows = build_rows(
+        &[
+            priced(Claude, "root", 2.0),
+            child_1,
+            child_2,
+            child_3,
+            dup_child_3,
+            start_only,
+            priced(Antigravity, "untimed", 1.0),
+        ],
+        &metadata,
+    )
+    .unwrap();
+
+    let claude_row = rows.iter().find(|r| r.key == key(Claude, "root")).unwrap();
+    assert_eq!(
+        (claude_row.started, claude_row.updated),
+        (
+            parse_timestamp("2026-11-30T10:00:00+02:00"),
+            parse_timestamp("2026-11-30T12:00:00-05:00"),
+        )
+    );
+    let start_only_row = rows
+        .iter()
+        .find(|r| r.key == key(Codex, "start-only"))
+        .unwrap();
+    assert_eq!(
+        (start_only_row.started, start_only_row.updated),
+        (
+            parse_timestamp("2026-11-29T10:00:00Z"),
+            parse_timestamp("2026-11-29T10:00:00Z"),
+        )
+    );
+    let untimed_row = rows
+        .iter()
+        .find(|r| r.key == key(Antigravity, "untimed"))
+        .unwrap();
+    assert_eq!((untimed_row.started, untimed_row.updated), (None, None));
+}
+
+#[test]
+fn rows_sort_by_updated_instant_descending_then_id_descending_then_agent_ascending() {
+    let mut s_early = priced(Claude, "z-early", 1.0);
+    s_early.updated = parse_timestamp("2026-11-30T11:00:00+03:00");
+
+    let mut s_mid = priced(Claude, "a-mid", 1.0);
+    s_mid.updated = parse_timestamp("2026-11-30T09:00:00Z");
+
+    let mut s_tie_a_codex = priced(Codex, "a-tie", 1.0);
+    s_tie_a_codex.updated = parse_timestamp("2026-11-30T10:00:00Z");
+
+    let mut s_tie_a_claude = priced(Claude, "a-tie", 1.0);
+    s_tie_a_claude.updated = parse_timestamp("2026-11-30T12:00:00+02:00");
+
+    let mut s_tie_b = priced(Antigravity, "b-tie", 1.0);
+    s_tie_b.updated = parse_timestamp("2026-11-30T08:00:00-02:00");
+
+    let s_none_b = priced(Claude, "b-none", 1.0);
+    let s_none_a_codex = priced(Codex, "a-none", 1.0);
+    let s_none_a_claude = priced(Claude, "a-none", 1.0);
+
+    let rows = build_rows(
+        &[
+            s_none_a_codex,
+            s_early,
+            s_tie_a_codex,
+            s_none_b,
+            s_mid,
+            s_tie_b,
+            s_none_a_claude,
+            s_tie_a_claude,
+        ],
+        &Metadata::default(),
+    )
+    .unwrap();
+
+    let ordered_keys: Vec<_> = rows
+        .iter()
+        .map(|row| (row.key.agent, row.key.id.as_str()))
+        .collect();
+    assert_eq!(
+        ordered_keys,
+        [
+            (Antigravity, "b-tie"),
+            (Claude, "a-tie"),
+            (Codex, "a-tie"),
+            (Claude, "a-mid"),
+            (Claude, "z-early"),
+            (Claude, "b-none"),
+            (Claude, "a-none"),
+            (Codex, "a-none"),
+        ]
+    );
 }
