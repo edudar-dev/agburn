@@ -1,0 +1,206 @@
+use agburn::aggregate::{Row, build_rows, select};
+use agburn::metadata::{Agent, Metadata, SessionKey, SessionMetadata};
+use agburn::pricing::{parse_sessions, session::normalize_unified_sessions};
+use agburn::render::{fmt_duration, render_json, row_to_json};
+use agburn::timestamps::parse_timestamp;
+use chrono::FixedOffset;
+use serde_json::Value;
+
+fn build_row(
+    agent: Agent,
+    id: &str,
+    cost: f64,
+    input_tokens: u64,
+    started: Option<&str>,
+    updated: Option<&str>,
+) -> Row {
+    let key = SessionKey {
+        agent,
+        id: id.into(),
+    };
+    let mut metadata = Metadata::default();
+    metadata.record(
+        key.clone(),
+        SessionMetadata {
+            title: Some("Sample session".into()),
+            started: started.and_then(parse_timestamp),
+            updated: updated.and_then(parse_timestamp),
+            parent_id: None,
+        },
+    );
+    let sessions = vec![agburn::pricing::session::PricedSession {
+        key,
+        cost,
+        input_tokens,
+        cache_tokens: 0,
+        output_tokens: 0,
+        started: None,
+        updated: None,
+    }];
+    select(build_rows(&sessions, &metadata).unwrap(), None, None)
+        .into_iter()
+        .next()
+        .unwrap()
+}
+
+#[test]
+fn fmt_duration_covers_all_unit_boundaries() {
+    let cases = [
+        (None, "-"),
+        (Some(0), "0s"),
+        (Some(59), "59s"),
+        (Some(60), "1m"),
+        (Some(3599), "59m"),
+        (Some(3600), "1h00m"),
+        (Some(86399), "23h59m"),
+        (Some(86400), "1d0h"),
+        (Some(90061), "1d1h"),
+    ];
+    for (seconds, expected) in cases {
+        assert_eq!(fmt_duration(seconds), expected, "seconds={seconds:?}");
+    }
+}
+
+#[test]
+fn render_json_empty_rows_returns_empty_array_with_newline() {
+    assert_eq!(render_json(&[], false, None).unwrap(), "[]\n");
+}
+
+#[test]
+fn row_to_json_formats_missing_timestamps_duration_and_cache_pct() {
+    let row = build_row(Agent::Claude, "abcdef123456", 0.0, 0, None, None);
+    let value = row_to_json(&row, false, None);
+    assert_eq!(value["started"], "");
+    assert_eq!(value["updated"], "");
+    assert_eq!(value["started_fmt"], "-");
+    assert_eq!(value["updated_fmt"], "-");
+    assert_eq!(value["duration_seconds"], Value::Null);
+    assert_eq!(value["duration_fmt"], "-");
+    assert_eq!(value["cache_pct"], Value::Null);
+    assert_eq!(value["cache_pct_fmt"], "-");
+    assert_eq!(value["short_id"], "abcdef12");
+}
+
+#[test]
+fn row_to_json_toggles_share_pct_fields_with_show_pct() {
+    let row = build_row(
+        Agent::Codex,
+        "1234567890",
+        1.23456789,
+        10,
+        Some("2026-11-30T10:00:00Z"),
+        Some("2026-11-30T10:05:00Z"),
+    );
+
+    let without_pct = row_to_json(&row, false, None);
+    assert!(without_pct.get("share_pct").is_none());
+    assert!(without_pct.get("share_pct_fmt").is_none());
+    assert_eq!(without_pct["total_cost"], 1.234568);
+
+    let with_pct = row_to_json(&row, true, None);
+    assert_eq!(with_pct["share_pct"], 100.0);
+    assert_eq!(with_pct["share_pct_fmt"], "100.0%");
+}
+
+#[test]
+fn row_to_json_applies_display_offset_to_timestamps_and_formatted_times() {
+    let row = build_row(
+        Agent::Antigravity,
+        "offset-test",
+        1.0,
+        5,
+        Some("2026-11-30T23:30:00.250000+00:00"),
+        Some("2026-12-01T01:15:00+00:00"),
+    );
+
+    let plus_two = FixedOffset::east_opt(2 * 3600).unwrap();
+    let shifted_plus = row_to_json(&row, false, Some(plus_two));
+    assert_eq!(shifted_plus["started"], "2026-12-01T01:30:00.250000+02:00");
+    assert_eq!(shifted_plus["updated"], "2026-12-01T03:15:00+02:00");
+    assert_eq!(shifted_plus["started_fmt"], "12-01 01:30");
+    assert_eq!(shifted_plus["updated_fmt"], "12-01 03:15");
+
+    let minus_eight = FixedOffset::west_opt(8 * 3600).unwrap();
+    let shifted_minus = row_to_json(&row, false, Some(minus_eight));
+    assert_eq!(shifted_minus["started"], "2026-11-30T15:30:00.250000-08:00");
+    assert_eq!(shifted_minus["updated"], "2026-11-30T17:15:00-08:00");
+    assert_eq!(shifted_minus["started_fmt"], "11-30 15:30");
+    assert_eq!(shifted_minus["updated_fmt"], "11-30 17:15");
+}
+
+#[test]
+fn render_json_matches_compatibility_fixture_expected_rows() {
+    let fixture: Value =
+        serde_json::from_str(include_str!("fixtures/migration_compatibility.json")).unwrap();
+    let sessions = normalize_unified_sessions(
+        &parse_sessions(&fixture["pricing_sessions"].to_string()).unwrap(),
+    )
+    .unwrap();
+    let mut metadata = Metadata::default();
+    for (agent, child, parent) in [
+        (
+            Agent::Claude,
+            "agent-abc123",
+            "11111111-1111-4111-8111-111111111111",
+        ),
+        (
+            Agent::Codex,
+            "33333333-3333-4333-8333-333333333333",
+            "22222222-2222-4222-8222-222222222222",
+        ),
+    ] {
+        metadata.record(
+            SessionKey {
+                agent,
+                id: child.into(),
+            },
+            SessionMetadata {
+                parent_id: Some(parent.into()),
+                ..SessionMetadata::default()
+            },
+        );
+    }
+    for (agent, id, title, started, updated) in [
+        (
+            Agent::Claude,
+            "11111111-1111-4111-8111-111111111111",
+            "Refactor billing export",
+            Some("2026-11-30T09:00:00.500000+00:00"),
+            Some("2026-11-30T11:00:00+00:00"),
+        ),
+        (
+            Agent::Codex,
+            "22222222-2222-4222-8222-222222222222",
+            "Fix flaky test",
+            Some("2026-11-29T16:00:00+00:00"),
+            Some("2026-11-29T16:40:00+00:00"),
+        ),
+        (
+            Agent::Antigravity,
+            "44444444-4444-4444-8444-444444444444",
+            "Review export",
+            None,
+            None,
+        ),
+    ] {
+        metadata.record(
+            SessionKey {
+                agent,
+                id: id.into(),
+            },
+            SessionMetadata {
+                title: Some(title.into()),
+                started: started.and_then(parse_timestamp),
+                updated: updated.and_then(parse_timestamp),
+                ..SessionMetadata::default()
+            },
+        );
+    }
+
+    let rows = select(build_rows(&sessions, &metadata).unwrap(), None, None);
+    let utc = FixedOffset::east_opt(0).unwrap();
+    let rendered = render_json(&rows, false, Some(utc)).unwrap();
+    assert!(rendered.ends_with('\n'));
+    let parsed: Value = serde_json::from_str(&rendered).unwrap();
+    assert_eq!(parsed, fixture["expected_rows"]);
+}
