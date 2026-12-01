@@ -188,7 +188,6 @@ fn unreadable_annotation_and_brain_files_warn_without_aborting() {
     let home = TempHome::new("ag_r05");
     let root = home.path().join(".gemini/antigravity");
     let good_uuid = "44444444-4444-4444-4444-444444444444";
-    let bad_uuid = "55555555-5555-5555-5555-555555555555";
 
     write_file(
         &root.join("annotations/good.pbtxt"),
@@ -201,6 +200,7 @@ fn unreadable_annotation_and_brain_files_warn_without_aborting() {
 
     #[cfg(unix)]
     {
+        let bad_uuid = "55555555-5555-5555-5555-555555555555";
         fs::create_dir_all(root.join("annotations")).unwrap();
         std::os::unix::fs::symlink(
             root.join("annotations/missing.pbtxt"),
@@ -231,6 +231,8 @@ fn unreadable_annotation_and_brain_files_warn_without_aborting() {
         assert!(warnings.iter().any(|w| w.contains("broken.pbtxt")));
         assert!(warnings.iter().any(|w| w.contains("broken.md")));
     }
+    #[cfg(not(unix))]
+    let _ = &warnings;
 }
 
 fn write_swarm_db(path: &Path, table_sql: &str, payload: Option<&[u8]>) {

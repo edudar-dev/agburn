@@ -270,6 +270,8 @@ fn missing_or_unreadable_files_warn_without_aborting_other_sessions() {
             warnings[0]
         );
     }
+    #[cfg(not(unix))]
+    let _ = &warnings;
 }
 
 #[test]
