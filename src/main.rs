@@ -3,7 +3,7 @@ use agburn::metadata::{Agent, Metadata};
 use agburn::pricing::command::{PricingCommand, session_command};
 use agburn::pricing::process::run_sessions;
 use agburn::pricing::session::normalize_unified_sessions;
-use agburn::providers::{collect_claude, collect_codex};
+use agburn::providers::{collect_antigravity, collect_claude, collect_codex};
 use agburn::render::{render_csv, render_json, render_jsonl, render_pretty};
 use std::ffi::OsString;
 use std::io::{self, Write};
@@ -165,16 +165,6 @@ fn parse_args(raw: &[OsString]) -> Result<CliAction, CliError> {
             "--pct requires filtering to a specific agent (e.g. -a claude)",
         ));
     }
-    let unimpl_agent = match opts.agent {
-        AgentFilter::Antigravity => Some("antigravity"),
-        AgentFilter::All | AgentFilter::Claude | AgentFilter::Codex => None,
-    };
-    if let Some(agent) = unimpl_agent {
-        return Err(CliError(
-            1,
-            format!("agent `{agent}` is not yet implemented in Rust CLI"),
-        ));
-    }
     Ok(CliAction::Run(opts))
 }
 
@@ -212,8 +202,8 @@ fn run_report(opts: &CliOptions) -> Result<String, String> {
     match opts.agent {
         AgentFilter::Claude => sessions.retain(|s| s.key.agent == Agent::Claude),
         AgentFilter::Codex => sessions.retain(|s| s.key.agent == Agent::Codex),
+        AgentFilter::Antigravity => sessions.retain(|s| s.key.agent == Agent::Antigravity),
         AgentFilter::All => {}
-        AgentFilter::Antigravity => unreachable!("antigravity rejected by parse_args"),
     }
     let mut meta = Metadata::default();
     let mut warnings = Vec::new();
@@ -222,6 +212,9 @@ fn run_report(opts: &CliOptions) -> Result<String, String> {
     }
     if matches!(opts.agent, AgentFilter::All | AgentFilter::Codex) {
         warnings.extend(collect_codex(&home, None, &mut meta));
+    }
+    if matches!(opts.agent, AgentFilter::All | AgentFilter::Antigravity) {
+        warnings.extend(collect_antigravity(&home, None, &mut meta));
     }
     for warning in warnings {
         let _ = writeln!(io::stderr().lock(), "agburn: warning: {warning}");

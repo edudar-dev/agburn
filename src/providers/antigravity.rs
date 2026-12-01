@@ -1,8 +1,10 @@
 use std::fs::{self, File};
 use std::io::Read;
 use std::path::{Path, PathBuf};
+use std::time::Duration;
 
 use chrono::{DateTime, FixedOffset, Utc};
+use rusqlite::{Connection, OpenFlags, types::ValueRef};
 
 use crate::metadata::{Agent, Metadata, SessionKey, SessionMetadata};
 use crate::providers::stale;
@@ -12,6 +14,10 @@ const PBTXT_HEAD_BYTES: usize = 4096;
 const BRAIN_HEAD_BYTES: usize = 2048;
 const TITLE_CHARS: usize = 60;
 const CLI_FALLBACK_TITLE: &str = "(antigravity-cli)";
+const SQLITE_BUSY_TIMEOUT_MS: u64 = 500;
+const SWARM_MARKER: &[u8] = b"Native swarm worker";
+const SWARM_MAX_NAME_LEN: usize = 46;
+const SWARM_MAX_GAP_BYTES: usize = 4;
 
 /// Collect Antigravity IDE & CLI session metadata from `~/.gemini/antigravity*`,
 /// returning any degraded-metadata warnings.
@@ -196,12 +202,74 @@ fn collect_conversations(
                 ..SessionMetadata::default()
             },
         );
-        // Note: SQLite swarm-title query awaits rusqlite dependency approval
         let has_title = meta.get(&key).and_then(|r| r.title.as_ref()).is_some();
-        if !has_title && is_cli {
-            record_title(meta, sid, CLI_FALLBACK_TITLE.to_string());
+        if !has_title {
+            if let Some(title) = read_swarm_title(&db) {
+                record_title(meta, sid, title);
+            } else if is_cli {
+                record_title(meta, sid, CLI_FALLBACK_TITLE.to_string());
+            }
         }
     }
+}
+
+fn read_swarm_title(db: &Path) -> Option<String> {
+    let con = Connection::open_with_flags(
+        db,
+        OpenFlags::SQLITE_OPEN_READ_ONLY | OpenFlags::SQLITE_OPEN_NO_MUTEX,
+    )
+    .ok()?;
+    con.busy_timeout(Duration::from_millis(SQLITE_BUSY_TIMEOUT_MS))
+        .ok()?;
+    let mut stmt = con
+        .prepare("SELECT * FROM trajectory_metadata_blob LIMIT 1")
+        .ok()?;
+    let col_count = stmt.column_count();
+    let mut rows = stmt.query([]).ok()?;
+    let row = rows.next().ok()??;
+    let mut blob = Vec::new();
+    for idx in 0..col_count {
+        match row.get_ref(idx).ok()? {
+            ValueRef::Null => {}
+            ValueRef::Blob(bytes) => blob.extend_from_slice(bytes),
+            ValueRef::Text(text) => blob.extend_from_slice(text),
+            ValueRef::Integer(num) => blob.extend_from_slice(num.to_string().as_bytes()),
+            ValueRef::Real(num) => blob.extend_from_slice(num.to_string().as_bytes()),
+        }
+    }
+    extract_swarm_worker(&blob).map(|name| format!("Swarm worker: {name}"))
+}
+
+fn extract_swarm_worker(blob: &[u8]) -> Option<&str> {
+    for (i, &prefix) in blob.iter().enumerate() {
+        if !matches!(prefix, 0x02..=0x3f) {
+            continue;
+        }
+        let name_start = i + 1;
+        if !blob
+            .get(name_start)
+            .is_some_and(|b| matches!(b, b'a'..=b'z' | b'0'..=b'9'))
+        {
+            continue;
+        }
+        let mut end = name_start + 1;
+        while end < blob.len()
+            && end - name_start < SWARM_MAX_NAME_LEN
+            && matches!(blob[end], b'a'..=b'z' | b'0'..=b'9' | b'_' | b'.' | b'-')
+        {
+            end += 1;
+        }
+        if end - name_start < 2 || blob.get(end) != Some(&0x42) {
+            continue;
+        }
+        let after_tag = end + 1;
+        if (0..=SWARM_MAX_GAP_BYTES).any(|gap| {
+            blob.get(after_tag + gap..after_tag + gap + SWARM_MARKER.len()) == Some(SWARM_MARKER)
+        }) {
+            return std::str::from_utf8(&blob[name_start..end]).ok();
+        }
+    }
+    None
 }
 
 fn collect_brain(root: &Path, meta: &mut Metadata, warnings: &mut Vec<String>) {

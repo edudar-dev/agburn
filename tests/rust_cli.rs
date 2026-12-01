@@ -116,24 +116,69 @@ fn non_utf8_argument_exits_two_without_panicking() {
     assert!(!stderr.contains("panicked"));
 }
 
+#[cfg(unix)]
 #[test]
-fn unimplemented_formats_and_agents_exit_one() {
-    let cases: &[(&[&str], &str)] = &[
-        (
-            &["--agent=antigravity"],
-            "agent `antigravity` is not yet implemented in Rust CLI",
-        ),
-        (
-            &["-f", "json", "--agent=antigravity"],
-            "agent `antigravity` is not yet implemented in Rust CLI",
-        ),
-    ];
-    for (args, expected) in cases {
-        let out = run(args);
-        assert_eq!(out.status.code(), Some(1), "args={args:?}");
-        assert!(out.stdout.is_empty());
-        assert!(String::from_utf8(out.stderr).unwrap().contains(expected));
-    }
+fn antigravity_json_annotation_sqlite_swarm_and_share_pct() {
+    let dir = TempDir::new("antigravity-e2e");
+    let home = dir.0.join("home");
+    let ag_root = home.join(".gemini/antigravity");
+    fs::create_dir_all(ag_root.join("annotations")).unwrap();
+    fs::create_dir_all(ag_root.join("conversations")).unwrap();
+
+    fs::write(
+        ag_root.join("annotations/ag-ann.pbtxt"),
+        br#"title: "Annotated Task""#,
+    )
+    .unwrap();
+    fs::write(ag_root.join("conversations/ag-ann.db"), b"").unwrap();
+
+    let swarm_db = ag_root.join("conversations/ag-swarm.db");
+    let con = rusqlite::Connection::open(&swarm_db).unwrap();
+    con.execute_batch("CREATE TABLE trajectory_metadata_blob (data BLOB);")
+        .unwrap();
+    con.execute(
+        "INSERT INTO trajectory_metadata_blob (data) VALUES (?1)",
+        [b"\x07worker-9\x42\x01\x02Native swarm worker".as_slice()],
+    )
+    .unwrap();
+
+    let ccusage = dir.0.join("ccusage");
+    write_exec(
+        &ccusage,
+        r#"cat <<'JSON'
+{"sessions":[
+  {"agent":"antigravity","sessionId":"ag-ann","totalCost":3.0,"inputTokens":100,"cacheReadTokens":25,"outputTokens":10},
+  {"agent":"antigravity","sessionId":"ag-swarm","totalCost":1.0,"inputTokens":40,"cacheReadTokens":0,"outputTokens":5},
+  {"agent":"claude","sessionId":"cl-ignored","totalCost":99.0,"inputTokens":1,"outputTokens":1}
+]}
+JSON"#,
+    );
+
+    let out = run_env(&["-a", "antigravity", "-f", "json", "-p"], &home, &ccusage);
+    assert_eq!(
+        out.status.code(),
+        Some(0),
+        "stderr={}",
+        String::from_utf8_lossy(&out.stderr)
+    );
+    let rows: Vec<Value> = serde_json::from_slice(&out.stdout).unwrap();
+    assert_eq!(rows.len(), 2);
+    let by_id = |id: &str| rows.iter().find(|r| r["id"] == id).unwrap();
+    let ann = by_id("ag-ann");
+    assert_eq!(ann["agent"], "antigravity");
+    assert_eq!(ann["title"], "Annotated Task");
+    assert_eq!(ann["total_cost"], 3.0);
+    assert_eq!(ann["share_pct"], 75.0);
+    assert!(ann["started"].is_string());
+    assert!(ann["updated"].is_string());
+
+    let swarm = by_id("ag-swarm");
+    assert_eq!(swarm["agent"], "antigravity");
+    assert_eq!(swarm["title"], "Swarm worker: worker-9");
+    assert_eq!(swarm["total_cost"], 1.0);
+    assert_eq!(swarm["share_pct"], 25.0);
+    assert!(swarm["started"].is_string());
+    assert!(swarm["updated"].is_string());
 }
 
 #[cfg(unix)]

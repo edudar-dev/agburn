@@ -208,3 +208,99 @@ fn unreadable_annotation_and_brain_files_warn_without_aborting() {
         assert!(warnings.iter().any(|w| w.contains("broken.md")));
     }
 }
+
+fn write_swarm_db(path: &Path, table_sql: &str, payload: Option<&[u8]>) {
+    if let Some(parent) = path.parent() {
+        fs::create_dir_all(parent).unwrap();
+    }
+    let con = rusqlite::Connection::open(path).unwrap();
+    con.execute_batch(table_sql).unwrap();
+    if let Some(bytes) = payload {
+        con.execute(
+            "INSERT INTO trajectory_metadata_blob (data) VALUES (?1)",
+            [bytes],
+        )
+        .unwrap();
+    }
+}
+
+#[test]
+fn extracts_swarm_worker_title_from_sqlite_and_respects_precedence() {
+    let home = TempHome::new("ag_swarm");
+    let ide_root = home.path().join(".gemini/antigravity");
+    let cli_root = home.path().join(".gemini/antigravity-cli");
+
+    write_swarm_db(
+        &ide_root.join("conversations/swarm-only.db"),
+        "CREATE TABLE trajectory_metadata_blob (data BLOB);",
+        Some(b"\x02\x0aalpha_worker-1.0\x42\x10\x05Native swarm worker\x00"),
+    );
+
+    write_file(
+        &cli_root.join("annotations/ann-wins.pbtxt"),
+        br#"title: "Annotation Wins""#,
+    );
+    write_swarm_db(
+        &cli_root.join("conversations/ann-wins.db"),
+        "CREATE TABLE trajectory_metadata_blob (data BLOB);",
+        Some(b"\x08beta-worker\x42Native swarm worker"),
+    );
+
+    write_swarm_db(
+        &cli_root.join("conversations/cli-fallback.db"),
+        "CREATE TABLE trajectory_metadata_blob (data BLOB);",
+        Some(b"ordinary metadata without swarm marker"),
+    );
+
+    let mut meta = Metadata::default();
+    let warnings = collect_antigravity(home.path(), None, &mut meta);
+    assert!(warnings.is_empty(), "unexpected warnings: {warnings:?}");
+
+    let title = |id| meta.get(&ag_key(id)).and_then(|r| r.title.as_deref());
+    assert_eq!(title("swarm-only"), Some("Swarm worker: alpha_worker-1.0"));
+    assert_eq!(title("ann-wins"), Some("Annotation Wins"));
+    assert_eq!(title("cli-fallback"), Some("(antigravity-cli)"));
+}
+
+#[test]
+fn corrupt_and_missing_table_databases_retain_spans_without_aborting() {
+    let home = TempHome::new("ag_bad_db");
+    let conv = home.path().join(".gemini/antigravity/conversations");
+
+    write_file(&conv.join("corrupt.db"), b"not a sqlite database");
+    write_swarm_db(
+        &conv.join("wrong-table.db"),
+        "CREATE TABLE other_table (id INTEGER);",
+        None,
+    );
+    write_swarm_db(
+        &conv.join("valid-swarm.db"),
+        "CREATE TABLE trajectory_metadata_blob (data BLOB);",
+        Some(b"\x05gamma-2\x42\x01\x02Native swarm worker"),
+    );
+
+    let mut meta = Metadata::default();
+    let warnings = collect_antigravity(home.path(), None, &mut meta);
+    assert!(warnings.is_empty(), "unexpected warnings: {warnings:?}");
+
+    for id in ["corrupt", "wrong-table", "valid-swarm"] {
+        let rec = meta.get(&ag_key(id)).expect("span should be recorded");
+        assert!(rec.started.is_some(), "{id} missing started");
+        assert!(rec.updated.is_some(), "{id} missing updated");
+    }
+    assert_eq!(
+        meta.get(&ag_key("corrupt"))
+            .and_then(|r| r.title.as_deref()),
+        None
+    );
+    assert_eq!(
+        meta.get(&ag_key("wrong-table"))
+            .and_then(|r| r.title.as_deref()),
+        None
+    );
+    assert_eq!(
+        meta.get(&ag_key("valid-swarm"))
+            .and_then(|r| r.title.as_deref()),
+        Some("Swarm worker: gamma-2")
+    );
+}
