@@ -39,13 +39,15 @@ def collect(home: Path, since: dt.datetime | None) -> Metadata:
                     d = json.loads(line)
                 except ValueError:
                     continue
-                if isinstance(d, dict) and "id" in d and "thread_name" in d:
-                    if d["thread_name"] == "":
-                        sid = d["id"]
-                        if isinstance(sid, str) and sid.strip():
-                            meta.titles[sid] = ""
-                    else:
-                        meta.set_title(d["id"], d["thread_name"])
+                if not isinstance(d, dict) or "thread_name" not in d:
+                    continue
+                sid = d.get("id")
+                if not isinstance(sid, str) or not sid.strip():
+                    continue  # Malformed IDs cannot identify a session title.
+                if d["thread_name"] == "":
+                    meta.titles[sid] = ""
+                else:
+                    meta.set_title(sid, d["thread_name"])
 
     sessions = home / ".codex" / "sessions"
     headers = []

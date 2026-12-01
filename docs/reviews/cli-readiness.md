@@ -259,8 +259,8 @@ passes; do not create the Rust implementation or remove the script while it is p
    required check leaves this gate pending; the earlier 23 passing tests do not close it.
 5. Review the parity evidence and confirm no unresolved translation gaps. Only then remove
    the local ai_usage.sh, confirm the standalone tests still pass, and begin the rewrite.
-   Fix malformed-input translation gaps before this gate closes; the known Codex index
-   error path needs the next verification, rather than deferral as completed parity.
+   Fix malformed-input translation gaps before this gate closes. The Codex index-ID
+   crash is now covered below; remaining provider validation does not close by deferral.
 
 ## P00 progress and evidence
 
@@ -521,12 +521,38 @@ they do not fix R04, R10 or R11 or approve those defects as desired semantics.
 The maintainer explicitly approved deterministic ID ordering for tied timestamps.
 Across six hash seeds, reference tie order varied while the package stayed in descending
 ID order; no sorting code changed. Permanent tie and legacy/deep Claude regressions remain
-pending, along with remaining malformed-provider verification, starting with the index path.
+pending, along with remaining malformed-provider verification; index-ID evidence follows.
 
 This progress-only update changes no executable files and reuses the independently
 verified results above; no new tests were run for this documentation edit. The short
 fractional `.5Z` parsing decision, full P00, Linux, Python 3.13, CI and final parity review
 remain open. The local reference remains untouched and no Rust work has begun.
+
+The tail fix above was committed as `cd42784`.
+
+The R06 index-ID increment adds 15 synthetic cases in `tests/test_codex_index.py`.
+Five initial CLI cases failed on unhashable list/object IDs; five provider cases then
+failed because invalid hashable IDs entered title metadata. Every index title assignment
+now requires a nonempty, nonblank string ID. Later valid records, other-agent rows and
+explicitly empty title overwrite remain intact; missing/empty indexes retain `(untitled)`.
+This closes the index-ID crash gap only. Broader R06 title-value validation remains;
+shared reference/package quirks are not approved desired behavior.
+
+Independent verification of the unchanged final index-ID fix on Python 3.9:
+
+- `ruff check .`: passed.
+- `python -m pytest -q`: 171 passed.
+- Controlled reference replay: 30 complete JSON comparisons passed across all-agent,
+  Codex-only and time-window reports, including empty-title overwrite and index fallback.
+- Real-data `python -m agburn -n 5`, `python -m agburn -n 5 -f json` and Codex JSON
+  with `--since` set to the current date: passed with successful exits, valid string IDs
+  and agent isolation checked. Private output is omitted.
+
+This progress-only update changes no executable files and reuses those independently
+verified results; no new tests were run for this documentation edit. Permanent tie and
+legacy/deep Claude regressions, the `.5Z` parsing decision, final parity review and the
+four-way OS/Python CI matrix keep P00 open. The reference remains untouched; no Rust
+work has begun.
 
 ## Rust implementation and distribution action plan
 
