@@ -269,8 +269,8 @@ The full P00 gate remains open; this increment does not establish complete parit
 
 | Matrix area | Verified coverage | Pending |
 | --- | --- | --- |
-| Provider metadata | Normal roots for all three providers; Claude title precedence and prompt/untitled fallback | Codex and Antigravity fallback variants; database titles and filesystem birthtime |
-| Accounting and trees | Normal Claude/Codex trees; deduplication, IDs, costs, tokens, exact shares; R01 stale children/ancestors, root titles and full spans | Deep trees, missing roots and cycles; known R02/R03/R04 defects |
+| Provider metadata | Normal roots for all three providers; Claude precedence/fallbacks; Codex index fallback/overwrite; Antigravity annotation, swarm DB, CLI and brain precedence; injected birthtime/mtime spans | Remaining malformed-input and format variants |
+| Accounting and trees | Normal Claude/Codex trees; deduplication, IDs, costs, tokens, exact shares; R01 stale children/ancestors, root titles and full spans; deep Codex and missing-root trees | Other deep/missing-root variants, cycles; known R02/R03/R04 defects |
 | Selection and timestamps | Basic chronological order, limits, unlimited windows, agent selection and fixed-UTC time windows | Offset comparisons, ties, DST and watch date rollover |
 | Rendering | Complete JSON/JSONL contracts with/without percentages, missing values and local times; unchanged CSV schema; pretty display cells | Formatting boundaries and Unicode variants |
 | Watch | Two controlled pretty refreshes and interruption without sleeping | TTY restoration, error recovery and rollover |
@@ -292,7 +292,7 @@ Observed differences remain explicit:
 - Reference CSV watch repeats the header; the package emits it once. This is an
   intentional port change documented in CHANGELOG.md.
 - Reference pretty watch prints `Stopped.` after interruption; the package omits it.
-  The intended contract remains unresolved.
+  The maintainer requested restoration of `Stopped.`; that separate fix is pending.
 
 Independent verification on Python 3.9 reused the unchanged test baseline:
 
@@ -331,11 +331,11 @@ Successful private real-data checks supersede the earlier sandbox failures for R
 no private output is recorded here. The R01 progress update changed no executable files
 and reused the independent checks above. Linux, Python 3.13 and CI remain unrun.
 
-R17 is implemented and independently verified. Fourteen permanent synthetic cases cover
-exact JSON/JSONL keys and values, populated and missing values, percentage presence,
-UTC/local-time display and unchanged CSV columns. Before the fix, twelve JSON/JSONL
-cases failed on missing display fields while both CSV cases passed. The suite remains
-self-contained and does not depend on the local reference script.
+R17 was implemented, independently verified and committed as `d758367`. Fourteen permanent
+synthetic cases cover exact JSON/JSONL keys and values, populated and missing values,
+percentage presence, UTC/local-time display and unchanged CSV columns. Before the fix, twelve
+JSON/JSONL cases failed on missing display fields while both CSV cases passed. The suite
+remains self-contained and does not depend on the local reference script.
 
 Independent verification of the unchanged R17 code on Python 3.9:
 
@@ -351,6 +351,34 @@ Independent verification of the unchanged R17 code on Python 3.9:
 This progress-only update changes no executable files and reuses the independent checks
 above. Remaining matrix cases, Linux, Python 3.13, CI and final parity review keep P00
 open. Keep the local reference until that gate passes; no Rust work has begun.
+
+The metadata/tree increment adds 19 permanent synthetic cases in
+`tests/test_reference_metadata.py`. These cover Codex missing/empty index and latest-title
+fallbacks, Antigravity annotation/database swarm/CLI/brain precedence and untitled fallback,
+injected filesystem birthtime and mtime-only spans, and deep Codex and missing-root trees.
+All 19 cases compare complete JSON rows with the reference under controlled home, clock,
+subprocess and filesystem-stat inputs; permanent assertions require no reference script.
+
+The maintainer resolved a newly observed translation difference: an explicitly empty Codex
+index title stays `""`, including when it clears an earlier title. Missing index titles
+still display `(untitled)`. Two regressions failed before the title fix. Independent review
+then exposed unhashable IDs on the new empty-title assignment; two list/dict-ID regressions
+failed before a nonempty-string-ID guard was added to that path. This narrow guard does
+not close the broader R06 malformed-index or tail findings.
+
+Independent verification of the final metadata/tree increment on Python 3.9:
+
+- `ruff check .`: passed.
+- `python -m pytest -q`: 80 passed.
+- Controlled reference comparison: all 19 complete JSON comparisons passed.
+- Real-data `python -m agburn -n 5`, `python -m agburn -n 5 -f json` and
+  `python -m agburn -a codex -n 5 -f json`: passed; titles were strings and Codex
+  selection contained only Codex rows. Private values are omitted.
+
+This progress-only update changes no executable files and reuses those independently
+verified results. Formatting boundaries, Unicode variants, timestamp offsets/ties/DST,
+watch cleanup/recovery/rollover, Linux, Python 3.13, CI and final parity review remain
+pending. The local reference remains untouched and no rewrite has begun.
 
 ## Rust implementation and distribution action plan
 

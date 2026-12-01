@@ -40,7 +40,12 @@ def collect(home: Path, since: dt.datetime | None) -> Metadata:
                 except ValueError:
                     continue
                 if isinstance(d, dict) and "id" in d and "thread_name" in d:
-                    meta.set_title(d["id"], d["thread_name"])
+                    if d["thread_name"] == "":
+                        sid = d["id"]
+                        if isinstance(sid, str) and sid.strip():
+                            meta.titles[sid] = ""
+                    else:
+                        meta.set_title(d["id"], d["thread_name"])
 
     sessions = home / ".codex" / "sessions"
     headers = []
