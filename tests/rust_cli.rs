@@ -1,14 +1,24 @@
-use serde_json::Value;
 use std::ffi::OsStr;
+use std::process::{Command, Output};
+
+#[cfg(unix)]
+use serde_json::Value;
+#[cfg(unix)]
 use std::fs;
+#[cfg(unix)]
 use std::path::{Path, PathBuf};
-use std::process::{Command, Output, Stdio};
+#[cfg(unix)]
+use std::process::Stdio;
+#[cfg(unix)]
 use std::sync::atomic::{AtomicUsize, Ordering};
 
+#[cfg(unix)]
 static NEXT_TEMP_DIR: AtomicUsize = AtomicUsize::new(0);
 
+#[cfg(unix)]
 struct TempDir(PathBuf);
 
+#[cfg(unix)]
 impl TempDir {
     fn new(prefix: &str) -> Self {
         let n = NEXT_TEMP_DIR.fetch_add(1, Ordering::Relaxed);
@@ -19,6 +29,7 @@ impl TempDir {
     }
 }
 
+#[cfg(unix)]
 impl Drop for TempDir {
     fn drop(&mut self) {
         let _ = fs::remove_dir_all(&self.0);
