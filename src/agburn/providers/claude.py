@@ -15,25 +15,30 @@ PROMPT_CHARS = 55
 
 def collect(home: Path, since: dt.datetime | None) -> Metadata:
     meta = Metadata()
+    paths = []
+    recent_ids = set()
     for root in ROOTS:
         base = home / root
         if not base.is_dir():
             continue
         for path in base.rglob("*.jsonl"):
-            if stale(path, since):
-                continue
+            paths.append(path)
+            if "subagents" in path.parts:
+                idx = path.parts.index("subagents")
+                if idx > 0:
+                    meta.parents[path.stem] = path.parts[idx - 1]
+            if not stale(path, since):
+                recent_ids.add(path.stem)
+    active_roots = {meta.root_of(sid) for sid in recent_ids}
+    for path in paths:
+        if meta.root_of(path.stem) in active_roots:
             _read_session(path, meta)
     return meta
 
 
 def _read_session(path: Path, meta: Metadata) -> None:
     sid = path.stem
-    parts = path.parts
-    is_subagent = "subagents" in parts
-    if is_subagent:
-        idx = parts.index("subagents")
-        if idx > 0:
-            meta.parents[sid] = parts[idx - 1]
+    is_subagent = "subagents" in path.parts
 
     custom = ai = prompt = ""
     first = last = None

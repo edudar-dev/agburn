@@ -1,4 +1,5 @@
 import datetime as dt
+import json
 
 from conftest import AG_ID, CLAUDE_ID, CLAUDE_SUB, CODEX_CHILD, CODEX_ID
 
@@ -39,6 +40,22 @@ def test_stale_files_skipped(fake_home, freeze_mtime):
     since = dt.datetime(2026, 1, 1, tzinfo=dt.timezone.utc)
     assert claude.collect(fake_home, since).starts == {}
     assert codex.collect(fake_home, since).starts == {}
+
+
+def test_codex_malformed_stale_headers_preserve_valid_tree(fake_home, freeze_mtime):
+    sessions = fake_home / ".codex" / "sessions"
+    for path in sessions.rglob("*.jsonl"):
+        freeze_mtime(path, dt.datetime(2026, 11, 30, tzinfo=dt.timezone.utc).timestamp())
+    malformed_payloads = ([1], {"id": []}, {"id": ""},
+                          {"id": "bad-parent", "parent_thread_id": [1]})
+    for index, payload in enumerate(malformed_payloads):
+        path = sessions / f"malformed-{index}.jsonl"
+        path.write_text(json.dumps({"payload": payload}) + "\n")
+        freeze_mtime(path, 0)
+    since = dt.datetime(2026, 1, 1, tzinfo=dt.timezone.utc)
+    meta = codex.collect(fake_home, since)
+    assert meta.parents == {CODEX_CHILD: CODEX_ID}
+    assert set(meta.starts) == {CODEX_ID, CODEX_CHILD}
 
 
 def test_missing_dirs(tmp_path):

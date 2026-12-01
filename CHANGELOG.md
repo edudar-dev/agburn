@@ -10,5 +10,6 @@ First packaged release, ported from the single-file `ai_usage.sh`.
 - Fixed: `--limit=N` / `-nN` were ignored when a time window was set.
 - `--today`, `--since`, `--now` are now mutually exclusive; bad dates give a clear error.
 - ccusage failures are reported instead of silently showing an empty table.
-- Files untouched since the time window are skipped, and only the selected agent's files are read.
+- Fixed: time windows retain lifetime child costs, tokens, titles and spans in active trees.
+- Unrelated stale sessions skip activity reads; only the selected agent's metadata is read.
 - `--watch` restores the terminal on any exit, prints the CSV header once, and rejects `--format json` (use the new `jsonl`).

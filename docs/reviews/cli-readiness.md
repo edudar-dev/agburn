@@ -1,6 +1,7 @@
 # CLI readiness review
 
-Status: approved and in progress; first P00 baseline independently verified; P00 gate open.
+Status: R01 implemented and independently verified; pending review, not committed.
+R17 is next; the full P00 gate remains open.
 Decision: implement agburn in Rust; preserve the agreed distribution channel order.
 Reviewed: 2026-11-30, source revision `507fc0147f9c34de80b64748902fce9ab28f8af5`.
 
@@ -9,8 +10,8 @@ Reviewed: 2026-11-30, source revision `507fc0147f9c34de80b64748902fce9ab28f8af5`
 Reviewed every package module, test, README, packaging configuration and CI workflow.
 The CLI installs and its happy paths work with synthetic inputs, but accounting defects
 and unhandled input failures prevent calling the current implementation fully working.
-All findings below predate this review. This change adds only this document; it does not
-change runtime code, tests, dependencies or the original script.
+All findings below describe the original reviewed revision. The original review added
+only this document; subsequent implementation evidence is recorded under P00 progress.
 
 Readiness means delivering the documented three-agent CLI reliably. Additional agents,
 new flags and new data sources are not prerequisites. Severity follows AGENTS.md, including
@@ -266,10 +267,10 @@ synthetic cases in `tests/test_reference_baseline.py`; runtime behavior is uncha
 The review findings above describe the reviewed revision and remain historical evidence.
 The full P00 gate remains open; this increment does not establish complete parity.
 
-| Matrix area | Verified baseline | Pending |
+| Matrix area | Verified coverage | Pending |
 | --- | --- | --- |
 | Provider metadata | Normal roots for all three providers; Claude title precedence and prompt/untitled fallback | Codex and Antigravity fallback variants; database titles and filesystem birthtime |
-| Accounting and trees | Normal Claude/Codex trees; deduplication, IDs, costs, tokens and exact cost/token/zero shares | R01 stale children/ancestors; deep trees, missing roots and cycles; known R02/R03/R04 defects |
+| Accounting and trees | Normal Claude/Codex trees; deduplication, IDs, costs, tokens, exact shares; R01 stale children/ancestors, root titles and full spans | Deep trees, missing roots and cycles; known R02/R03/R04 defects |
 | Selection and timestamps | Basic chronological order, limits, unlimited windows, agent selection and fixed-UTC time windows | Offset comparisons, ties, DST and watch date rollover |
 | Rendering | Shared JSON values; CSV fields, values and quoting; pretty display cells | R17 complete JSON keys; formatting boundaries and Unicode variants |
 | Watch | Two controlled pretty refreshes and interruption without sleeping | TTY restoration, error recovery and rollover |
@@ -303,8 +304,33 @@ These commands used an existing temporary development environment; the harness r
 outside the permanent suite. No real-data CLI verification, Linux, Python 3.13 or CI
 matrix run was performed for this test-only increment. Documentation progress changes
 no executable files and reuses the checks above. Keep the local reference in place as
-requested; it has not been deleted. R01/R17 fixes, remaining matrix evidence, required
-platform checks, private real-data verification and final parity review are still pending.
+requested; it has not been deleted. These baseline-only results precede the R01 evidence
+below and do not establish complete parity.
+
+R01 is implemented and independently verified, pending review and commit. Five synthetic
+regressions were added: four Claude/Codex stale-child or stale-ancestor tree cases and
+one malformed stale Codex header case. The four tree assertions failed before the fix;
+the header case separately reproduced an AttributeError before its boundary guard.
+Collection now preserves tree links before filtering, then reads related stale members
+of active trees, retaining lifetime costs/tokens, root titles and full spans, including
+stale descendants. Unrelated stale activity reads remain skipped; Codex reads their
+headers for topology. Tests also verify selected-provider isolation. Header validation
+guards this newly exposed boundary only; R06 index and tail failures remain pending.
+
+Independent verification of the final R01 code on Python 3.9:
+
+- `ruff check .`: passed.
+- `python -m pytest -q`: 47 passed.
+- Temporary controlled reference comparison: all four R01 tree cases passed.
+- Real-data `python -m agburn -n 5` and `python -m agburn -n 5 -f json`: passed.
+- Claude and Codex JSON runs with `--since` and `-n 5`: passed accounting checks.
+  With the same pricing snapshot, full-metadata and window-filtered collection agreed
+  for active trees on IDs, main/child costs, child counts, tokens, titles and spans.
+
+Successful private real-data checks supersede the earlier sandbox failures for R01 only;
+no private output is recorded here. This progress-only update changes no executable files
+and reuses the independent checks above. Linux, Python 3.13 and CI remain unrun. R17,
+remaining parity cases, platform checks and final parity review keep the P00 gate open.
 
 ## Rust implementation and distribution action plan
 

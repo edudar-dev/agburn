@@ -13,6 +13,22 @@ from ._util import stale
 TAIL_BYTES = 4096
 
 
+def _read_header(path: Path) -> dict:
+    """Read the first record needed to retain a stale session's tree identity."""
+    try:
+        with open(path, "rb") as fh:
+            head = json.loads(fh.readline().decode("utf-8", "replace"))
+    except (OSError, ValueError):
+        return {}
+    if not isinstance(head, dict):
+        return {}
+    payload = head.get("payload")
+    if not isinstance(payload, dict):
+        return {}  # Malformed headers cannot supply tree identity.
+    sid = payload.get("id")
+    return head if isinstance(sid, str) and sid.strip() else {}
+
+
 def collect(home: Path, since: dt.datetime | None) -> Metadata:
     meta = Metadata()
     index = home / ".codex" / "session_index.jsonl"
@@ -27,25 +43,38 @@ def collect(home: Path, since: dt.datetime | None) -> Metadata:
                     meta.set_title(d["id"], d["thread_name"])
 
     sessions = home / ".codex" / "sessions"
+    headers = []
+    recent_ids = set()
     if sessions.is_dir():
         for path in sessions.rglob("*.jsonl"):
+            head = _read_header(path)
+            payload = head.get("payload") or {}
+            sid = payload.get("id")
+            if not sid:
+                continue
+            headers.append((path, head))
+            parent = payload.get("parent_thread_id") or payload.get("parent_session_id")
+            if isinstance(parent, str) and parent.strip():
+                meta.parents[sid] = parent
             if not stale(path, since):
-                _read_session(path, meta)
+                recent_ids.add(sid)
+    active_roots = {meta.root_of(sid) for sid in recent_ids}
+    for path, head in headers:
+        if meta.root_of(head["payload"]["id"]) in active_roots:
+            _read_session(path, head, meta)
     return meta
 
 
-def _read_session(path: Path, meta: Metadata) -> None:
-    """Only the first line (session_meta) and the tail (last timestamp) are needed."""
+def _read_session(path: Path, head: dict, meta: Metadata) -> None:
+    """Combine the retained header with the tail's last timestamp."""
     try:
         with open(path, "rb") as fh:
-            first = fh.readline().decode("utf-8", "replace")
             fh.seek(0, os.SEEK_END)
             fh.seek(max(0, fh.tell() - TAIL_BYTES))
             tail = fh.read().decode("utf-8", "replace").splitlines()
-        head = json.loads(first)
     except (OSError, ValueError):
         return
-    payload = head.get("payload") or {} if isinstance(head, dict) else {}
+    payload = head.get("payload") or {}
     sid = payload.get("id")
     if not sid:
         return
@@ -63,6 +92,3 @@ def _read_session(path: Path, meta: Metadata) -> None:
             end = ts
             break
     meta.span(sid, start, end)
-    parent = payload.get("parent_thread_id") or payload.get("parent_session_id")
-    if parent:
-        meta.parents[sid] = parent

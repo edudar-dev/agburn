@@ -41,6 +41,11 @@ agburn -f csv > usage.csv   # also: json, jsonl
 | IN / CACHE / OUT | Uncached input (incl. cache writes) / cache reads / output incl. reasoning |
 | CACHE% | Cache reads as a share of all input |
 
+Time windows select trees by latest activity; costs and tokens cover the whole tree's
+lifetime. Stale Claude/Codex files in active trees are read to preserve titles and spans.
+Unrelated stale sessions skip activity reads; Codex headers still supply parent links.
+Only the selected agent's metadata files are read.
+
 ### Configuration
 
 | Variable | Default | Purpose |
