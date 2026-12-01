@@ -989,9 +989,10 @@ review after each logical change; this document does not authorize commits or pu
     formats and `--today`, `windows-latest` CI passing on `3285375`, and removal of
     `src/agburn/`, `tests/conftest.py`, `tests/test_*.py`, `pyproject.toml`, and the
     Python CI job).
-11. **Pending:** Build native release artifacts and deliver npm/Bun/pip, one channel
-    change at a time. Test installation, upgrades, removal, interpreter independence and
-    helper resolution.
+11. Build native release artifacts and deliver npm/Bun/pip, one channel change at a time.
+    Test installation, upgrades, removal, interpreter independence and helper resolution.
+    **Done** (`299d8ae`, `4451003`, and `packaging/pip/` wheel builder + smoke tests; live
+    registry publishing awaits a `v*` release tag).
 12. **Pending:** Add sh and PowerShell installers separately, then the custom Homebrew tap.
     Document install prerequisites, supported targets, updates and pricing-data network
     access.
