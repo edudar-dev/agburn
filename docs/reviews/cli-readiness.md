@@ -18,7 +18,7 @@ its P0 classification for incorrect costs or totals; each finding states its tri
 
 ## Verified findings
 
-### R01 — P0: time-window collection loses child costs
+### R01 — P00: time-window collection loses child costs
 
 Locations: `src/agburn/providers/claude.py:23`, `src/agburn/providers/codex.py:32`,
 `src/agburn/cli.py:70`, `src/agburn/aggregate.py:91`.
@@ -26,7 +26,8 @@ Skipping a stale child file also discards its parent relationship. Pricing still
 all sessions, so the child becomes a separate root and is then removed by the cutoff.
 Synthetic reproduction: an active parent costing 10 and an old child costing 2 produce
 12 with complete metadata, but 10 with window-filtered metadata. This contradicts the
-documented whole-tree TOTAL. Preserve tree identity independently of activity scanning;
+documented whole-tree TOTAL; comparison with the reference confirmed a port regression.
+Preserve tree identity independently of activity scanning;
 Claude links can come from paths, while Codex needs minimal header reads. Test both an
 old child of an active root and active descendants of old ancestors, including titles.
 
@@ -173,6 +174,15 @@ schema explicitly; focused reports cannot simply be substituted for unified reco
 Test actual argv and selected-source isolation. No performance improvement is claimed
 without measurement; clarify the delegated reader's scope in the privacy documentation.
 
+### R17 — P00: port drops reference JSON fields without a documented migration
+
+Location: `src/agburn/render.py:42`; reference `ai_usage.sh:206` and `:230`.
+The reference JSON includes short_id, started_fmt, updated_fmt, duration_fmt and
+cache_pct_fmt; with --pct it also includes share_pct_fmt. The package omits them.
+Restore the reference fields and add exact JSON contract tests, with and without --pct. A synthetic reference/package comparison also confirmed R01 while default Claude
+cost/token rollup matched. Keep the local reference until these translation gaps close;
+complete the P00 gate below before beginning any Rust implementation.
+
 ## Coverage gaps and strength of evidence
 
 The existing 23 tests pass. Coverage measured with branch instrumentation is 447/551
@@ -225,6 +235,29 @@ fixture's current expected values as proof of the default integration contract.
 - Archived Codex sessions and custom agent homes are not documented data sources here.
   Their metadata is not collected even if ccusage prices them. Treat support as a separate
   scope decision requiring the README privacy-table update and maintainer agreement.
+
+## P00: prove Python translation parity before rewriting
+
+P00 is the maintainer's prerequisite priority, ahead of all Rust migration work. It covers
+R01, R17 and complete reference-translation verification. Keep ai_usage.sh until this gate
+passes; do not create the Rust implementation or remove the script while it is pending.
+
+1. Build a synthetic reference/package comparison matrix covering all three providers,
+   title precedence/fallbacks, parent trees, IDs, costs/tokens, timestamps, sorting, limits,
+   time windows, percentages, pretty/CSV/JSON output and watch behavior. Control the home,
+   clock, subprocess results and file mtimes; tests must not read real home or network.
+2. Add failing Python regressions and fix R01 and R17 in separate logical commits. Test
+   stale children/ancestors and exact JSON keys/values, including --pct display fields.
+3. Record every observed difference. Preserve documented intentional fixes already made
+   by the port; resolve any unapproved behavior/schema differences with the maintainer.
+   Convert reference expectations into self-contained synthetic fixtures and assertions
+   so the permanent suite does not need ai_usage.sh after its removal.
+4. Run the completed parity suite, full pytest and Ruff checks, and the existing CI matrix
+   on the final Python changes. Exercise affected agents/flags/formats on real local
+   data outside the restricted worker; keep that output private. A blocked or skipped
+   required check leaves this gate pending; the earlier 23 passing tests do not close it.
+5. Review the parity evidence and confirm no unresolved translation gaps. Only then remove
+   the local ai_usage.sh, confirm the standalone tests still pass, and begin the rewrite.
 
 ## Rust implementation and distribution action plan
 
@@ -279,17 +312,19 @@ Each item is a reviewable milestone, split into independently verified logical c
 within repository size limits. Each bug has its own failing regression and fix. Stop for
 review after each logical change; this document does not authorize commits or publishing.
 
+0. Complete the P00 Python parity gate above, including fixes, independent regression
+   coverage, passing verification and removal of the local reference script.
 1. Establish Cargo project/toolchain, dependency choices, Rust CI and language-appropriate
    AGENTS.md guidance. Expose --help/--version immediately; retain the Python command.
 2. Define the intended CLI/output contracts and synthetic fixtures from existing tests
-   and R01–R16. Separate known bugs from required compatibility; add regressions as each
-   Rust path becomes available rather than copying incorrect Python expectations.
+   and R01–R17, using the verified Python parity suite as the migration baseline. Keep
+   intended fixes separate from compatibility; port assertions as each Rust path opens.
 3. Implement pricing command configuration, subprocess errors and envelope/numeric
    validation, covering R07–R09. Use a synthetic executable for integration tests.
 4. Implement shared metadata, timestamps and agent-scoped aggregation. Address R02/R03
    and test deep trees, cycles, missing roots, duplicates, costs, tokens and shares.
 5. Implement Claude collection and JSON output as an exercisable end-to-end CLI increment.
-   Cover R01/R05/R06 with deliberate malformed-record and filesystem-error handling.
+   Preserve the P00 R01 regression coverage; cover R05/R06 file and record failures.
 6. Add Codex collection, including validated nested parents, stale topology and long-tail
    timestamps (R01/R04/R05/R06/R12). Exercise agent filtering through the CLI.
 7. Add Antigravity SQLite/title collection and all fallbacks, covering R13. Resolve parent
