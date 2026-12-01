@@ -92,7 +92,13 @@ def _read_session(path: Path, head: dict, meta: Metadata) -> None:
             continue  # first tail line is usually cut mid-record
         if not isinstance(d, dict):
             continue
-        ts = parse_ts(d.get("timestamp") or (d.get("payload") or {}).get("timestamp"))
+        timestamp = d.get("timestamp")
+        if not timestamp:
+            tail_payload = d.get("payload")
+            if not isinstance(tail_payload, dict):
+                continue  # Malformed payloads cannot supply a fallback timestamp.
+            timestamp = tail_payload.get("timestamp")
+        ts = parse_ts(timestamp)
         if ts:
             end = ts
             break

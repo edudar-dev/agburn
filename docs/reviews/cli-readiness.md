@@ -259,6 +259,8 @@ passes; do not create the Rust implementation or remove the script while it is p
    required check leaves this gate pending; the earlier 23 passing tests do not close it.
 5. Review the parity evidence and confirm no unresolved translation gaps. Only then remove
    the local ai_usage.sh, confirm the standalone tests still pass, and begin the rewrite.
+   Fix malformed-input translation gaps before this gate closes; the known Codex index
+   error path needs the next verification, rather than deferral as completed parity.
 
 ## P00 progress and evidence
 
@@ -490,6 +492,41 @@ remaining tree/cycle and provider-format variants, and DST/--today rollover comp
 with known R10/R11 behavior remain pending. The short fractional `.5Z` parsing decision,
 full P00, Linux, Python 3.13, CI and final parity review remain open. The local reference
 remains untouched and no Rust work has begun.
+
+The R06 Codex tail increment adds 18 self-contained synthetic cases in
+`tests/test_codex_tail.py`. Four malformed-payload cases raised AttributeError before
+the fix. Tail scanning now skips malformed fallback payloads, retains earlier valid
+activity, accepts valid top-level timestamps even with malformed payloads, and preserves
+object-payload timestamp fallback. Later valid records survive; complete all-agent JSON
+remains unchanged, including parent rollups, costs, tokens, titles and other-agent rows.
+This closes only the tail gap: broader R06 index and Claude title validation, and R12's
+long-record limitation, remain pending.
+
+Independent verification of the unchanged final tail fix on Python 3.9:
+
+- `ruff check .`: passed.
+- `python -m pytest -q`: 156 passed.
+- Controlled reference replay: 16 complete all-agent JSON comparisons passed.
+- Real-data `python -m agburn -n 5`, `python -m agburn -n 5 -f json` and
+  `python -m agburn -a codex -n 5 -f json`: passed with successful exits and title,
+  agent and cost invariants checked. Private output is omitted.
+
+The finite remainder audit also matched seven scenarios: legacy/deep and missing-root
+Claude trees, Claude and Codex cycles, both DST transitions and --today watch rollover.
+Three provider-format probes matched: Claude content-block fallback, nested Codex parents
+and malformed Antigravity annotation fallback. The additional malformed Codex tail probe
+exposed the translation gap fixed above. These comparisons record shared behavior;
+they do not fix R04, R10 or R11 or approve those defects as desired semantics.
+
+The maintainer explicitly approved deterministic ID ordering for tied timestamps.
+Across six hash seeds, reference tie order varied while the package stayed in descending
+ID order; no sorting code changed. Permanent tie and legacy/deep Claude regressions remain
+pending, along with remaining malformed-provider verification, starting with the index path.
+
+This progress-only update changes no executable files and reuses the independently
+verified results above; no new tests were run for this documentation edit. The short
+fractional `.5Z` parsing decision, full P00, Linux, Python 3.13, CI and final parity review
+remain open. The local reference remains untouched and no Rust work has begun.
 
 ## Rust implementation and distribution action plan
 
