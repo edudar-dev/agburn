@@ -3,7 +3,7 @@
 Status: P00 verification complete; known R02–R16 remain Rust regression targets.
 Intentional exceptions and evidence are recorded below. Rust foundation milestone 1 has
 passed all six CI jobs. Milestone 2 contracts and the portable compatibility fixture are
-complete and independently verified; pricing implementation in milestone 3 is next.
+complete and independently verified; milestone 3 pricing implementation is in progress.
 Decision: implement agburn in Rust; preserve the agreed distribution channel order.
 Reviewed: 2026-11-30, source revision `507fc0147f9c34de80b64748902fce9ab28f8af5`.
 
@@ -691,6 +691,26 @@ parser. This records the dependency decision only; no dependency is added in thi
 This progress-only update changes no executable files and reuses the independent checks
 above; no new test run is claimed. Python remains available and Rust reporting remains
 unimplemented. Milestone 3 pricing work is next.
+
+### Milestone 3 progress
+
+The first R07 Rust increment extracts session objects from a raw array or exactly one
+`session`, `sessions` or `data` envelope key, preserving their fields for later validation.
+Empty arrays succeed; missing/wrong-shaped lists, non-object entries, competing envelope
+keys, malformed JSON and trailing output fail explicitly. Leading complete bracketed
+INFO/WARN/DEBUG/TRACE log lines are tolerated; arbitrary text is rejected. Repeated copies
+of the same JSON key retain serde_json's last-value behavior. Envelope metadata is ignored.
+
+The approved pinned serde_json dependency and generated Cargo.lock are included. README
+records build/license requirements; CI fetches locked crates before offline checks.
+A preserved-fields assertion failed against the compiling stub before implementation.
+Independent verification passed `cargo fmt --check`,
+`cargo clippy --offline --locked --all-targets -- -D warnings`,
+`cargo test --offline --locked` (13 passed), `ruff check .` and Python 3.9
+`python -m pytest -q` (176 passed). Real-data checks were skipped because Rust reporting
+is not connected. This progress-only update changes no executable files and reuses those
+checks; no new tests were run. Numeric/schema validation and command/subprocess handling
+are next; milestone 3 and R07's CLI error-path acceptance remain incomplete.
 
 ### Milestone 2 CLI/output contracts
 

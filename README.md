@@ -90,6 +90,7 @@ The installed `agburn` command remains the Python implementation. A Rust migrati
 prototype is available through Cargo, using Rust 1.100.1 (also its minimum version):
 
 ```bash
+cargo fetch --locked
 cargo run --offline --locked -- --help
 cargo run --offline --locked -- --version
 cargo fmt --check
@@ -98,11 +99,13 @@ cargo test --offline --locked
 ```
 
 The prototype supports only `--help` (`-h`) and `--version`; session reporting comes
-later. This bootstrap uses only Rust's standard library, with no crate dependencies or
-additional native libraries. Building requires the pinned Rust toolchain and the host's
-native linker/build tools. JSON, date and SQLite crates will be selected when those
-paths are implemented; bundled SQLite and its build/license requirements remain to be
-evaluated. The code is MIT licensed; this bootstrap adds no third-party crate notices.
+later. The pricing parser uses pinned `serde_json` 1.0.154 with its default `std` feature;
+its runtime dependencies are `itoa`, `memchr`, `serde_core` and `zmij`. All offer the MIT
+license and require no additional native libraries. Building requires
+the pinned Rust toolchain and the host's native linker/build tools. Fetch locked crates
+at build time before the offline checks; reporting must never fetch executables.
+Date and SQLite crates await implemented paths; bundled SQLite and its build/license
+requirements remain to be evaluated. The project's own code is MIT licensed.
 
 Adding an agent: create `src/agburn/providers/<name>.py` with
 `collect(home, since) -> Metadata`, register it in `providers/__init__.py` and
