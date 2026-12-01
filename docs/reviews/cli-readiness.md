@@ -3,9 +3,8 @@
 Status: P00 verification complete; known R02–R16 remain Rust regression targets.
 Intentional exceptions and evidence are recorded below. Rust foundation milestone 1 has
 passed all six CI jobs. Milestone 2 contracts and the portable compatibility fixture are
-complete and independently verified. Milestones 3 and 4 library paths (pricing,
-timestamps, metadata, aggregation, selection and shares) are ready for integration;
-milestone 5 Claude collection and JSON CLI integration is next.
+complete and independently verified. Milestones 3 and 4 library paths are integrated into
+the Milestone 5 Claude + JSON CLI; milestone 6 Codex collection is next.
 Decision: implement agburn in Rust; preserve the agreed distribution channel order.
 Reviewed: 2026-11-30, source revision `507fc0147f9c34de80b64748902fce9ab28f8af5`.
 
@@ -965,9 +964,9 @@ review after each logical change; this document does not authorize commits or pu
    and test deep trees, cycles, missing roots, duplicates, costs, tokens and shares.
    **Done (library)** (`62298c4`, `6373f83`, `4140977`, `9f44dfc`, `e4fea7d`, and
    selection/shares; CLI acceptance awaits CLI integration in milestones 5–9).
-5. **Pending:** Implement Claude collection and JSON output as an exercisable end-to-end
-   CLI increment. Preserve the P00 R01 regression coverage; cover R05/R06 file and record
-   failures.
+5. Implement Claude collection and JSON output as an exercisable end-to-end CLI
+   increment. Preserve the P00 R01 regression coverage; cover R05/R06 file and record
+   failures. **Done** (`a6e7b02`, `cccb9f3`, and CLI wiring in `src/main.rs`).
 6. **Pending:** Add Codex collection, including validated nested parents, stale topology
    and long-tail timestamps (R01/R04/R05/R06/R12). Exercise agent filtering through the CLI.
 7. **Pending:** Add Antigravity SQLite/title collection and all fallbacks, covering R13.
