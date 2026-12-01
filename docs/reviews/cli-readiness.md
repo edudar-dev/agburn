@@ -1,6 +1,6 @@
 # CLI readiness review
 
-Status: action plan ready for review; fixes and distribution changes are not implemented.
+Status: approved and in progress; first P00 baseline independently verified; P00 gate open.
 Decision: implement agburn in Rust; preserve the agreed distribution channel order.
 Reviewed: 2026-11-30, source revision `507fc0147f9c34de80b64748902fce9ab28f8af5`.
 
@@ -258,6 +258,53 @@ passes; do not create the Rust implementation or remove the script while it is p
    required check leaves this gate pending; the earlier 23 passing tests do not close it.
 5. Review the parity evidence and confirm no unresolved translation gaps. Only then remove
    the local ai_usage.sh, confirm the standalone tests still pass, and begin the rewrite.
+
+## P00 progress and evidence
+
+The first test-only baseline increment is independently verified. It adds 19 permanent
+synthetic cases in `tests/test_reference_baseline.py`; runtime behavior is unchanged.
+The review findings above describe the reviewed revision and remain historical evidence.
+The full P00 gate remains open; this increment does not establish complete parity.
+
+| Matrix area | Verified baseline | Pending |
+| --- | --- | --- |
+| Provider metadata | Normal roots for all three providers; Claude title precedence and prompt/untitled fallback | Codex and Antigravity fallback variants; database titles and filesystem birthtime |
+| Accounting and trees | Normal Claude/Codex trees; deduplication, IDs, costs, tokens and exact cost/token/zero shares | R01 stale children/ancestors; deep trees, missing roots and cycles; known R02/R03/R04 defects |
+| Selection and timestamps | Basic chronological order, limits, unlimited windows, agent selection and fixed-UTC time windows | Offset comparisons, ties, DST and watch date rollover |
+| Rendering | Shared JSON values; CSV fields, values and quoting; pretty display cells | R17 complete JSON keys; formatting boundaries and Unicode variants |
+| Watch | Two controlled pretty refreshes and interruption without sleeping | TTY restoration, error recovery and rollover |
+
+A temporary harness extracted the local reference's Python body and replayed the same
+19 baseline cases with a synthetic home, fixed UTC clock, controlled file mtimes and
+fake ccusage subprocess results. Two additional probes checked JSON schema differences
+and watch output. The permanent suite uses self-contained expectations and does not
+require the reference script or the temporary harness. No real home or network was used.
+
+Observed differences remain explicit:
+
+- R17: reference JSON includes `short_id`, `started_fmt`, `updated_fmt`, `duration_fmt`
+  and `cache_pct_fmt`; with `--pct`, it also includes `share_pct_fmt`. The package omits
+  those fields; every shared value matched in the controlled comparison.
+- On Python 3.9, the reference failed to parse a short fractional timestamp ending in
+  `.5Z`, while the package parsed it. The shared baseline uses six fractional digits.
+  This observation does not claim a maintainer decision on compatibility.
+- Reference CSV watch repeats the header; the package emits it once. This is an
+  intentional port change documented in CHANGELOG.md.
+- Reference pretty watch prints `Stopped.` after interruption; the package omits it.
+  The intended contract remains unresolved.
+
+Independent verification on Python 3.9 reused the unchanged test baseline:
+
+- `ruff check .`: passed.
+- `python -m pytest -q`: 42 passed.
+- Controlled reference runner: 21 passed (19 shared cases and two difference probes).
+
+These commands used an existing temporary development environment; the harness remains
+outside the permanent suite. No real-data CLI verification, Linux, Python 3.13 or CI
+matrix run was performed for this test-only increment. Documentation progress changes
+no executable files and reuses the checks above. Keep the local reference in place as
+requested; it has not been deleted. R01/R17 fixes, remaining matrix evidence, required
+platform checks, private real-data verification and final parity review are still pending.
 
 ## Rust implementation and distribution action plan
 
