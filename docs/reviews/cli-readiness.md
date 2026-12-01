@@ -3,9 +3,9 @@
 Status: P00 verification complete; known R02–R16 remain Rust regression targets.
 Intentional exceptions and evidence are recorded below. Rust foundation milestone 1 has
 passed all six CI jobs. Milestone 2 contracts and the portable compatibility fixture are
-complete and independently verified. Milestones 3–8 are integrated across all three
-agents and all four output formats; milestone 9 (time windows, watch mode, R10/R11/R16)
-is next.
+complete and independently verified. Milestones 3–9 are complete across all three agents,
+all four output formats, time windows and watch mode; milestone 10 (Windows and real-data
+validation, primary-command cutover, and Python removal) is next.
 Decision: implement agburn in Rust; preserve the agreed distribution channel order.
 Reviewed: 2026-11-30, source revision `507fc0147f9c34de80b64748902fce9ab28f8af5`.
 
@@ -978,9 +978,10 @@ review after each logical change; this document does not authorize commits or pu
 8. Add pretty/CSV/JSONL output, exact schemas, escaping and formatting boundaries.
    Address R14/R15 with safe terminal output and intentional closed-pipe handling.
    **Done** (`96bab08` and CLI/BrokenPipe wiring in `src/main.rs`).
-9. **Pending:** Complete selection, local-date cutoffs and watch behavior (R10/R11),
-   including retries, CSV headers, fixed --now anchor, interruption and terminal
-   restoration. Scope ccusage collection by agent with a validated report contract (R16).
+9. Complete selection, local-date cutoffs and watch behavior (R10/R11), including
+   retries, CSV headers, fixed --now anchor, interruption and terminal restoration. Scope
+   ccusage collection by agent with a validated report contract (R16). **Done**
+   (`0f3d10b`, `2c6c51d`, and R16 `--source` scoping).
 10. **Pending:** Validate Windows and real local data, reconcile usage totals, and switch
     the primary command to Rust only after required behavior passes. Remove the superseded
     Python implementation/tooling in a separate verified change; update README and

@@ -1,6 +1,6 @@
 use agburn::aggregate::{build_rows, select};
 use agburn::metadata::{Agent, Metadata};
-use agburn::pricing::command::{PricingCommand, session_command};
+use agburn::pricing::command::{PricingCommand, session_command_for_agent};
 use agburn::pricing::process::run_sessions;
 use agburn::pricing::session::normalize_unified_sessions;
 use agburn::providers::{collect_antigravity, collect_claude, collect_codex};
@@ -224,7 +224,7 @@ fn resolve_home() -> Result<PathBuf, String> {
     }
 }
 
-fn resolve_pricing_command() -> Result<PricingCommand, String> {
+fn resolve_pricing_command(agent: Option<Agent>) -> Result<PricingCommand, String> {
     let override_os = std::env::var_os("AGBURN_CCUSAGE");
     let override_str = match override_os.as_ref() {
         Some(val) => Some(
@@ -239,7 +239,7 @@ fn resolve_pricing_command() -> Result<PricingCommand, String> {
         std::env::current_exe()
             .map_err(|err| format!("cannot locate agburn executable: {err}; set AGBURN_CCUSAGE"))?
     };
-    session_command(override_str, &exe)
+    session_command_for_agent(override_str, &exe, agent)
 }
 
 fn run_report(
@@ -251,14 +251,17 @@ fn run_report(
     let limit = effective_limit(opts.limit, &opts.window);
     let display_offset = Some(*now.offset());
     let home = resolve_home()?;
-    let cmd = resolve_pricing_command()?;
+    let selected_agent = match opts.agent {
+        AgentFilter::All => None,
+        AgentFilter::Claude => Some(Agent::Claude),
+        AgentFilter::Codex => Some(Agent::Codex),
+        AgentFilter::Antigravity => Some(Agent::Antigravity),
+    };
+    let cmd = resolve_pricing_command(selected_agent)?;
     let raw = run_sessions(&cmd, Duration::from_secs(PRICING_TIMEOUT_SECS))?;
     let mut sessions = normalize_unified_sessions(&raw)?;
-    match opts.agent {
-        AgentFilter::Claude => sessions.retain(|s| s.key.agent == Agent::Claude),
-        AgentFilter::Codex => sessions.retain(|s| s.key.agent == Agent::Codex),
-        AgentFilter::Antigravity => sessions.retain(|s| s.key.agent == Agent::Antigravity),
-        AgentFilter::All => {}
+    if let Some(agent) = selected_agent {
+        sessions.retain(|s| s.key.agent == agent);
     }
     let mut meta = Metadata::default();
     let mut warnings = Vec::new();

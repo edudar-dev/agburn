@@ -1,3 +1,4 @@
+use crate::metadata::Agent;
 use std::ffi::OsString;
 use std::path::Path;
 
@@ -53,6 +54,26 @@ pub fn session_command(
         program,
         args: words,
     })
+}
+
+/// Configure `session --json`, appending `--source <agent>` when a single agent is selected.
+pub fn session_command_for_agent(
+    override_value: Option<&str>,
+    agburn_executable: &Path,
+    agent: Option<Agent>,
+) -> Result<PricingCommand, String> {
+    let mut command = session_command(override_value, agburn_executable)?;
+    if let Some(selected) = agent {
+        let source = match selected {
+            Agent::Claude => "claude",
+            Agent::Codex => "codex",
+            Agent::Antigravity => "antigravity",
+        };
+        command
+            .args
+            .extend([OsString::from("--source"), OsString::from(source)]);
+    }
+    Ok(command)
 }
 
 #[derive(Clone, Copy, PartialEq, Eq)]

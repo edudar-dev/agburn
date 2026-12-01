@@ -1,4 +1,5 @@
-use agburn::pricing::command::session_command;
+use agburn::metadata::Agent;
+use agburn::pricing::command::{session_command, session_command_for_agent};
 use std::ffi::OsString;
 use std::path::Path;
 
@@ -101,4 +102,36 @@ fn default_rejects_nul_in_the_executable_path() {
     let path = executable().with_file_name("agburn\0");
     let error = session_command(None, &path).unwrap_err();
     assert!(error.contains("NUL"), "{error}");
+}
+
+#[test]
+fn session_command_for_agent_appends_source_only_when_selected() {
+    for (agent, expected_source) in [
+        (Agent::Claude, "claude"),
+        (Agent::Codex, "codex"),
+        (Agent::Antigravity, "antigravity"),
+    ] {
+        let command = session_command_for_agent(None, executable(), Some(agent)).unwrap();
+        assert_eq!(
+            command.args,
+            ["session", "--json", "--source", expected_source]
+        );
+
+        let overridden =
+            session_command_for_agent(Some("ccusage --offline"), Path::new("unused"), Some(agent))
+                .unwrap();
+        assert_eq!(
+            overridden.args,
+            [
+                "--offline",
+                "session",
+                "--json",
+                "--source",
+                expected_source
+            ]
+        );
+    }
+
+    let all_command = session_command_for_agent(None, executable(), None).unwrap();
+    assert_eq!(all_command.args, ["session", "--json"]);
 }

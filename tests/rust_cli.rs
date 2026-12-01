@@ -620,3 +620,43 @@ fn since_window_filters_and_defaults_to_unlimited_with_local_display_offset() {
     let now_rows: Vec<Value> = serde_json::from_slice(&now_window.stdout).unwrap();
     assert!(now_rows.is_empty());
 }
+
+#[cfg(unix)]
+#[test]
+fn agent_filter_passes_source_flag_to_ccusage_and_isolates_rows() {
+    let dir = TempDir::new("agent-source-flag");
+    let home = dir.0.join("home");
+    fs::create_dir_all(&home).unwrap();
+    let argv_log = dir.0.join("argv.txt");
+
+    let ccusage = dir.0.join("ccusage");
+    write_exec(
+        &ccusage,
+        &format!(
+            r#"printf '%s\n' "$@" > "{}"
+cat <<'JSON'
+{{"sessions":[
+  {{"agent":"codex","sessionId":"cx-1","totalCost":2.0,"inputTokens":20,"outputTokens":5}},
+  {{"agent":"claude","sessionId":"cl-1","totalCost":9.0,"inputTokens":90,"outputTokens":10}}
+]}}
+JSON"#,
+            argv_log.display()
+        ),
+    );
+
+    let out = run_env(&["-a", "codex", "-f", "json"], &home, &ccusage);
+    assert_eq!(
+        out.status.code(),
+        Some(0),
+        "stderr={}",
+        String::from_utf8_lossy(&out.stderr)
+    );
+    let recorded_args = fs::read_to_string(&argv_log).unwrap();
+    let args: Vec<&str> = recorded_args.lines().collect();
+    assert_eq!(args, ["session", "--json", "--source", "codex"]);
+
+    let rows: Vec<Value> = serde_json::from_slice(&out.stdout).unwrap();
+    assert_eq!(rows.len(), 1);
+    assert_eq!(rows[0]["agent"], "codex");
+    assert_eq!(rows[0]["id"], "cx-1");
+}

@@ -66,6 +66,10 @@ CSV includes only raw fields and keeps its existing column order.
 
 agburn only reads local files and never sends anything anywhere itself (ccusage is
 fetched by Bun from npm unless you point `AGBURN_CCUSAGE` at a local install).
+When `-a <agent>` is specified, `agburn` passes `--source <agent>` to
+`ccusage session --json`; with `-a all` (the default), it delegates `session --json`
+to `ccusage` across its supported sources and filters the result to `claude`, `codex`,
+and `antigravity`.
 
 | Agent | Files |
 | --- | --- |
