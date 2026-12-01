@@ -1,0 +1,159 @@
+use super::{command::PricingCommand, parse_sessions};
+use serde_json::{Map, Value};
+use std::io::{self, Read};
+use std::process::{Child, Command, Stdio};
+use std::sync::mpsc::{self, Receiver};
+use std::thread;
+use std::time::{Duration, Instant};
+
+const POLL_INTERVAL: Duration = Duration::from_millis(10);
+const STDERR_TAIL_BYTES: usize = 4096;
+const READ_BUFFER_BYTES: usize = 8192;
+
+/// Execute directly with null stdin and DO_NOT_TRACK=1, validating UTF-8 sessions.
+///
+/// The timeout covers execution and concurrent pipe capture. Errors identify the
+/// program; nonzero exits include a bounded, lossily decoded stderr tail. Timeout
+/// kills and reaps only the direct child, or reports cleanup failure if the OS
+/// denies termination. Reader threads are detached so descendant
+/// pipe handles cannot block return; they live until those handles close. Overrides
+/// should therefore avoid spawning descendants that retain stdout/stderr handles.
+pub fn run_sessions(
+    command: &PricingCommand,
+    timeout: Duration,
+) -> Result<Vec<Map<String, Value>>, String> {
+    let deadline = Instant::now().checked_add(timeout).ok_or_else(|| {
+        format!(
+            "pricing command {:?}: timeout is too large",
+            command.program
+        )
+    })?;
+    let mut child = Command::new(&command.program)
+        .args(&command.args)
+        .env("DO_NOT_TRACK", "1")
+        .stdin(Stdio::null())
+        .stdout(Stdio::piped())
+        .stderr(Stdio::piped())
+        .spawn()
+        .map_err(|error| {
+            format!(
+                "cannot start pricing command {:?}: {error}; check the executable path and permissions",
+                command.program
+            )
+        })?;
+    let mut reaped = false;
+    let child_pid = child.id();
+    let result = (|| {
+        let stdout = child.stdout.take().ok_or("stdout pipe unavailable")?;
+        let stderr = child.stderr.take().ok_or("stderr pipe unavailable")?;
+        let stdout = start_capture(stdout, read_stdout)?;
+        let stderr = start_capture(stderr, read_stderr_tail)?;
+        let status = loop {
+            let remaining = remaining(deadline)?;
+            if let Some(status) = child
+                .try_wait()
+                .map_err(|error| format!("cannot wait for child: {error}"))?
+            {
+                reaped = true;
+                break status;
+            }
+            thread::sleep(POLL_INTERVAL.min(remaining));
+        };
+        let stdout = captured(stdout, deadline, "stdout")?;
+        let stderr = captured(stderr, deadline, "stderr")?;
+        if !status.success() {
+            return Err(format!(
+                "exited with {status}: {}",
+                String::from_utf8_lossy(&stderr).trim()
+            ));
+        }
+        let output = String::from_utf8(stdout)
+            .map_err(|error| format!("stdout is not valid UTF-8: {error}"))?;
+        parse_sessions(&output)
+    })();
+    let result = match result {
+        Err(error) if !reaped => match terminate(&mut child) {
+            Ok(()) => Err(error),
+            Err(cleanup) => Err(format!("{error}; {cleanup}")),
+        },
+        result => result,
+    };
+    result.map_err(|error| {
+        format!(
+            "pricing command {:?} (child PID {child_pid}): {error}",
+            command.program
+        )
+    })
+}
+
+fn remaining(deadline: Instant) -> Result<Duration, String> {
+    deadline
+        .checked_duration_since(Instant::now())
+        .filter(|remaining| !remaining.is_zero())
+        .ok_or_else(|| "timed out waiting for execution or output capture".to_owned())
+}
+
+fn start_capture(
+    mut pipe: impl Read + Send + 'static,
+    read: fn(&mut dyn Read) -> io::Result<Vec<u8>>,
+) -> Result<Receiver<io::Result<Vec<u8>>>, String> {
+    let (sender, receiver) = mpsc::channel();
+    thread::Builder::new()
+        .spawn(move || {
+            // After timeout the receiver is gone; the pipe still closes on return.
+            let _ = sender.send(read(&mut pipe));
+        })
+        .map_err(|error| format!("cannot start output capture: {error}"))?;
+    Ok(receiver)
+}
+
+fn read_stdout(pipe: &mut dyn Read) -> io::Result<Vec<u8>> {
+    let mut output = Vec::new();
+    pipe.read_to_end(&mut output)?;
+    Ok(output)
+}
+
+fn read_stderr_tail(pipe: &mut dyn Read) -> io::Result<Vec<u8>> {
+    let mut tail = Vec::new();
+    let mut buffer = [0; READ_BUFFER_BYTES];
+    loop {
+        let count = match pipe.read(&mut buffer) {
+            Err(error) if error.kind() == io::ErrorKind::Interrupted => continue,
+            result => result?,
+        };
+        if count == 0 {
+            return Ok(tail);
+        }
+        tail.extend_from_slice(&buffer[..count]);
+        tail.drain(..tail.len().saturating_sub(STDERR_TAIL_BYTES));
+    }
+}
+
+fn captured(
+    receiver: Receiver<io::Result<Vec<u8>>>,
+    deadline: Instant,
+    stream: &str,
+) -> Result<Vec<u8>, String> {
+    receiver
+        .recv_timeout(remaining(deadline)?)
+        .map_err(|error| format!("cannot capture {stream} before timeout: {error}"))?
+        .map_err(|error| format!("cannot read {stream}: {error}"))
+}
+
+fn terminate(child: &mut Child) -> Result<(), String> {
+    match child.kill() {
+        Ok(()) => child
+            .wait()
+            .map(|_| ())
+            .map_err(|error| format!("cannot reap child: {error}")),
+        Err(kill_error) => match child.try_wait() {
+            Ok(Some(_)) => Ok(()),
+            Ok(None) => Err(format!(
+                "cannot kill child: {kill_error}; child may remain running and unreaped"
+            )),
+            Err(wait_error) => Err(format!(
+                "cannot kill child: {kill_error}; cannot check child status: {wait_error}; child may remain unreaped"
+            )),
+        },
+    }
+}

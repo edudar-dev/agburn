@@ -1,4 +1,5 @@
 pub mod command;
+pub mod process;
 
 use serde_json::{Map, Value};
 

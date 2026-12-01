@@ -747,6 +747,22 @@ This progress-only update changes no executable files and reuses those independe
 checks; no new test run is claimed. Subprocess errors and timeout handling are next.
 This does not close R08's CLI acceptance or milestone 3.
 
+The R08 process library executes configured argv directly with `DO_NOT_TRACK=1`, null
+stdin and concurrent output capture. It reports spawn/nonzero errors with bounded lossy
+stderr, validates successful UTF-8 through the pricing parser, and applies an explicit
+timeout to execution/capture. Timeout tests verify direct-child termination and reaping.
+Descendant-held pipes may keep detached reader threads alive; OS kill failures explicitly
+report that the child may remain running/unreaped, without blocking on cleanup.
+
+Independent verification passed `cargo fmt --check`,
+`cargo clippy --offline --locked --all-targets -- -D warnings`,
+`cargo test --offline --locked` (33 integration tests), `ruff check .`, Python 3.9
+`python -m pytest -q` (176 passed) and the diff check. Real-data runs were skipped because
+native reporting is unconnected; Linux/Windows execution remains unverified. This
+progress-only update changes no executable files and reuses those checks. Milestone 3
+library paths are ready for integration; CLI acceptance remains open. Milestone 4 timestamp
+work awaits maintainer approval of chrono; this increment adds no dependencies.
+
 ### Milestone 2 CLI/output contracts
 
 These are migration acceptance contracts, not claims that Rust reporting is implemented.
