@@ -3,12 +3,37 @@ use crate::metadata::Agent;
 use crate::timestamps::Timestamp;
 use chrono::{FixedOffset, SecondsFormat};
 use serde_json::{Map, Value, json};
+use std::fmt::Write;
 
 const SECONDS_PER_MINUTE: u64 = 60;
 const SECONDS_PER_HOUR: u64 = 3600;
 const SECONDS_PER_DAY: u64 = 86400;
 const SHORT_ID_CHARS: usize = 8;
 const COST_ROUND_FACTOR: f64 = 1_000_000.0;
+
+const TOKENS_PER_THOUSAND: u64 = 1_000;
+const TOKENS_PER_MILLION: u64 = 1_000_000;
+const PRETTY_COST_DECIMALS: usize = 3;
+const PRETTY_SEPARATOR_EXTRA: usize = 25;
+
+/// Format a token count using compact pretty-table units (`k`, `M`).
+pub fn fmt_tokens(n: u64) -> String {
+    if n >= TOKENS_PER_MILLION {
+        format!("{:.2}M", n as f64 / TOKENS_PER_MILLION as f64)
+    } else if n >= TOKENS_PER_THOUSAND {
+        format!("{:.1}k", n as f64 / TOKENS_PER_THOUSAND as f64)
+    } else {
+        n.to_string()
+    }
+}
+
+/// Format a USD cost rounded to 6 decimals, displaying 2 or 3 decimal places.
+pub fn fmt_usd(amount: f64) -> String {
+    let formatted = format!("${:.PRETTY_COST_DECIMALS$}", round_cost(amount));
+    formatted
+        .strip_suffix('0')
+        .map_or(formatted.clone(), ToString::to_string)
+}
 
 /// Format elapsed seconds using the compact pretty/JSON display units.
 pub fn fmt_duration(seconds: Option<u64>) -> String {
@@ -85,6 +110,177 @@ pub fn render_json(
     let mut rendered = serde_json::to_string_pretty(&values).map_err(|err| err.to_string())?;
     rendered.push('\n');
     Ok(rendered)
+}
+
+/// Render aggregated rows as newline-delimited compact JSON objects.
+pub fn render_jsonl(
+    rows: &[Row],
+    show_pct: bool,
+    display_offset: Option<FixedOffset>,
+) -> Result<String, String> {
+    let mut rendered = String::new();
+    for row in rows {
+        let line = serde_json::to_string(&row_to_json(row, show_pct, display_offset))
+            .map_err(|err| err.to_string())?;
+        rendered.push_str(&line);
+        rendered.push('\n');
+    }
+    Ok(rendered)
+}
+
+/// Render aggregated rows as CSV with optional header and percentage column.
+pub fn render_csv(
+    rows: &[Row],
+    show_pct: bool,
+    display_offset: Option<FixedOffset>,
+    include_header: bool,
+) -> String {
+    let mut out = String::new();
+    if include_header {
+        let share_hdr = if show_pct { "share_pct," } else { "" };
+        let _ = writeln!(
+            out,
+            "agent,id,started,updated,duration_seconds,total_cost,main_cost,child_cost,{share_hdr}\
+             kids,input_tokens,cache_tokens,output_tokens,cache_pct,title"
+        );
+    }
+    for row in rows {
+        let (started, _) = format_timestamp_pair(row.started, display_offset);
+        let (updated, _) = format_timestamp_pair(row.updated, display_offset);
+        let dur = row
+            .duration_seconds()
+            .map_or_else(String::new, |s| s.to_string());
+        let cache = row
+            .cache_pct()
+            .map_or_else(String::new, |p| format!("{p:.1}"));
+        let share = if show_pct {
+            format!("{:.1},", row.share_pct)
+        } else {
+            String::new()
+        };
+        let _ = writeln!(
+            out,
+            "{},{},{},{},{dur},{},{},{},{share}{},{},{},{},{cache},{}",
+            agent_name(row.key.agent),
+            csv_escape(&row.key.id),
+            csv_escape(&started),
+            csv_escape(&updated),
+            round_cost(row.total_cost()),
+            round_cost(row.main_cost()),
+            round_cost(row.child_cost()),
+            row.kids,
+            row.input_tokens,
+            row.cache_tokens,
+            row.output_tokens,
+            csv_escape(&row.title),
+        );
+    }
+    out
+}
+
+/// Render aggregated rows as a human-readable table with sanitized titles.
+pub fn render_pretty(rows: &[Row], show_pct: bool, display_offset: Option<FixedOffset>) -> String {
+    let pct_hdr = if show_pct { " |  SHARE" } else { "" };
+    let hdr = format!(
+        "AGENT       | ID       | STARTED     | UPDATED     |    DUR |   TOTAL |    MAIN | \
+         CHILD{pct_hdr} | KIDS |      IN |    CACHE |     OUT | CACHE% | CHAT NAME"
+    );
+    let mut out = format!(
+        "{hdr}\n{}\n",
+        "-".repeat(hdr.len() + PRETTY_SEPARATOR_EXTRA)
+    );
+    if rows.is_empty() {
+        out.push_str("(no sessions in window yet)\n");
+        return out;
+    }
+    for row in rows {
+        let (_, started_fmt) = format_timestamp_pair(row.started, display_offset);
+        let (_, updated_fmt) = format_timestamp_pair(row.updated, display_offset);
+        let short_id: String = row.key.id.chars().take(SHORT_ID_CHARS).collect();
+        let kids = if row.kids > 0 {
+            format!("+{}", row.kids)
+        } else {
+            "0".into()
+        };
+        let pct = if show_pct {
+            format!(" | {:>5.1}%", row.share_pct)
+        } else {
+            String::new()
+        };
+        let cache = row
+            .cache_pct()
+            .map_or_else(|| "-".into(), |p| format!("{p:.0}%"));
+        let _ = writeln!(
+            out,
+            "{:<11} | {:<8} | {:<11} | {:<11} | {:>6} | {:>7} | {:>7} | {:>7}{pct} | \
+             {:>4} | {:>7} | {:>8} | {:>7} | {:>6} | {}",
+            agent_name(row.key.agent),
+            short_id,
+            started_fmt,
+            updated_fmt,
+            fmt_duration(row.duration_seconds()),
+            fmt_usd(row.total_cost()),
+            fmt_usd(row.main_cost()),
+            fmt_usd(row.child_cost()),
+            kids,
+            fmt_tokens(row.input_tokens),
+            fmt_tokens(row.cache_tokens),
+            fmt_tokens(row.output_tokens),
+            cache,
+            sanitize_pretty_title(&row.title),
+        );
+    }
+    out
+}
+
+fn csv_escape(field: &str) -> String {
+    if field.contains([',', '"', '\n', '\r']) {
+        format!("\"{}\"", field.replace('"', "\"\""))
+    } else {
+        field.to_string()
+    }
+}
+
+fn sanitize_pretty_title(title: &str) -> String {
+    let mut out = String::with_capacity(title.len());
+    let mut chars = title.chars().peekable();
+    while let Some(ch) = chars.next() {
+        if ch == '\x1b' {
+            skip_esc_sequence(&mut chars);
+        } else if matches!(ch, '\n' | '\r' | '\t') {
+            out.push(' ');
+        } else if matches!(ch, '\x00'..='\x1f' | '\x7f' | '\u{80}'..='\u{9f}') {
+            // Strip terminal control characters that could corrupt pretty-table output.
+        } else {
+            out.push(ch);
+        }
+    }
+    out
+}
+
+fn skip_esc_sequence(chars: &mut std::iter::Peekable<std::str::Chars<'_>>) {
+    match chars.peek().copied() {
+        Some('[') => {
+            chars.next();
+            chars.by_ref().find(|ch| ('@'..='~').contains(ch));
+        }
+        Some(']') => {
+            chars.next();
+            while let Some(ch) = chars.next() {
+                if ch == '\x07' || (ch == '\x1b' && chars.next_if_eq(&'\\').is_some()) {
+                    break;
+                }
+            }
+        }
+        Some('\x20'..='\x2f') => {
+            while chars.next_if(|c| ('\x20'..='\x2f').contains(c)).is_some() {}
+            chars.next_if(|c| ('\x30'..='\x7e').contains(c));
+        }
+        Some('\x40'..='\x7e') => {
+            chars.next();
+        }
+        _ => {}
+    }
 }
 
 fn agent_name(agent: Agent) -> &'static str {

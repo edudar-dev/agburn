@@ -1,7 +1,10 @@
 use agburn::aggregate::{Row, build_rows, select};
 use agburn::metadata::{Agent, Metadata, SessionKey, SessionMetadata};
 use agburn::pricing::{parse_sessions, session::normalize_unified_sessions};
-use agburn::render::{fmt_duration, render_json, row_to_json};
+use agburn::render::{
+    fmt_duration, fmt_tokens, fmt_usd, render_csv, render_json, render_jsonl, render_pretty,
+    row_to_json,
+};
 use agburn::timestamps::parse_timestamp;
 use chrono::FixedOffset;
 use serde_json::Value;
@@ -203,4 +206,153 @@ fn render_json_matches_compatibility_fixture_expected_rows() {
     assert!(rendered.ends_with('\n'));
     let parsed: Value = serde_json::from_str(&rendered).unwrap();
     assert_eq!(parsed, fixture["expected_rows"]);
+}
+
+fn build_titled_row(
+    agent: Agent,
+    id: &str,
+    title: &str,
+    cost: f64,
+    tokens: (u64, u64, u64),
+    times: (Option<&str>, Option<&str>),
+) -> Row {
+    let key = SessionKey {
+        agent,
+        id: id.into(),
+    };
+    let mut metadata = Metadata::default();
+    let meta = SessionMetadata {
+        title: Some(title.into()),
+        started: times.0.and_then(parse_timestamp),
+        updated: times.1.and_then(parse_timestamp),
+        parent_id: None,
+    };
+    metadata.record(key.clone(), meta);
+    let session = agburn::pricing::session::PricedSession {
+        key,
+        cost,
+        input_tokens: tokens.0,
+        cache_tokens: tokens.1,
+        output_tokens: tokens.2,
+        started: None,
+        updated: None,
+    };
+    select(build_rows(&[session], &metadata).unwrap(), None, None).remove(0)
+}
+
+#[test]
+fn fmt_tokens_and_fmt_usd_cover_boundaries() {
+    assert_eq!(fmt_tokens(0), "0");
+    assert_eq!(fmt_tokens(999), "999");
+    assert_eq!(fmt_tokens(1_000), "1.0k");
+    assert_eq!(fmt_tokens(999_999), "1000.0k");
+    assert_eq!(fmt_tokens(1_000_000), "1.00M");
+    assert_eq!(fmt_tokens(1_250_000), "1.25M");
+    assert_eq!(fmt_usd(0.0), "$0.00");
+    assert_eq!(fmt_usd(-0.0), "$0.00");
+    assert_eq!(fmt_usd(0.0049999), "$0.005");
+    assert_eq!(fmt_usd(0.005), "$0.005");
+    assert_eq!(fmt_usd(12.5), "$12.50");
+    assert_eq!(fmt_usd(1.234), "$1.234");
+}
+
+#[test]
+fn render_jsonl_handles_empty_and_non_empty_rows() {
+    assert_eq!(render_jsonl(&[], false, None).unwrap(), "");
+    let r1 = build_row(Agent::Claude, "id-1", 1.0, 10, None, None);
+    let r2 = build_row(Agent::Codex, "id-2", 3.0, 20, None, None);
+    let rows = select(vec![r1, r2], None, None);
+    for show_pct in [false, true] {
+        let out = render_jsonl(&rows, show_pct, None).unwrap();
+        assert!(out.ends_with('\n'));
+        let lines: Vec<&str> = out.lines().collect();
+        assert_eq!(lines.len(), 2);
+        for (line, row) in lines.iter().zip(&rows) {
+            assert!(!line.contains('\n'));
+            let parsed: Value = serde_json::from_str(line).unwrap();
+            assert_eq!(parsed, row_to_json(row, show_pct, None));
+        }
+    }
+}
+
+#[test]
+fn render_csv_handles_empty_headers_pct_and_quoting() {
+    let base = "agent,id,started,updated,duration_seconds,total_cost,main_cost,child_cost";
+    let tail = "kids,input_tokens,cache_tokens,output_tokens,cache_pct,title";
+    assert_eq!(
+        render_csv(&[], false, None, true),
+        format!("{base},{tail}\n")
+    );
+    assert_eq!(
+        render_csv(&[], true, None, true),
+        format!("{base},share_pct,{tail}\n")
+    );
+    assert_eq!(render_csv(&[], false, None, false), "");
+
+    let r_empty = build_titled_row(
+        Agent::Claude,
+        "id-q",
+        "Fix, \"quote\"\nline2",
+        0.0049999,
+        (0, 0, 5),
+        (None, None),
+    );
+    assert_eq!(
+        render_csv(&[r_empty], true, None, false),
+        "claude,id-q,,,,0.005,0.005,0,100.0,0,0,0,5,,\"Fix, \"\"quote\"\"\nline2\"\n"
+    );
+
+    let r_full = build_titled_row(
+        Agent::Codex,
+        "id-full",
+        "Café",
+        1.2345678,
+        (100, 100, 50),
+        (Some("2026-11-30T10:00:00Z"), Some("2026-11-30T10:01:00Z")),
+    );
+    let utc = FixedOffset::east_opt(0).unwrap();
+    assert_eq!(
+        render_csv(&[r_full], false, Some(utc), true),
+        format!(
+            "{base},{tail}\ncodex,id-full,2026-11-30T10:00:00+00:00,2026-11-30T10:01:00+00:00,60,1.234568,1.234568,0,0,100,100,50,50.0,Café\n"
+        )
+    );
+}
+
+#[test]
+fn render_pretty_handles_empty_pct_and_r14_sanitization() {
+    for show_pct in [false, true] {
+        let empty = render_pretty(&[], show_pct, None);
+        let lines: Vec<&str> = empty.lines().collect();
+        assert_eq!(lines.len(), 3);
+        assert_eq!(lines[0].contains(" |  SHARE | "), show_pct);
+        assert_eq!(lines[1], "-".repeat(lines[0].len() + 25));
+        assert_eq!(lines[2], "(no sessions in window yet)");
+    }
+
+    let raw_title =
+        "Café\x1b[31m Red\x1b[0m\x1b]8;;https://x\x07Link\x1b]8;;\x07\nNext\r\tTab\x00\x7f\u{9b}🚀";
+    let row = build_titled_row(
+        Agent::Claude,
+        "abcdef123456",
+        raw_title,
+        12.5,
+        (1_500, 500, 1_200_000),
+        (Some("2026-11-30T10:00:00Z"), Some("2026-11-30T11:05:00Z")),
+    );
+    let utc = FixedOffset::east_opt(0).unwrap();
+    let pretty = render_pretty(std::slice::from_ref(&row), true, Some(utc));
+    let p_lines: Vec<&str> = pretty.lines().collect();
+    assert_eq!(p_lines.len(), 3);
+    assert_eq!(
+        p_lines[2],
+        "claude      | abcdef12 | 11-30 10:00 | 11-30 11:05 |  1h05m |  $12.50 |  $12.50 |   $0.00 | 100.0% |    0 |    1.5k |      500 |   1.20M |    25% | Café RedLink Next  Tab🚀"
+    );
+
+    let jsonl = render_jsonl(std::slice::from_ref(&row), false, Some(utc)).unwrap();
+    assert_eq!(
+        serde_json::from_str::<Value>(jsonl.trim_end()).unwrap()["title"],
+        raw_title
+    );
+    assert!(render_csv(&[row], false, Some(utc), false).contains(&format!("\"{raw_title}\"")));
 }
