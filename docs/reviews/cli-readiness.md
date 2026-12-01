@@ -1,8 +1,9 @@
 # CLI readiness review
 
 Status: P00 verification complete; known R02–R16 remain Rust regression targets.
-Intentional exceptions and evidence are recorded below. Rust foundation milestone 1 is
-implemented and locally verified; its new Rust CI jobs remain pending. Milestone 2 is next.
+Intentional exceptions and evidence are recorded below. Rust foundation milestone 1 has
+passed all six CI jobs. Milestone 2 contracts and the portable compatibility fixture are
+complete and independently verified; pricing implementation in milestone 3 is next.
 Decision: implement agburn in Rust; preserve the agreed distribution channel order.
 Reviewed: 2026-11-30, source revision `507fc0147f9c34de80b64748902fce9ab28f8af5`.
 
@@ -666,6 +667,96 @@ claimed. Real-data CLI checks were unnecessary because no reporting paths change
 This progress-only update changes no executable files and reuses those independent checks;
 no new tests were run. The local reference remains untouched and Python remains available.
 Milestone 2, CLI/output contracts and synthetic fixtures, is next.
+
+The [milestone 1 CI run](https://github.com/edudar/agburn/actions/runs/46711145551)
+completed successfully in all six jobs, including both Rust targets and the four Python
+OS/version combinations. This supersedes the pending Rust CI result above.
+
+### Milestone 2 progress
+
+The CLI/output contracts below and portable synthetic compatibility fixture are complete.
+The existing public CLI rollup test now loads the fixture's normalized pricing sessions
+and compares every expected JSON field for all three agents. Existing synthetic home,
+clock, timezone and filesystem isolation remain in place; no runtime paths changed.
+
+Independent verification passed `ruff check .`, Python 3.9 `python -m pytest -q`
+(176 passed) and the diff check. Existing milestone 1 Rust formatting, Clippy and five
+process-level test results are reused because Rust source, manifests and dependencies
+are unchanged. Real-data CLI runs were unnecessary for this test/data/documentation
+increment. The fixture establishes the documented compatibility case only; known
+correctness targets remain separate migration acceptance requirements.
+
+The maintainer explicitly approved `serde_json = "=1.0.154"` for the upcoming pricing
+parser. This records the dependency decision only; no dependency is added in this item.
+This progress-only update changes no executable files and reuses the independent checks
+above; no new test run is claimed. Python remains available and Rust reporting remains
+unimplemented. Milestone 3 pricing work is next.
+
+### Milestone 2 CLI/output contracts
+
+These are migration acceptance contracts, not claims that Rust reporting is implemented.
+The Rust prototype still exposes only help/version. Python's verified P00 suite supplies
+compatibility cases; the [R02–R17 findings](#verified-findings) remain correctness targets.
+In particular, [R02](#r02--p0-different-agents-with-the-same-id-share-one-accounting-row),
+[R03](#r03--p0-unified-codex-input-tokens-are-reduced-twice),
+[R04](#r04--p0-nested-codex-parent-metadata-is-ignored),
+[R10](#r10--p1---today-uses-the-wrong-midnight-offset-on-dst-transition-days) and
+[R11](#r11--p1---today---watch-never-advances-to-the-next-day) require intended fixes;
+matching a compatibility fixture does not satisfy those targets.
+
+- CLI: retain `-h/--help`, `--version`, `-n/--limit`, `-a/--agent`,
+  `-p/--pct/--percent`, `-f/--format/--output`, `-w/--watch` and `-i/--interval`.
+  Agents are `all` (default), `claude`, `codex` and `antigravity`; formats are `pretty`
+  (default), `csv`, `json` and `jsonl`. The default limit is 15 without a window and
+  unlimited with one; an explicit positive limit overrides either. Interval defaults
+  to 60 seconds and must be positive. Percentages require a specific agent.
+- Time windows: `--today`, `--since YYYY-MM-DD` and `--now` are mutually exclusive and select
+  by latest tree activity, including exact cutoff equality. `--since` uses local date
+  midnight; `--today` resolves local midnight with timezone rules and advances each
+  watch refresh. `--now` stays anchored to launch. Sort by descending activity instant,
+  then descending ID for ties. Apply the limit before calculating displayed shares.
+- Watch: reject JSON arrays; CSV and JSONL are repeated snapshots, not incremental usage.
+  Emit the CSV header once, omit failed pricing snapshots and diagnose them on stderr.
+  Restore terminal state on exit; pretty interruption ends with `Stopped.`.
+- Native exit targets: argparse-compatible invalid arguments return 2; process/report
+  errors return 1 with an actionable stderr diagnostic; interruption returns 0.
+  These targets do not imply that all Python error paths already handle them.
+- Accounting: preserve lifetime full-tree costs and tokens even when selecting by a
+  time window. Keep agents isolated, count each priced session once and retain nested
+  parent relationships. Shares use displayed total cost, falling back to displayed token
+  totals when costs are zero, and zero when both are zero.
+- Default unified Codex pricing: `inputTokens` is uncached input, cache writes add to
+  displayed input, and cache reads remain separate. Output already includes reasoning;
+  never add reasoning a second time. Alternate report schemas need explicit normalization.
+  The shared legacy `usage` fixture's mixed cache/reasoning values are not this contract.
+- Costs: normalize structured values to six decimal places; pretty dollars show up to
+  three decimal places with at least two. Preserve approved P00 display boundaries.
+- JSON is an array; JSONL emits the same row objects one per line. Exact required keys:
+  `agent`, `id`, `short_id`, `started`, `updated`, `started_fmt`, `updated_fmt`,
+  `duration_seconds`, `duration_fmt`, `total_cost`, `main_cost`, `child_cost`, `kids`,
+  `input_tokens`, `cache_tokens`, `output_tokens`, `cache_pct`, `cache_pct_fmt`, `title`.
+  Only `--pct` adds the pair `share_pct`, `share_pct_fmt`. Missing timestamps are `""`,
+  missing duration/cache percentage are null, and missing display cells are `"-"`.
+  Timestamps are machine-readable ISO strings with local offsets; display timestamps use
+  local time. Keep raw values distinct from formatted cells; retain structured titles.
+- CSV preserves this order: `agent,id,started,updated,duration_seconds,total_cost,`
+  `main_cost,child_cost,kids,input_tokens,cache_tokens,output_tokens,cache_pct,title`.
+  With percentages insert only `share_pct` between `child_cost` and `kids`; preserve
+  quoting and empty-output headers. Empty JSON is `[]`; empty JSONL emits no records.
+
+The portable [compatibility fixture](../../tests/fixtures/migration_compatibility.json)
+contains the normalized P00 three-agent pricing input and complete expected JSON rows
+without percentages. `tests/test_reference_baseline.py` runs the public Python CLI against
+it with synthetic `fake_home` metadata, UTC, a fixed 2026-11-30 12:00 clock and file mtimes.
+It removes the Antigravity database to isolate unportable birthtime, supplies an ASCII
+annotation title and preserves pricing input order, duplicates and the unsupported agent.
+Its Codex case deliberately has no cache reads or separate reasoning; it proves this
+verified compatibility case, not the default unified cache schema. Port these assertions
+as Rust paths open; retain separate regressions for the intended fixes above. Pricing
+command overrides and bundled-helper resolution remain future milestone 3 work.
+That pricing boundary must invoke the native helper with `DO_NOT_TRACK=1`, following
+[upstream's telemetry opt-out](https://github.com/ccusage/ccusage/blob/main/README.md#telemetry),
+to preserve privacy. Fetch executables only at install time, never while reporting.
 
 Reimplement agburn in Rust. This replaces the planned Python 3.15 upgrade and interpreter
 bundling. The maintainer wants Rust exposure as well as straightforward native delivery.

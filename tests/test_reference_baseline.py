@@ -7,6 +7,7 @@ import datetime as dt
 import io
 import json
 import time
+from pathlib import Path
 
 import pytest
 from conftest import AG_ID, CLAUDE_ID, CODEX_ID
@@ -27,8 +28,14 @@ class FixedClock(dt.datetime):
         return LAUNCHED if tz else LAUNCHED.replace(tzinfo=None)
 
 
+def _migration_compatibility():
+    path = Path(__file__).parent / "fixtures" / "migration_compatibility.json"
+    return json.loads(path.read_text(encoding="utf-8"))
+
+
 @pytest.fixture
-def parity_run(fake_home, usage, freeze_mtime, monkeypatch, capsys):
+def parity_run(fake_home, freeze_mtime, monkeypatch, capsys):
+    usage = _migration_compatibility()["pricing_sessions"]
     monkeypatch.setenv("TZ", "UTC")
     time.tzset()
     monkeypatch.setattr(cli.dt, "datetime", FixedClock)
@@ -44,10 +51,6 @@ def parity_run(fake_home, usage, freeze_mtime, monkeypatch, capsys):
             freeze_mtime(path, RECENT_MTIME)
     annotation = next(fake_home.rglob("*.pbtxt"))
     annotation.write_text('title: "Review export"\n', encoding="utf-8")
-    usage[2] = {"agent": "codex", "sessionId": CODEX_ID, "costUSD": 3.0,
-                "inputTokens": 100, "outputTokens": 10}
-    usage[5].update(firstActivity="2026-11-28T08:00:00Z",
-                    lastActivity="2026-11-28T08:05:00Z")
 
     def run(*argv):
         code = cli.main(list(argv))
@@ -63,21 +66,7 @@ def parity_run(fake_home, usage, freeze_mtime, monkeypatch, capsys):
 
 def test_reference_rollups_ids_tokens_spans_and_order(parity_run):
     run, _, _ = parity_run
-    rows = json.loads(run("-f", "json"))
-    fields = ("id", "agent", "total_cost", "main_cost", "child_cost", "kids",
-              "input_tokens", "cache_tokens", "output_tokens", "cache_pct",
-              "started", "updated", "duration_seconds", "title")
-    assert [tuple(row[field] for field in fields) for row in rows] == [
-        (CLAUDE_ID, "claude", 12.5, 10.0, 2.5, 1, 160, 1000, 25, 86.2,
-         "2026-11-30T09:00:00.500000+00:00", "2026-11-30T11:00:00+00:00", 7199,
-         "Refactor billing export"),
-        (CODEX_ID, "codex", 4.0, 3.0, 1.0, 1, 110, 0, 10, 0.0,
-         "2026-11-29T16:00:00+00:00", "2026-11-29T16:40:00+00:00", 2400,
-         "Fix flaky test"),
-        (AG_ID, "antigravity", 0.5, 0.5, 0.0, 0, 0, 0, 0, None,
-         "2026-11-28T08:00:00+00:00", "2026-11-28T08:05:00+00:00", 300,
-         "Review export"),
-    ]
+    assert json.loads(run("-f", "json")) == _migration_compatibility()["expected_rows"]
 
 
 @pytest.mark.parametrize(("removed", "title"), [
