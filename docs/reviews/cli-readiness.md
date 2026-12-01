@@ -273,7 +273,7 @@ The full P00 gate remains open; this increment does not establish complete parit
 | Accounting and trees | Normal Claude/Codex trees; deduplication, IDs, costs, tokens, exact shares; R01 stale children/ancestors, root titles and full spans; deep Codex and missing-root trees | Other deep/missing-root variants, cycles; known R02/R03/R04 defects |
 | Selection and timestamps | Basic chronological order, limits, unlimited windows, agent selection, fixed-UTC time windows, exact cutoff inclusion and chronological offset ordering | Ties, DST and watch date rollover |
 | Rendering | Complete JSON/JSONL contracts with/without percentages, missing values and local times; unchanged CSV schema; pretty display cells; approved cost precision; duration/token thresholds; empty outputs with/without percentages; Unicode and multiline structured titles | Malformed/control-character handling, including R14 |
-| Watch | Two controlled pretty refreshes; TTY/non-TTY interruption and terminal cleanup before `Stopped.`; cleanup on unexpected exceptions; parseable CSV/JSONL and CSV header once | Recoverable PricingError handling, fixed --now anchor and date rollover |
+| Watch | Controlled pretty refreshes; TTY/non-TTY interruption and terminal cleanup before `Stopped.`; cleanup on unexpected exceptions; PricingError recovery before/after success; parseable CSV/JSONL and CSV header once despite errors; fixed --now launch anchor across advancing clock | Date rollover, including known R10/R11 behavior |
 
 A temporary harness extracted the local reference's Python body and replayed the same
 19 baseline cases with a synthetic home, fixed UTC clock, controlled file mtimes and
@@ -464,6 +464,32 @@ the fixed --now anchor, timestamp ties, DST/rollover, remaining tree/cycle and m
 cases remain pending. The short fractional `.5Z` parsing difference still awaits a maintainer
 decision. Full P00, Linux, Python 3.13, CI and final parity review remain open. The local
 reference remains untouched and no Rust work has begun.
+
+The rendering/time-boundary increment above was committed as `758c1c5`.
+
+The watch recovery/anchor increment adds nine self-contained synthetic cases in
+`tests/test_reference_watch.py`, with no runtime changes. Pretty, CSV and JSONL recover
+from PricingError before the first success and after a successful refresh. The cases
+verify stderr diagnostics, successful snapshots, CSV header once despite errors and a
+fixed --now launch cutoff while an injected clock advances. They use no sleeps, real
+home, network or reference-script dependency.
+
+Independent verification of the final tests on Python 3.9:
+
+- `ruff check .`: passed.
+- `python -m pytest -q`: 138 passed.
+- Controlled reference replay: nine scenarios passed. Successful snapshot rows match;
+  the fixed launch anchor agrees, including exact pretty output. Documented differences
+  remain explicit: reference pricing errors silently emit empty snapshots, while the
+  package reports stderr and omits those snapshots; only the reference repeats CSV headers.
+- Real-data CLI runs were skipped because this increment changes tests only.
+
+This progress-only update changes no executable files and reuses those independently
+verified results; no new tests were run for this documentation edit. Timestamp ties,
+remaining tree/cycle and provider-format variants, and DST/--today rollover comparison
+with known R10/R11 behavior remain pending. The short fractional `.5Z` parsing decision,
+full P00, Linux, Python 3.13, CI and final parity review remain open. The local reference
+remains untouched and no Rust work has begun.
 
 ## Rust implementation and distribution action plan
 
