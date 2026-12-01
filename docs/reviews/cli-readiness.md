@@ -1,7 +1,8 @@
 # CLI readiness review
 
 Status: P00 verification complete; known R02–R16 remain Rust regression targets.
-Intentional exceptions and evidence are recorded below. Rust foundation milestone 1 is next.
+Intentional exceptions and evidence are recorded below. Rust foundation milestone 1 is
+implemented and locally verified; its new Rust CI jobs remain pending. Milestone 2 is next.
 Decision: implement agburn in Rust; preserve the agreed distribution channel order.
 Reviewed: 2026-11-30, source revision `507fc0147f9c34de80b64748902fce9ab28f8af5`.
 
@@ -645,6 +646,27 @@ migration. Milestone 1, the Rust foundation, is next. The overall plan remains i
 
 ## Rust implementation and distribution action plan
 
+### Milestone 1: Rust foundation progress
+
+The Cargo bootstrap exposes `--help` (`-h`) and `--version`; unsupported arguments fail
+with guidance. Python remains the primary installed command and behavioral reference.
+Rust 1.100.1 is pinned as both toolchain and MSRV, with Cargo.lock retained. This increment
+uses only the standard library; JSON, date and SQLite crates await implemented paths.
+README records native linker/build-tool requirements and deferred bundled SQLite evaluation.
+AGENTS.md now includes Rust guidance, and CI adds Ubuntu/macOS Rust jobs alongside the
+unchanged four Python jobs. Providers, reporting and native distribution remain future work.
+
+Five process-level behavioral tests failed against a compiling stub before implementation.
+Independent verification of the final executable files passed `cargo fmt --check`,
+`cargo clippy --offline --locked --all-targets -- -D warnings`,
+`cargo test --offline --locked` (5 passed), `ruff check .` and Python 3.9
+`python -m pytest -q` (176 passed). Manual Cargo help/version runs passed, reporting 0.1.0.
+The new two-job Rust CI matrix remains pending until push; no remote Rust CI success is
+claimed. Real-data CLI checks were unnecessary because no reporting paths changed.
+This progress-only update changes no executable files and reuses those independent checks;
+no new tests were run. The local reference remains untouched and Python remains available.
+Milestone 2, CLI/output contracts and synthetic fixtures, is next.
+
 Reimplement agburn in Rust. This replaces the planned Python 3.15 upgrade and interpreter
 bundling. The maintainer wants Rust exposure as well as straightforward native delivery.
 Keep the existing Python implementation as a behavioral reference during migration;
@@ -687,8 +709,8 @@ atomic upgrades and documented removal. Preserve package-manager command ownersh
 
 Gate every channel on clean-install, upgrade/uninstall, unrelated Python on PATH,
 spaced/Unicode paths, all output formats, watch cleanup and native ccusage execution.
-Keep fixtures synthetic and subprocess/clock inputs controlled. No Rust builds, migration
-or new installer verification have been completed yet.
+Keep fixtures synthetic and subprocess/clock inputs controlled. The foundation above covers
+bootstrap builds only; reporting migration and native installer verification remain pending.
 
 ## Proposed commit sequence
 

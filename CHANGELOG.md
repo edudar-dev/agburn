@@ -5,6 +5,7 @@
 First packaged release, ported from the single-file `ai_usage.sh`.
 
 - Installable `agburn` command; stdlib only, Python 3.9+.
+- Added a Cargo Rust prototype with `--help`/`--version`; Python remains the primary CLI.
 - Fixed: non-ASCII Antigravity titles were garbled.
 - Fixed: timestamps are compared as datetimes, not strings.
 - Fixed: `--limit=N` / `-nN` were ignored when a time window was set.

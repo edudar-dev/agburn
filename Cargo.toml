@@ -1,0 +1,8 @@
+[package]
+name = "agburn"
+version = "0.1.0"
+edition = "2024"
+rust-version = "1.100.1"
+license = "MIT"
+publish = false
+description = "Per-session cost and token usage for AI coding agents"

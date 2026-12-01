@@ -17,6 +17,8 @@ this file, then the patterns in existing code.
   activity times read from each agent's local files, one row per session.
 - Python 3.9+, **standard library only** at runtime (`dependencies = []`). Dev tools are
   `pytest` and `ruff` (`pip install -e '.[dev]'`).
+- Rust migration: `src/main.rs`, `tests/*.rs`, root Cargo project and committed Cargo.lock.
+  Rust 1.100.1 is the pinned toolchain and MSRV; Python remains the primary CLI.
 - Layout: `src/agburn/cli.py` (argument parsing, entry point), `aggregate.py` (folding
   child sessions into parents), `render.py` (pretty/csv/json/jsonl output),
   `pricing.py` (running ccusage), `common.py` (shared types such as `Metadata`,
@@ -81,7 +83,7 @@ copy its violations into new code, and don't refactor code outside your task to 
 them. Note what you saw in the summary instead. Where the rules conflict, the earlier
 one wins.
 
-The rules govern the project's own code and logic. Where Python or the standard library
+The rules govern the project's own code and logic. Where the language or standard library
 sets a convention, the convention wins (dunder methods, `argparse` patterns, iterator
 protocols, `dict.pop` both changing state and returning a value).
 
@@ -151,13 +153,17 @@ or say why you didn't.
 
 ## Runtime constraints
 
-- **Standard library only.** No third-party runtime imports; dev-only tools stay in the
-  `dev` extra.
+- **Python standard library only.** No third-party runtime imports; dev-only tools stay
+  in the `dev` extra while Python remains.
+- **Rust dependencies.** The bootstrap uses only the standard library. Add minimal,
+  maintained crates only when an implemented path needs them and approval permits them;
+  commit Cargo.lock and keep the toolchain/MSRV pinned in sync. Record native build/link
+  requirements and license notices for added dependencies.
 - **Python 3.9 compatible.** Keep `from __future__ import annotations` in modules that
   use `X | None` hints; no `match`, no 3.10+ standard-library APIs, no
   parenthesised context managers. CI tests on 3.9 and 3.13.
-- **macOS and Linux.** Build paths with `pathlib`; don't assume one platform's home
-  layout beyond the documented data sources.
+- **macOS and Linux.** Build paths with `pathlib` in Python and `std::path` in Rust;
+  don't assume one platform's home layout beyond the documented data sources.
 - **Privacy.** agburn reads only the files listed under "Data sources & privacy" in the
   README and never sends anything anywhere itself; ccusage is the only external
   process. Adding a data source means updating that table in the same change.
@@ -200,7 +206,12 @@ ruff check .
 pytest -q
 ```
 
-Run both before every commit; together they take seconds. Then run the CLI on real
+While Python remains, run both before every commit; together they take seconds.
+Rust changes also require `cargo fmt --check`,
+`cargo clippy --offline --locked --all-targets -- -D warnings` and
+`cargo test --offline --locked`. Use process-level Rust integration tests for CLI behavior;
+keep their inputs synthetic and independent of real home directories and the network.
+Rust CI runs on Ubuntu and macOS with the pinned toolchain. Then run the CLI on real
 data for any change to collection, aggregation or output:
 
 ```bash

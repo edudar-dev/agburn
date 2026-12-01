@@ -86,6 +86,24 @@ pip install -e '.[dev]'
 pytest && ruff check .
 ```
 
+The installed `agburn` command remains the Python implementation. A Rust migration
+prototype is available through Cargo, using Rust 1.100.1 (also its minimum version):
+
+```bash
+cargo run --offline --locked -- --help
+cargo run --offline --locked -- --version
+cargo fmt --check
+cargo clippy --offline --locked --all-targets -- -D warnings
+cargo test --offline --locked
+```
+
+The prototype supports only `--help` (`-h`) and `--version`; session reporting comes
+later. This bootstrap uses only Rust's standard library, with no crate dependencies or
+additional native libraries. Building requires the pinned Rust toolchain and the host's
+native linker/build tools. JSON, date and SQLite crates will be selected when those
+paths are implemented; bundled SQLite and its build/license requirements remain to be
+evaluated. The code is MIT licensed; this bootstrap adds no third-party crate notices.
+
 Adding an agent: create `src/agburn/providers/<name>.py` with
 `collect(home, since) -> Metadata`, register it in `providers/__init__.py` and
 `common.AGENTS`, and add sample files to the `fake_home` fixture in `tests/conftest.py`.
