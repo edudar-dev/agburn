@@ -4,7 +4,7 @@ use agburn::pricing::command::{PricingCommand, session_command};
 use agburn::pricing::process::run_sessions;
 use agburn::pricing::session::normalize_unified_sessions;
 use agburn::providers::{collect_claude, collect_codex};
-use agburn::render::render_json;
+use agburn::render::{render_csv, render_json, render_jsonl, render_pretty};
 use std::ffi::OsString;
 use std::io::{self, Write};
 use std::path::PathBuf;
@@ -165,18 +165,6 @@ fn parse_args(raw: &[OsString]) -> Result<CliAction, CliError> {
             "--pct requires filtering to a specific agent (e.g. -a claude)",
         ));
     }
-    let unimpl_fmt = match opts.format {
-        OutputFormat::Pretty => Some("pretty"),
-        OutputFormat::Csv => Some("csv"),
-        OutputFormat::Jsonl => Some("jsonl"),
-        OutputFormat::Json => None,
-    };
-    if let Some(fmt) = unimpl_fmt {
-        return Err(CliError(
-            1,
-            format!("format `{fmt}` is not yet implemented; use -f json"),
-        ));
-    }
     let unimpl_agent = match opts.agent {
         AgentFilter::Antigravity => Some("antigravity"),
         AgentFilter::All | AgentFilter::Claude | AgentFilter::Codex => None,
@@ -216,7 +204,7 @@ fn resolve_pricing_command() -> Result<PricingCommand, String> {
     session_command(override_str, &exe)
 }
 
-fn run_json_report(opts: &CliOptions) -> Result<String, String> {
+fn run_report(opts: &CliOptions) -> Result<String, String> {
     let home = resolve_home()?;
     let cmd = resolve_pricing_command()?;
     let raw = run_sessions(&cmd, Duration::from_secs(PRICING_TIMEOUT_SECS))?;
@@ -239,14 +227,19 @@ fn run_json_report(opts: &CliOptions) -> Result<String, String> {
         let _ = writeln!(io::stderr().lock(), "agburn: warning: {warning}");
     }
     let rows = select(build_rows(&sessions, &meta)?, None, Some(opts.limit));
-    render_json(&rows, opts.show_pct, None)
+    match opts.format {
+        OutputFormat::Pretty => Ok(render_pretty(&rows, opts.show_pct, None)),
+        OutputFormat::Csv => Ok(render_csv(&rows, opts.show_pct, None, true)),
+        OutputFormat::Json => render_json(&rows, opts.show_pct, None),
+        OutputFormat::Jsonl => render_jsonl(&rows, opts.show_pct, None),
+    }
 }
 
 fn execute(arguments: &[OsString]) -> Result<String, CliError> {
     match parse_args(arguments)? {
         CliAction::Help => Ok(HELP.to_owned()),
         CliAction::Version => Ok(format!("agburn {}\n", env!("CARGO_PKG_VERSION"))),
-        CliAction::Run(opts) => run_json_report(&opts).map_err(|msg| CliError(1, msg)),
+        CliAction::Run(opts) => run_report(&opts).map_err(|msg| CliError(1, msg)),
     }
 }
 
@@ -255,6 +248,7 @@ fn main() -> ExitCode {
     match execute(&arguments) {
         Ok(output) => match io::stdout().lock().write_all(output.as_bytes()) {
             Ok(()) => ExitCode::SUCCESS,
+            Err(err) if err.kind() == io::ErrorKind::BrokenPipe => ExitCode::SUCCESS,
             Err(err) => {
                 let _ = writeln!(io::stderr().lock(), "agburn: could not write output: {err}");
                 ExitCode::FAILURE

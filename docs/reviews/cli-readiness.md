@@ -4,7 +4,8 @@ Status: P00 verification complete; known R02–R16 remain Rust regression target
 Intentional exceptions and evidence are recorded below. Rust foundation milestone 1 has
 passed all six CI jobs. Milestone 2 contracts and the portable compatibility fixture are
 complete and independently verified. Milestones 3 and 4 library paths are integrated into
-the Milestone 5–6 Claude + Codex JSON CLI; milestone 7 Antigravity collection is next.
+the Milestone 5–8 Claude + Codex CLI (all four output formats); milestone 7 SQLite/semantics
+and milestone 9 local-timezone/watch work await dependency approval.
 Decision: implement agburn in Rust; preserve the agreed distribution channel order.
 Reviewed: 2026-11-30, source revision `507fc0147f9c34de80b64748902fce9ab28f8af5`.
 
@@ -970,12 +971,14 @@ review after each logical change; this document does not authorize commits or pu
 6. Add Codex collection, including validated nested parents, stale topology and
    long-tail timestamps (R01/R04/R05/R06/R12). Exercise agent filtering through the
    CLI. **Done** (`5def4ce` and Codex CLI wiring in `src/main.rs`).
-7. **Pending:** Add Antigravity SQLite/title collection and all fallbacks, covering R13.
-   Resolve parent extraction and estimated activity-time semantics before promising complete
-   rollups.
-8. **Pending:** Add pretty/CSV/JSONL output, exact schemas, escaping and formatting
-   boundaries. Address R14/R15 with safe terminal output and intentional closed-pipe
-   handling.
+7. **In progress:** Add Antigravity SQLite/title collection and all fallbacks, covering
+   R13. Annotations (R13), `conversations/*.db` spans, `(antigravity-cli)` and `brain`
+   fallbacks are done (`11129ea`); SQLite `trajectory_metadata_blob` swarm titles
+   (blocked on `rusqlite` crate approval/fetch) and parent/estimated-time semantics remain
+   pending.
+8. Add pretty/CSV/JSONL output, exact schemas, escaping and formatting boundaries.
+   Address R14/R15 with safe terminal output and intentional closed-pipe handling.
+   **Done** (`96bab08` and CLI/BrokenPipe wiring in `src/main.rs`).
 9. **Pending:** Complete selection, local-date cutoffs and watch behavior (R10/R11),
    including retries, CSV headers, fixed --now anchor, interruption and terminal
    restoration. Scope ccusage collection by agent with a validated report contract (R16).

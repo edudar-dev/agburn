@@ -2,7 +2,7 @@ use serde_json::Value;
 use std::ffi::OsStr;
 use std::fs;
 use std::path::{Path, PathBuf};
-use std::process::{Command, Output};
+use std::process::{Command, Output, Stdio};
 use std::sync::atomic::{AtomicUsize, Ordering};
 
 static NEXT_TEMP_DIR: AtomicUsize = AtomicUsize::new(0);
@@ -119,18 +119,9 @@ fn non_utf8_argument_exits_two_without_panicking() {
 #[test]
 fn unimplemented_formats_and_agents_exit_one() {
     let cases: &[(&[&str], &str)] = &[
-        (&[], "format `pretty` is not yet implemented; use -f json"),
         (
-            &["-f", "pretty"],
-            "format `pretty` is not yet implemented; use -f json",
-        ),
-        (
-            &["--format=csv"],
-            "format `csv` is not yet implemented; use -f json",
-        ),
-        (
-            &["--output", "jsonl"],
-            "format `jsonl` is not yet implemented; use -f json",
+            &["--agent=antigravity"],
+            "agent `antigravity` is not yet implemented in Rust CLI",
         ),
         (
             &["-f", "json", "--agent=antigravity"],
@@ -405,4 +396,100 @@ JSON"#,
     assert_eq!(rows[1]["input_tokens"], 26);
     assert_eq!(rows[1]["output_tokens"], 6);
     assert_eq!(rows[1]["duration_seconds"], 2400);
+}
+
+#[cfg(unix)]
+#[test]
+fn pretty_csv_and_jsonl_formats_and_r14_title_sanitization() {
+    let dir = TempDir::new("formats-r14");
+    let home = dir.0.join("home");
+    let proj = home.join(".claude/projects/proj");
+    fs::create_dir_all(&proj).unwrap();
+    fs::write(
+        proj.join("s1.jsonl"),
+        "{\"type\":\"custom-title\",\"customTitle\":\"\\u001b[31mLine1\\u001b[0m\\nLine2\",\"timestamp\":\"2026-11-30T09:00:00Z\"}\n\
+         {\"type\":\"assistant\",\"timestamp\":\"2026-11-30T10:00:00Z\"}\n",
+    )
+    .unwrap();
+
+    let ccusage = dir.0.join("ccusage");
+    write_exec(
+        &ccusage,
+        r#"printf '[{"agent":"claude","sessionId":"s1","totalCost":2.5,"inputTokens":1000,"cacheReadTokens":500,"outputTokens":250}]'"#,
+    );
+
+    let pretty = run_env(&["-a", "claude", "-p"], &home, &ccusage);
+    assert_eq!(
+        pretty.status.code(),
+        Some(0),
+        "stderr={}",
+        String::from_utf8_lossy(&pretty.stderr)
+    );
+    let pretty_stdout = String::from_utf8(pretty.stdout).unwrap();
+    assert!(
+        pretty_stdout.contains("AGENT       | ID"),
+        "stdout={pretty_stdout}"
+    );
+    assert!(pretty_stdout.contains("SHARE"), "stdout={pretty_stdout}");
+    assert!(pretty_stdout.contains("100.0%"), "stdout={pretty_stdout}");
+    assert!(
+        pretty_stdout.contains("Line1 Line2"),
+        "stdout={pretty_stdout}"
+    );
+    assert!(!pretty_stdout.contains('\x1b'), "stdout={pretty_stdout}");
+
+    let csv = run_env(&["-a", "claude", "-f", "csv", "-p"], &home, &ccusage);
+    assert_eq!(csv.status.code(), Some(0));
+    let csv_stdout = String::from_utf8(csv.stdout).unwrap();
+    assert!(csv_stdout.starts_with(
+        "agent,id,started,updated,duration_seconds,total_cost,main_cost,child_cost,share_pct,kids,input_tokens,cache_tokens,output_tokens,cache_pct,title\n"
+    ));
+    assert!(
+        csv_stdout.contains("\"\x1b[31mLine1\x1b[0m\nLine2\""),
+        "csv_stdout={csv_stdout}"
+    );
+
+    let jsonl = run_env(&["-a", "claude", "--output", "jsonl"], &home, &ccusage);
+    assert_eq!(jsonl.status.code(), Some(0));
+    let jsonl_stdout = String::from_utf8(jsonl.stdout).unwrap();
+    let lines: Vec<&str> = jsonl_stdout.lines().collect();
+    assert_eq!(lines.len(), 1);
+    let row: Value = serde_json::from_str(lines[0]).unwrap();
+    assert_eq!(row["id"], "s1");
+    assert_eq!(row["title"], "\x1b[31mLine1\x1b[0m\nLine2");
+}
+
+#[cfg(unix)]
+#[test]
+fn closed_stdout_pipe_exits_zero_without_stderr() {
+    let dir = TempDir::new("broken-pipe");
+    let home = dir.0.join("home");
+    fs::create_dir_all(&home).unwrap();
+    let ccusage = dir.0.join("ccusage");
+    write_exec(
+        &ccusage,
+        r#"awk 'BEGIN{printf "["; for(i=1;i<=2000;i++){if(i>1)printf ","; printf "{\"agent\":\"claude\",\"sessionId\":\"s%d\",\"totalCost\":1.0,\"inputTokens\":10,\"outputTokens\":5}", i} print "]"}'"#,
+    );
+
+    let mut child = Command::new(env!("CARGO_BIN_EXE_agburn"))
+        .args(["-n", "2000"])
+        .env("HOME", &home)
+        .env("AGBURN_CCUSAGE", &ccusage)
+        .stdout(Stdio::piped())
+        .stderr(Stdio::piped())
+        .spawn()
+        .expect("the built CLI should spawn");
+    drop(child.stdout.take().unwrap());
+    let out = child.wait_with_output().unwrap();
+    assert_eq!(
+        out.status.code(),
+        Some(0),
+        "stderr={}",
+        String::from_utf8_lossy(&out.stderr)
+    );
+    assert!(
+        out.stderr.is_empty(),
+        "expected empty stderr, got: {}",
+        String::from_utf8_lossy(&out.stderr)
+    );
 }
