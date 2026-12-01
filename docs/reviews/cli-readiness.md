@@ -786,6 +786,22 @@ progress-only update changes no executable files and reuses those independent re
 no new test run is claimed. Shared metadata and agent-scoped aggregation are next.
 Milestone 4 remains incomplete; native reporting and CLI acceptance remain open.
 
+The R02 metadata foundation uses agent-qualified session keys, isolating titles, spans
+and parent links across all three supported agents. Records preserve absent fields,
+replace provided titles (including explicit empty strings) and parents, and merge the
+earliest start/latest update by instant. Iterative root resolution handles deep chains,
+missing roots and self-links. Cycles and their descendants resolve to the smallest ID
+within the cycle, independently of insertion or traversal order, within the same agent.
+
+Independent verification passed `cargo fmt --check`,
+`cargo clippy --offline --locked --all-targets -- -D warnings`,
+`cargo test --offline --locked` (45 integration tests), `ruff check .`, Python 3.9
+`python -m pytest -q` (176 passed) and the diff check. Real-data runs were skipped because
+native reporting is unconnected; Linux/Windows execution remains unverified. This
+progress-only update changes no executable files and reuses those independent checks;
+no new test run is claimed. Agent-scoped cost/token aggregation remains pending, so this
+does not close R02's accounting acceptance or milestone 4.
+
 ### Milestone 2 CLI/output contracts
 
 These are migration acceptance contracts, not claims that Rust reporting is implemented.
