@@ -6,23 +6,6 @@ on:
   pull_request:
 
 jobs:
-  test:
-    strategy:
-      fail-fast: false
-      matrix:
-        # Pinned: ubuntu-latest (26.04) has no prebuilt Python 3.9.
-        os: [ubuntu-24.04, macos-latest]
-        python: ["3.9", "3.13"]
-    runs-on: ${{ matrix.os }}
-    steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-python@v5
-        with:
-          python-version: ${{ matrix.python }}
-      - run: pip install -e '.[dev]'
-      - run: ruff check .
-      - run: pytest -q
-
   rust:
     strategy:
       fail-fast: false

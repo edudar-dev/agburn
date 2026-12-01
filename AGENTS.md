@@ -15,16 +15,17 @@ this file, then the patterns in existing code.
 
 - `agburn` is a CLI that joins cost and token data from ccusage with session titles and
   activity times read from each agent's local files, one row per session.
-- Python 3.9+, **standard library only** at runtime (`dependencies = []`). Dev tools are
-  `pytest` and `ruff` (`pip install -e '.[dev]'`).
-- Rust migration: `src/main.rs`, `tests/*.rs`, root Cargo project and committed Cargo.lock.
-  Rust 1.100.1 is the pinned toolchain and MSRV; Python remains the primary CLI.
-- Layout: `src/agburn/cli.py` (argument parsing, entry point), `aggregate.py` (folding
-  child sessions into parents), `render.py` (pretty/csv/json/jsonl output),
-  `pricing.py` (running ccusage), `common.py` (shared types such as `Metadata`,
-  timestamp parsing), `providers/<agent>.py` (one reader per agent).
+- Rust 1.100.1 is the pinned toolchain and MSRV; root Cargo project with a committed
+  `Cargo.lock`.
+- Layout: `src/main.rs` (argument parsing, entry point), `src/lib.rs` (crate root),
+  `src/aggregate.rs` (folding child sessions into parents), `src/render.rs`
+  (pretty/csv/json/jsonl output), `src/pricing.rs` and `src/pricing/` (running ccusage),
+  `src/metadata.rs`, `src/timestamps.rs`, `src/window.rs`, and `src/watch.rs` (shared
+  types, timestamp parsing, time windows, watch mode), `src/providers.rs` and
+  `src/providers/<agent>.rs` (one reader per agent), `tests/*.rs` (unit and process-level
+  integration tests).
 - `ai_usage.sh` is the original single-file script the package was ported from. Don't
-  change it; new behaviour goes into the package.
+  change it; new behaviour goes into the Rust crate.
 
 ## Task modes and scope
 
@@ -37,7 +38,7 @@ this file, then the patterns in existing code.
   - *Docs-only:* edit documentation only; skip tests and lint.
 - **Scope control:** touch only what the task requires. Don't reformat untouched files or
   refactor nearby code; note pre-existing issues in your summary instead. Ask before
-  adding any runtime dependency, raising the minimum Python version, making agburn
+  adding any runtime dependency, raising the minimum Rust version (MSRV), making agburn
   contact the network itself, reading files outside the documented data sources, or
   changing user-visible behaviour (flags, columns, output formats) the task didn't ask
   for.
@@ -84,8 +85,8 @@ them. Note what you saw in the summary instead. Where the rules conflict, the ea
 one wins.
 
 The rules govern the project's own code and logic. Where the language or standard library
-sets a convention, the convention wins (dunder methods, `argparse` patterns, iterator
-protocols, `dict.pop` both changing state and returning a value).
+sets a convention, the convention wins (standard traits, iterator protocols, CLI
+argument-parsing patterns).
 
 1. **Correct and readable before clever.** Code is read far more than it's written.
    Prefer the plain version unless a measurement says otherwise.
@@ -100,9 +101,9 @@ protocols, `dict.pop` both changing state and returning a value).
    reach a line count.
 4. **Dependencies point inward.** Logic (parsing, aggregation, rendering) doesn't reach
    for the environment: pass the home directory, time window, clock and ccusage results
-   in as parameters rather than calling `Path.home()`, `datetime.now()` or `subprocess`
-   from inside it. Keep those calls at the edge (`cli.py`, `pricing.py`) so logic is
-   testable without the user's files, the clock or the network.
+   in as parameters rather than reading `HOME`, the system clock or spawning subprocesses
+   from inside it. Keep those calls at the edge (`src/main.rs`, `src/pricing/`) so logic
+   is testable without the user's files, the clock or the network.
 5. **No speculative abstraction.** Add a base class, protocol, registry or extension
    point only when there's a second implementation or a test double that needs it now.
    Duplicate twice before extracting a shared helper (rule of three), and only merge
@@ -110,19 +111,19 @@ protocols, `dict.pop` both changing state and returning a value).
    sites; extracting a block inside one unit to name it (rule 3) needs no second use.
 6. **No hidden effects.** A function either answers a question or changes state, not
    both, and its name says which. Don't mutate arguments or shared state that the
-   signature doesn't make obvious. Prefer values and immutability (tuples, frozen
-   dataclasses); keep mutable state in one owner.
+   signature doesn't make obvious. Prefer values and immutability (tuples, immutable
+   structs); keep mutable state in one owner.
 7. **Errors are explicit.** Handle or propagate every error; never swallow one silently
-   or turn it into a default value without saying why. No bare `except:` or broad
-   `except Exception: pass`. Validate at the boundary (CLI arguments, files on disk,
-   ccusage output), then trust the data inside. Agent files are untrusted input:
-   malformed lines are skipped deliberately and the code says so. Don't use `assert`
-   for conditions that can happen at runtime. Errors the user can act on reach them as
-   a clear message and a non-zero exit code, not a traceback.
-8. **Small, honest interfaces.** Keep things as private as possible (leading
-   underscore for module-internal names). Few parameters (group related ones into a
-   dataclass past about three; keyword-only for options); no Boolean flag that switches
-   a function between two behaviours: write two functions.
+   or turn it into a default value without saying why. Never discard errors with
+   `let _ = ...` or `.unwrap_or_default()` without a reason. Validate at the boundary (CLI
+   arguments, files on disk, ccusage output), then trust the data inside. Agent files are
+   untrusted input: malformed lines are skipped deliberately and the code says so. Don't
+   panic on conditions that can happen at runtime. Errors the user can act on reach them
+   as a clear message and a non-zero exit code.
+8. **Small, honest interfaces.** Keep things as private as possible (module-private by
+   default, `pub(crate)` where needed). Few parameters (group related ones into a struct
+   past about three); no Boolean flag that switches a function between two behaviours:
+   write two functions.
 9. **Tests are code too.** Each test checks one behaviour, has a name that states it, and
    is fast, independent and repeatable. A unit test asserts one specific operation (or a
    closely related chain) and its result. Split scenarios that exercise independent
@@ -136,8 +137,8 @@ protocols, `dict.pop` both changing state and returning a value).
       way, a constraint or invariant, a trade-off or rejected alternative, a workaround
       and what it works around (for example a reverse-engineered file format), or a
       reference (a plan, an issue, a spec).
-    - Public functions whose contract isn't obvious from the signature get a docstring
-      stating it: what it promises, what it expects, what it raises.
+    - Public functions whose contract isn't obvious from the signature get a doc comment
+      stating it: what it promises, what it expects, what it returns or errors on.
     - Test: if deleting the comment loses no information a reader couldn't get from the
       code in a few seconds, delete it.
     - No commented-out code, no changelogs or author notes in comments (that's what
@@ -153,17 +154,12 @@ or say why you didn't.
 
 ## Runtime constraints
 
-- **Python standard library only.** No third-party runtime imports; dev-only tools stay
-  in the `dev` extra while Python remains.
-- **Rust dependencies.** The bootstrap uses only the standard library. Add minimal,
-  maintained crates only when an implemented path needs them and approval permits them;
-  commit Cargo.lock and keep the toolchain/MSRV pinned in sync. Record native build/link
-  requirements and license notices for added dependencies.
-- **Python 3.9 compatible.** Keep `from __future__ import annotations` in modules that
-  use `X | None` hints; no `match`, no 3.10+ standard-library APIs, no
-  parenthesised context managers. CI tests on 3.9 and 3.13.
-- **macOS and Linux.** Build paths with `pathlib` in Python and `std::path` in Rust;
-  don't assume one platform's home layout beyond the documented data sources.
+- **Rust dependencies.** Add minimal, maintained crates only when an implemented path needs
+  them and approval permits them; commit `Cargo.lock` and keep the toolchain/MSRV pinned
+  in sync. Record native build/link requirements and license notices for added
+  dependencies.
+- **macOS, Linux, and Windows.** Build paths with `std::path`; don't assume one
+  platform's home layout beyond the documented data sources.
 - **Privacy.** agburn reads only the files listed under "Data sources & privacy" in the
   README and never sends anything anywhere itself; ccusage is the only external
   process. Adding a data source means updating that table in the same change.
@@ -182,7 +178,7 @@ Judge changes against "Code design", "Runtime constraints", and test coverage.
   - **P0 (Critical):** wrong costs or totals, data leaving the machine, crash on
     ordinary input, or writing to the user's agent files. Blocks commit/merge.
   - **P1 (High):** broken behaviour, an agent's rows silently missing, unhandled error
-    on a real path, or a Python 3.9 / platform incompatibility. Blocks commit/merge.
+    on a real path, or a platform / MSRV incompatibility. Blocks commit/merge.
   - **P2 (Medium):** edge-case bug, missing test for non-trivial logic, or clear
     design-rule violation in new code. Fix before closing the work.
   - **P3 (Low):** clarity, naming, minor cleanup, or non-blocking polish.
@@ -193,33 +189,26 @@ Judge changes against "Code design", "Runtime constraints", and test coverage.
 ## Verifying
 
 Before implementing, run the smallest relevant check that demonstrates the intended
-failure, usually a filtered test (`pytest -q tests/test_cli.py -k <name>`). Don't run
-the full suite just to establish the failing baseline.
+failure, usually a filtered test (`cargo test --offline --locked --test rust_cli <name>`).
+Don't run the full suite just to establish the failing baseline.
 
 The full check, which CI also runs, is:
 
 ```bash
-ruff check .
+cargo fmt --check
+cargo clippy --offline --locked --all-targets -- -D warnings
+cargo test --offline --locked
 ```
 
-```bash
-pytest -q
-```
-
-While Python remains, run both before every commit; together they take seconds.
-Rust changes also require `cargo fmt --check`,
-`cargo clippy --offline --locked --all-targets -- -D warnings` and
-`cargo test --offline --locked`. Use process-level Rust integration tests for CLI behavior;
-keep their inputs synthetic and independent of real home directories and the network.
-Rust CI runs on Ubuntu and macOS with the pinned toolchain. Then run the CLI on real
-data for any change to collection, aggregation or output:
+Run all three before every commit. Use process-level Rust integration tests for CLI
+behavior; keep their inputs synthetic and independent of real home directories and the
+network. Rust CI runs on `ubuntu-24.04`, `macos-latest`, and `windows-latest` with the
+pinned toolchain (`1.100.1`). Then run the CLI on real data for any change to collection,
+aggregation or output:
 
 ```bash
-python -m agburn -n 5
-```
-
-```bash
-python -m agburn -n 5 -f json
+cargo run --offline --locked -- -n 5
+cargo run --offline --locked -- -n 5 -f json
 ```
 
 Check the affected agents, flags and formats; that output is private (see "How to
@@ -230,19 +219,14 @@ write code" rule 4).
   another run. Rerun only when code, tests, dependencies or relevant environment
   conditions have changed since. A change that touches only documentation needs no
   tests and does not invalidate earlier results.
-- CI runs on **Ubuntu and macOS** with **Python 3.9 and 3.13** and must pass on all
-  four. If a 3.9 interpreter is available locally (for example
-  `uv run --python 3.9 --with pytest pytest -q`), use it when touching syntax or
-  standard-library APIs; otherwise say it wasn't checked and rely on CI.
-- CI's `ruff` version is right if it disagrees with your local one.
-- **Tests never touch the real home directory or network.** Build inputs with the
-  `fake_home` fixture in `tests/conftest.py`, patch `Path.home` and `pricing.sessions`
-  as `tests/test_cli.py` does, and keep fixture data synthetic. Tests leave nothing
-  behind outside `tmp_path`.
+- **Tests never touch the real home directory or network.** Build inputs in temporary
+  directories, override home directories (`HOME`/`USERPROFILE`), and provide synthetic
+  `ccusage` stubs as `tests/rust_cli.rs` does. Keep fixture data synthetic and leave
+  nothing behind outside the temporary directory.
 - Don't keep tests that can't fail (constants checked against themselves, mocks
   asserting their own return values).
 - **No flaky timing tests:** no wall-clock sleeps or fixed wall-time thresholds. Inject
-  the clock or set file times explicitly (`freeze_mtime`).
+  the clock or set file modification times explicitly.
 - **Honest reporting:** never claim a check passed unless you ran it after your final
   edit and saw it pass. If a check could not run or was skipped (no Bun for ccusage,
   sandbox limits, docs-only change), state which check was skipped and why.
@@ -250,11 +234,12 @@ write code" rule 4).
 ### Verifying in a sandboxed worker
 
 A sandboxed or headless worker may be unable to run ccusage (Bun fetching from npm) or
-read the real agent folders. It runs `ruff check .` and `pytest -q`, which need neither,
-and reports the real-data run as skipped. Every command gets a timeout from the worker's
-tool; when one fires, stop the process and report the tail of its log rather than
-rerunning it unchanged. A failure caused only by a denied service is reported, not
-changed to pass in the worker.
+read the real agent folders. It runs `cargo fmt --check`,
+`cargo clippy --offline --locked --all-targets -- -D warnings`, and
+`cargo test --offline --locked`, which need neither, and reports the real-data run as
+skipped. Every command gets a timeout from the worker's tool; when one fires, stop the
+process and report the tail of its log rather than rerunning it unchanged. A failure
+caused only by a denied service is reported, not changed to pass in the worker.
 
 ## Commits and pushing
 
@@ -268,10 +253,11 @@ changed to pass in the worker.
   a list of bug fixes. Then commit each fix on its own once it's verified and move to
   the next without pausing. Stop and ask if a fix turns out bigger or different than
   planned.
-- Each commit is **one logical change** and passes `ruff check .` and `pytest -q`. Aim
-  for **at most 250 changed lines**, counting tests and docs; going over is fine only to
-  keep one logical change together, and **350 is the hard limit**. Split larger work
-  into a sequence of commits.
+- Each commit is **one logical change** and passes `cargo fmt --check`,
+  `cargo clippy --offline --locked --all-targets -- -D warnings`, and
+  `cargo test --offline --locked`. Aim for **at most 250 changed lines**, counting tests
+  and docs; going over is fine only to keep one logical change together, and **350 is the
+  hard limit**. Split larger work into a sequence of commits.
 - Never commit failing, skipped or disabled tests.
 - **Commit messages:** short imperative subject, optionally `<Area>: <subject>` (for
   example `CLI:`, `Providers:`, `Render:`, `Tests:`, `Docs:`, `CI:`), plain text
@@ -296,7 +282,7 @@ changed to pass in the worker.
     variables, the data-sources table, and the "Adding an agent" steps.
   - [CHANGELOG.md](CHANGELOG.md): one line per user-visible change or fix under the
     unreleased version. Internal refactors and test-only changes don't go here.
-  - `--help` text in `cli.py` stays consistent with the README.
+  - `--help` text in `src/main.rs` stays consistent with the README.
 - **Public repository hygiene:** never include real session titles, prompts, paths,
   user names or costs from your own machine in code, tests, docs or commits; use
   synthetic examples.

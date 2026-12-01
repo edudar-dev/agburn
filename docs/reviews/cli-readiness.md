@@ -1,11 +1,10 @@
 # CLI readiness review
 
 Status: P00 verification complete; known R02–R16 remain Rust regression targets.
-Intentional exceptions and evidence are recorded below. Rust foundation milestone 1 has
-passed all six CI jobs. Milestone 2 contracts and the portable compatibility fixture are
-complete and independently verified. Milestones 3–9 are complete across all three agents,
-all four output formats, time windows and watch mode; milestone 10 (Windows and real-data
-validation, primary-command cutover, and Python removal) is next.
+Intentional exceptions and evidence are recorded below. Milestones 1–10 are complete
+across all three agents, all four output formats, time windows, watch mode,
+`windows-latest` CI, real-data reconciliation, primary-command cutover, and Python
+removal; milestone 11 (native release artifacts and npm/Bun/pip delivery) is next.
 Decision: implement agburn in Rust; preserve the agreed distribution channel order.
 Reviewed: 2026-11-30, source revision `507fc0147f9c34de80b64748902fce9ab28f8af5`.
 
@@ -983,13 +982,13 @@ review after each logical change; this document does not authorize commits or pu
    ccusage collection by agent with a validated report contract (R16). **Done**
    (`0f3d10b`, `2c6c51d`, `b04e08c` focused `ccusage <agent> session --json` R16 fix, and
    R16 `--source` scoping).
-10. **In progress:** Validate Windows and real local data, reconcile usage totals, and
-    switch the primary command to Rust only after required behavior passes. Real-data
-    reconciliation passed on macOS against Python for `all`, `claude`, `codex`, and
-    `antigravity` (`-n 5 -f json`, IDs and `total_cost` matched), and all four formats +
-    `--today` exited 0; `windows-latest` added to Rust CI (pending push/CI run);
-    primary-command cutover and Python removal (with README and CHANGELOG updates) await
-    Windows CI pass and maintainer approval.
+10. Validate Windows and real local data, reconcile usage totals, switch the primary
+    command to Rust, and remove the superseded Python implementation. **Done**
+    (`cd0b282` README/CHANGELOG cutover, real-data reconciliation on macOS against Python
+    for `all`, `claude`, `codex`, and `antigravity` with `-n 5 -f json` plus all four
+    formats and `--today`, `windows-latest` CI passing on `3285375`, and removal of
+    `src/agburn/`, `tests/conftest.py`, `tests/test_*.py`, `pyproject.toml`, and the
+    Python CI job).
 11. **Pending:** Build native release artifacts and deliver npm/Bun/pip, one channel
     change at a time. Test installation, upgrades, removal, interpreter independence and
     helper resolution.
