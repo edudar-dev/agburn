@@ -272,7 +272,7 @@ The full P00 gate remains open; this increment does not establish complete parit
 | Provider metadata | Normal roots for all three providers; Claude precedence/fallbacks; Codex index fallback/overwrite; Antigravity annotation, swarm DB, CLI and brain precedence; injected birthtime/mtime spans | Remaining malformed-input and format variants |
 | Accounting and trees | Normal Claude/Codex trees; deduplication, IDs, costs, tokens, exact shares; R01 stale children/ancestors, root titles and full spans; deep Codex and missing-root trees | Other deep/missing-root variants, cycles; known R02/R03/R04 defects |
 | Selection and timestamps | Basic chronological order, limits, unlimited windows, agent selection and fixed-UTC time windows | Offset comparisons, ties, DST and watch date rollover |
-| Rendering | Complete JSON/JSONL contracts with/without percentages, missing values and local times; unchanged CSV schema; pretty display cells | Formatting boundaries and Unicode variants |
+| Rendering | Complete JSON/JSONL contracts with/without percentages, missing values and local times; unchanged CSV schema; pretty display cells; approved cost normalization and precision boundaries | Other formatting boundaries, empty outputs and Unicode variants |
 | Watch | Two controlled pretty refreshes; TTY/non-TTY interruption and terminal cleanup before `Stopped.`; cleanup on unexpected exceptions; parseable CSV/JSONL and CSV header once | Recoverable PricingError handling and date rollover |
 
 A temporary harness extracted the local reference's Python body and replayed the same
@@ -407,6 +407,38 @@ This progress-only update changes no executable files and reuses those independe
 results; no new tests were run for the documentation edit. The full P00 gate, Linux,
 Python 3.13 and CI remain open. Keep the local reference until the gate passes; no Rust work
 has begun.
+
+The pretty-watch interruption fix above was committed as `6b50411`.
+
+The cost-display increment adds eleven permanent synthetic cases in
+`tests/test_reference_cost_rounding.py`. The maintainer approved six-decimal normalization
+(`0.0049999` becomes `0.005`), followed by pretty costs with up to three decimal places
+and at least two: `$0.005` and `$12.50`. This is an intentional exception to the reference's
+two-decimal pretty costs. JSON, JSONL and CSV retain their existing six-decimal numeric
+rounding. Accounting amounts and share denominators remain unchanged.
+
+Five new three-decimal assertions failed against the two-decimal implementation before
+the final change. The eleven cases cover root, child and total costs, normalization before
+display rounding, ordinary amounts, zero, negative amounts and all structured formats.
+
+Independent verification of the unchanged final cost-display code on Python 3.9:
+
+- `ruff check .`: passed.
+- `python -m pytest -q`: 96 passed.
+- Retained controlled reference runner: eleven passed, comprising eight approved pretty
+  exception probes and three structured-format equality comparisons. The pretty probes
+  record the intentional differences; they do not claim byte-for-byte cost-display parity.
+- Real-data `python -m agburn -n 5`: passed; all TOTAL, MAIN and CHILD cells used two or
+  three decimal places.
+- Real-data `python -m agburn -n 5 -f json`: passed six-decimal cost-rounding checks.
+  Private output is omitted.
+
+This progress-only update changes no executable files and reuses those independently
+verified results; no new tests were run for the documentation edit. Other formatting
+boundaries, empty outputs, Unicode variants, timestamp offsets/ties/DST, recoverable watch
+errors and date rollover remain pending. The short fractional timestamp parsing difference
+still awaits a maintainer decision. Linux, Python 3.13, CI and final parity review keep
+P00 open. The local reference remains untouched and no Rust work has begun.
 
 ## Rust implementation and distribution action plan
 

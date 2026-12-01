@@ -41,6 +41,9 @@ agburn -f csv > usage.csv   # also: json, jsonl
 | IN / CACHE / OUT | Uncached input (incl. cache writes) / cache reads / output incl. reasoning |
 | CACHE% | Cache reads as a share of all input |
 
+Pretty costs show up to three decimal places, with at least two: `$0.005` or `$12.50`.
+Costs are rounded to six decimals first; JSON, JSONL and CSV keep that precision.
+
 Time windows select trees by latest activity; costs and tokens cover the whole tree's
 lifetime. Stale Claude/Codex files in active trees are read to preserve titles and spans.
 Unrelated stale sessions skip activity reads; Codex headers still supply parent links.

@@ -9,6 +9,9 @@ from typing import IO
 
 from .aggregate import Row
 
+COST_DECIMAL_PLACES = 6
+PRETTY_COST_DECIMAL_PLACES = 3
+
 
 def fmt_tokens(n: int) -> str:
     if n >= 1_000_000:
@@ -32,7 +35,8 @@ def fmt_duration(seconds: int | None) -> str:
 
 
 def _usd(x: float) -> str:
-    return f"${x:.2f}"
+    amount = f"${round(x, COST_DECIMAL_PLACES):.{PRETTY_COST_DECIMAL_PLACES}f}"
+    return amount[:-1] if amount.endswith("0") else amount
 
 
 def _local(d: dt.datetime | None) -> dt.datetime | None:
@@ -51,9 +55,9 @@ def to_dict(r: Row, show_pct: bool) -> dict:
         "updated_fmt": updated.strftime("%m-%d %H:%M") if updated else "-",
         "duration_seconds": r.duration_seconds,
         "duration_fmt": fmt_duration(r.duration_seconds),
-        "total_cost": round(r.total_cost, 6),
-        "main_cost": round(r.main_cost, 6),
-        "child_cost": round(r.child_cost, 6),
+        "total_cost": round(r.total_cost, COST_DECIMAL_PLACES),
+        "main_cost": round(r.main_cost, COST_DECIMAL_PLACES),
+        "child_cost": round(r.child_cost, COST_DECIMAL_PLACES),
         "share_pct": r.share_pct,
         "share_pct_fmt": f"{r.share_pct:.1f}%",
         "kids": r.kids,
