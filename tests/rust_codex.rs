@@ -114,6 +114,8 @@ fn unreadable_index_and_session_emit_r05_warnings_without_aborting() {
     let mut meta = Metadata::default();
     let warnings = collect_codex(home.path(), None, &mut meta);
     assert!(meta.get(&codex_key("good")).is_some());
+    #[cfg(not(unix))]
+    let _ = &warnings;
     #[cfg(unix)]
     {
         assert_eq!(warnings.len(), 2, "expected 2 warnings: {warnings:?}");

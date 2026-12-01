@@ -160,6 +160,30 @@ fn extracts_conversation_spans_and_filters_stale_databases() {
 }
 
 #[test]
+fn clamps_started_to_updated_when_mtime_is_in_the_past() {
+    let home = TempHome::new("ag_clamp_past");
+    let conv = home.path().join(".gemini/antigravity/conversations");
+    let past_db = conv.join("past-db.db");
+    write_file(&past_db, b"");
+    // 2020-01-01T00:00:00Z — strictly before any runner's current birthtime.
+    File::options()
+        .write(true)
+        .open(&past_db)
+        .unwrap()
+        .set_modified(SystemTime::UNIX_EPOCH + Duration::from_secs(1_577_836_800))
+        .unwrap();
+
+    let mut meta = Metadata::default();
+    let warnings = collect_antigravity(home.path(), None, &mut meta);
+    assert!(warnings.is_empty(), "unexpected warnings: {warnings:?}");
+
+    let rec = meta.get(&ag_key("past-db")).unwrap();
+    assert_eq!(rec.updated, parse_timestamp("2020-01-01T00:00:00Z"));
+    assert!(rec.started.is_some());
+    assert!(rec.started.unwrap() <= rec.updated.unwrap());
+}
+
+#[test]
 fn unreadable_annotation_and_brain_files_warn_without_aborting() {
     let home = TempHome::new("ag_r05");
     let root = home.path().join(".gemini/antigravity");

@@ -189,7 +189,9 @@ fn collect_conversations(
                 continue;
             }
         };
-        let born = st.created().unwrap_or(mtime);
+        // Clamp to mtime so backdated/preserved mtimes on filesystems that keep
+        // original birthtime (e.g. Linux ext4) never yield started > updated.
+        let born = st.created().unwrap_or(mtime).min(mtime);
         let key = SessionKey {
             agent: Agent::Antigravity,
             id: sid.to_string(),
