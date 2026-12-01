@@ -3,7 +3,7 @@ use agburn::metadata::{Agent, Metadata};
 use agburn::pricing::command::{PricingCommand, session_command};
 use agburn::pricing::process::run_sessions;
 use agburn::pricing::session::normalize_unified_sessions;
-use agburn::providers::collect_claude;
+use agburn::providers::{collect_claude, collect_codex};
 use agburn::render::render_json;
 use std::ffi::OsString;
 use std::io::{self, Write};
@@ -178,9 +178,8 @@ fn parse_args(raw: &[OsString]) -> Result<CliAction, CliError> {
         ));
     }
     let unimpl_agent = match opts.agent {
-        AgentFilter::Codex => Some("codex"),
         AgentFilter::Antigravity => Some("antigravity"),
-        AgentFilter::All | AgentFilter::Claude => None,
+        AgentFilter::All | AgentFilter::Claude | AgentFilter::Codex => None,
     };
     if let Some(agent) = unimpl_agent {
         return Err(CliError(
@@ -222,11 +221,21 @@ fn run_json_report(opts: &CliOptions) -> Result<String, String> {
     let cmd = resolve_pricing_command()?;
     let raw = run_sessions(&cmd, Duration::from_secs(PRICING_TIMEOUT_SECS))?;
     let mut sessions = normalize_unified_sessions(&raw)?;
-    if opts.agent == AgentFilter::Claude {
-        sessions.retain(|s| s.key.agent == Agent::Claude);
+    match opts.agent {
+        AgentFilter::Claude => sessions.retain(|s| s.key.agent == Agent::Claude),
+        AgentFilter::Codex => sessions.retain(|s| s.key.agent == Agent::Codex),
+        AgentFilter::All => {}
+        AgentFilter::Antigravity => unreachable!("antigravity rejected by parse_args"),
     }
     let mut meta = Metadata::default();
-    for warning in collect_claude(&home, None, &mut meta) {
+    let mut warnings = Vec::new();
+    if matches!(opts.agent, AgentFilter::All | AgentFilter::Claude) {
+        warnings.extend(collect_claude(&home, None, &mut meta));
+    }
+    if matches!(opts.agent, AgentFilter::All | AgentFilter::Codex) {
+        warnings.extend(collect_codex(&home, None, &mut meta));
+    }
+    for warning in warnings {
         let _ = writeln!(io::stderr().lock(), "agburn: warning: {warning}");
     }
     let rows = select(build_rows(&sessions, &meta)?, None, Some(opts.limit));

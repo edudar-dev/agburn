@@ -133,10 +133,6 @@ fn unimplemented_formats_and_agents_exit_one() {
             "format `jsonl` is not yet implemented; use -f json",
         ),
         (
-            &["-f", "json", "-a", "codex"],
-            "agent `codex` is not yet implemented in Rust CLI",
-        ),
-        (
             &["-f", "json", "--agent=antigravity"],
             "agent `antigravity` is not yet implemented in Rust CLI",
         ),
@@ -243,4 +239,170 @@ fn pricing_errors_exit_one_with_diagnostic() {
         assert!(out.stdout.is_empty());
         assert!(String::from_utf8(out.stderr).unwrap().contains(expected));
     }
+}
+
+#[cfg(unix)]
+#[test]
+fn codex_json_nested_rollup_index_title_unified_tokens_and_share_pct() {
+    let dir = TempDir::new("codex-e2e");
+    let home = dir.0.join("home");
+    let codex_dir = home.join(".codex");
+    let sessions_dir = codex_dir.join("sessions/2026/11/30");
+    fs::create_dir_all(&sessions_dir).unwrap();
+    fs::write(
+        codex_dir.join("session_index.jsonl"),
+        "{\"id\":\"cx-root\",\"thread_name\":\"Codex Index Title\"}\n\
+         {\"id\":\"cx-two\",\"thread_name\":\"Second Codex\"}\n",
+    )
+    .unwrap();
+    fs::write(
+        sessions_dir.join("rollout-root.jsonl"),
+        "{\"timestamp\":\"2026-11-30T09:00:00Z\",\"type\":\"session_meta\",\"payload\":{\"id\":\"cx-root\",\"timestamp\":\"2026-11-30T09:00:00Z\"}}\n\
+         {\"timestamp\":\"2026-11-30T10:00:00Z\",\"type\":\"event_msg\"}\n",
+    )
+    .unwrap();
+    fs::write(
+        sessions_dir.join("rollout-child.jsonl"),
+        "{\"timestamp\":\"2026-11-30T09:15:00Z\",\"type\":\"session_meta\",\"payload\":{\"id\":\"cx-child\",\"timestamp\":\"2026-11-30T09:15:00Z\",\"source\":{\"subagent\":{\"thread_spawn\":{\"parent_thread_id\":\"cx-root\"}}}}}\n\
+         {\"timestamp\":\"2026-11-30T10:30:00Z\",\"type\":\"event_msg\"}\n",
+    )
+    .unwrap();
+    fs::write(
+        sessions_dir.join("rollout-two.jsonl"),
+        "{\"timestamp\":\"2026-11-30T08:00:00Z\",\"type\":\"session_meta\",\"payload\":{\"id\":\"cx-two\",\"timestamp\":\"2026-11-30T08:00:00Z\"}}\n",
+    )
+    .unwrap();
+
+    let ccusage = dir.0.join("ccusage");
+    write_exec(
+        &ccusage,
+        r#"cat <<'JSON'
+{"sessions":[
+  {"agent":"codex","sessionId":"cx-root","totalCost":3.0,"inputTokens":100,"cacheReadTokens":40,"outputTokens":10},
+  {"agent":"codex","sessionId":"cx-child","totalCost":1.0,"inputTokens":20,"cacheReadTokens":80,"outputTokens":5},
+  {"agent":"codex","sessionId":"cx-two","totalCost":4.0,"inputTokens":50,"cacheReadTokens":0,"outputTokens":10},
+  {"agent":"claude","sessionId":"cl-ignored","totalCost":99.0,"inputTokens":1,"outputTokens":1}
+]}
+JSON"#,
+    );
+
+    let out = run_env(&["-a", "codex", "-f", "json", "-p"], &home, &ccusage);
+    assert_eq!(
+        out.status.code(),
+        Some(0),
+        "stderr={}",
+        String::from_utf8_lossy(&out.stderr)
+    );
+    let rows: Vec<Value> = serde_json::from_slice(&out.stdout).unwrap();
+    assert_eq!(rows.len(), 2);
+    assert_eq!(rows[0]["agent"], "codex");
+    assert_eq!(rows[0]["id"], "cx-root");
+    assert_eq!(rows[0]["title"], "Codex Index Title");
+    assert_eq!(rows[0]["kids"], 1);
+    assert_eq!(rows[0]["main_cost"], 3.0);
+    assert_eq!(rows[0]["child_cost"], 1.0);
+    assert_eq!(rows[0]["total_cost"], 4.0);
+    assert_eq!(rows[0]["input_tokens"], 120);
+    assert_eq!(rows[0]["cache_tokens"], 120);
+    assert_eq!(rows[0]["output_tokens"], 15);
+    assert_eq!(rows[0]["duration_seconds"], 5400);
+    assert_eq!(rows[0]["share_pct"], 50.0);
+    assert_eq!(rows[0]["share_pct_fmt"], "50.0%");
+    assert_eq!(rows[1]["agent"], "codex");
+    assert_eq!(rows[1]["id"], "cx-two");
+    assert_eq!(rows[1]["title"], "Second Codex");
+    assert_eq!(rows[1]["share_pct"], 50.0);
+}
+
+#[cfg(unix)]
+#[test]
+fn all_agents_json_isolates_identical_ids_and_reports_warnings() {
+    let dir = TempDir::new("all-agents-r02");
+    let home = dir.0.join("home");
+    let claude_proj = home.join(".claude/projects/proj");
+    fs::create_dir_all(claude_proj.join("shared-id/subagents")).unwrap();
+    fs::write(
+        claude_proj.join("shared-id.jsonl"),
+        "{\"type\":\"custom-title\",\"customTitle\":\"Claude Root\",\"timestamp\":\"2026-11-30T10:00:00Z\"}\n",
+    )
+    .unwrap();
+    fs::write(
+        claude_proj.join("shared-id/subagents/shared-child.jsonl"),
+        "{\"type\":\"user\",\"message\":{\"content\":\"Sub\"},\"timestamp\":\"2026-11-30T10:30:00Z\"}\n",
+    )
+    .unwrap();
+    std::os::unix::fs::symlink(
+        claude_proj.join("missing.jsonl"),
+        claude_proj.join("claude-broken.jsonl"),
+    )
+    .unwrap();
+
+    let codex_dir = home.join(".codex");
+    let codex_sessions = codex_dir.join("sessions");
+    fs::create_dir_all(&codex_sessions).unwrap();
+    fs::write(
+        codex_dir.join("session_index.jsonl"),
+        "{\"id\":\"shared-id\",\"thread_name\":\"Codex Root\"}\n",
+    )
+    .unwrap();
+    fs::write(
+        codex_sessions.join("rollout-root.jsonl"),
+        "{\"timestamp\":\"2026-11-30T09:00:00Z\",\"type\":\"session_meta\",\"payload\":{\"id\":\"shared-id\",\"timestamp\":\"2026-11-30T09:00:00Z\"}}\n\
+         {\"timestamp\":\"2026-11-30T09:30:00Z\",\"type\":\"event_msg\"}\n",
+    )
+    .unwrap();
+    fs::write(
+        codex_sessions.join("rollout-child.jsonl"),
+        "{\"timestamp\":\"2026-11-30T09:10:00Z\",\"type\":\"session_meta\",\"payload\":{\"id\":\"shared-child\",\"timestamp\":\"2026-11-30T09:10:00Z\",\"source\":{\"subagent\":{\"thread_spawn\":{\"parent_thread_id\":\"shared-id\"}}}}}\n\
+         {\"timestamp\":\"2026-11-30T09:40:00Z\",\"type\":\"event_msg\"}\n",
+    )
+    .unwrap();
+    std::os::unix::fs::symlink(
+        codex_sessions.join("missing.jsonl"),
+        codex_sessions.join("codex-broken.jsonl"),
+    )
+    .unwrap();
+
+    let ccusage = dir.0.join("ccusage");
+    write_exec(
+        &ccusage,
+        r#"cat <<'JSON'
+{"sessions":[
+  {"agent":"claude","sessionId":"shared-id","totalCost":1.0,"inputTokens":10,"outputTokens":2},
+  {"agent":"claude","sessionId":"shared-child","totalCost":0.5,"inputTokens":5,"outputTokens":1},
+  {"agent":"codex","sessionId":"shared-id","totalCost":2.0,"inputTokens":20,"outputTokens":4},
+  {"agent":"codex","sessionId":"shared-child","totalCost":0.25,"inputTokens":6,"outputTokens":2}
+]}
+JSON"#,
+    );
+
+    let out = run_env(&["-a", "all", "-f", "json"], &home, &ccusage);
+    assert_eq!(out.status.code(), Some(0));
+    let stderr = String::from_utf8(out.stderr).unwrap();
+    assert!(stderr.contains("claude-broken.jsonl"), "stderr={stderr}");
+    assert!(stderr.contains("codex-broken.jsonl"), "stderr={stderr}");
+
+    let rows: Vec<Value> = serde_json::from_slice(&out.stdout).unwrap();
+    assert_eq!(rows.len(), 2);
+    assert_eq!(rows[0]["agent"], "claude");
+    assert_eq!(rows[0]["id"], "shared-id");
+    assert_eq!(rows[0]["title"], "Claude Root");
+    assert_eq!(rows[0]["kids"], 1);
+    assert_eq!(rows[0]["main_cost"], 1.0);
+    assert_eq!(rows[0]["child_cost"], 0.5);
+    assert_eq!(rows[0]["total_cost"], 1.5);
+    assert_eq!(rows[0]["input_tokens"], 15);
+    assert_eq!(rows[0]["output_tokens"], 3);
+    assert_eq!(rows[0]["duration_seconds"], 1800);
+
+    assert_eq!(rows[1]["agent"], "codex");
+    assert_eq!(rows[1]["id"], "shared-id");
+    assert_eq!(rows[1]["title"], "Codex Root");
+    assert_eq!(rows[1]["kids"], 1);
+    assert_eq!(rows[1]["main_cost"], 2.0);
+    assert_eq!(rows[1]["child_cost"], 0.25);
+    assert_eq!(rows[1]["total_cost"], 2.25);
+    assert_eq!(rows[1]["input_tokens"], 26);
+    assert_eq!(rows[1]["output_tokens"], 6);
+    assert_eq!(rows[1]["duration_seconds"], 2400);
 }
