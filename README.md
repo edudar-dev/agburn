@@ -76,7 +76,8 @@ fetched by Bun from npm unless you point `AGBURN_CCUSAGE` at a local install).
 Output includes chat titles and the start of your first prompt; review it before sharing.
 
 The Antigravity formats are undocumented and were reverse-engineered, so titles there
-may disappear after an Antigravity update.
+may disappear after an Antigravity update. Antigravity `STARTED` uses filesystem
+birthtime (or mtime where unsupported) as an estimate and has no parent-link extraction.
 
 ## Development
 
@@ -104,19 +105,19 @@ later. Its library command configuration resolves a sibling native `ccusage` hel
 `AGBURN_CCUSAGE` value with POSIX quoting and no shell expansion. It appends `session --json`;
 empty commands, malformed quoting and NUL are errors. The process library executes configured
 commands with a timeout and validates their output; it is not connected to the CLI yet.
-The pricing parser uses pinned `serde_json` 1.0.154
-with its default `std` feature;
+The pricing parser uses pinned `serde_json` 1.0.154 with its default `std` feature;
 its runtime dependencies are `itoa`, `memchr`, `serde_core` and `zmij`. All offer the MIT
-license and require no additional native libraries. Building requires
-the pinned Rust toolchain and the host's native linker/build tools. The pure timestamp parser
-uses pinned `chrono` 0.4.45 with only its `std` feature (no clock/timezone discovery).
-It accepts provider ISO calendar dates/times, UTC or numeric offsets and naive UTC;
-fractions truncate to microseconds. Fractional timezone offsets are unsupported.
+license and require no additional native libraries. Timestamp parsing and local
+timezone discovery use pinned `chrono` 0.4.45 with its `std` and `clock` features; it
+accepts provider ISO calendar dates/times, UTC or numeric offsets and naive UTC;
+fractions truncate to microseconds and fractional timezone offsets are unsupported.
 Chrono and its `num-traits`/build-time `autocfg` dependencies offer MIT or Apache-2.0
-licenses and require no additional native libraries. Fetch locked crates
-at build time before the offline checks; reporting must never fetch executables.
-SQLite awaits an implemented path; bundled SQLite and its build/license
-requirements remain to be evaluated. The project's own code is MIT licensed.
+licenses. Antigravity SQLite state reading uses pinned `rusqlite` 0.43.0 with its
+`bundled` feature (MIT license for `rusqlite`, public domain for bundled SQLite), which
+compiles SQLite from source and requires a C compiler and native linker/build tools
+at build time with no separate runtime SQLite install. Fetch locked crates at build
+time before the offline checks; reporting must never fetch executables. The project's
+own code is MIT licensed.
 
 Adding an agent: create `src/agburn/providers/<name>.py` with
 `collect(home, since) -> Metadata`, register it in `providers/__init__.py` and

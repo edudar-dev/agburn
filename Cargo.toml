@@ -8,5 +8,6 @@ publish = false
 description = "Per-session cost and token usage for AI coding agents"
 
 [dependencies]
-chrono = { version = "=0.4.45", default-features = false, features = ["std"] }
+chrono = { version = "=0.4.45", default-features = false, features = ["std", "clock"] }
+rusqlite = { version = "=0.43.0", default-features = false, features = ["bundled"] }
 serde_json = "=1.0.154"
