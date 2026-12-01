@@ -1,3 +1,5 @@
+pub mod command;
+
 use serde_json::{Map, Value};
 
 /// Extract session objects without normalizing their fields.

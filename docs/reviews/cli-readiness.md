@@ -729,6 +729,24 @@ executable files and reuses those checks; no new test run is claimed. Reporting,
 schema normalization and command/subprocess handling remain pending; this does not
 close R09's CLI acceptance or milestone 3.
 
+The R08 command-configuration increment adds a pure library API for program and argv.
+By default it resolves native `ccusage` (`ccusage.exe` on Windows) beside an absolute
+agburn executable path, preserving non-UTF-8 paths. Explicit `AGBURN_CCUSAGE` values
+use Python POSIX shlex quoting with comments disabled, preserving empty arguments,
+literal metacharacters and shlex's backslash/newline rules without shell expansion.
+Empty commands, malformed quotes/escapes and NUL are actionable errors. Every configured
+command appends `session --json`; this API neither reads the environment nor runs a process.
+
+All six new configuration tests failed against the compiling stub before implementation.
+Independent verification passed `cargo fmt --check`,
+`cargo clippy --offline --locked --all-targets -- -D warnings`,
+`cargo test --offline --locked` (26 integration tests), `ruff check .`, Python 3.9
+`python -m pytest -q` (176 passed) and the diff check. Real-data runs were skipped
+because native reporting is not connected; Windows/Linux execution remains unverified.
+This progress-only update changes no executable files and reuses those independent
+checks; no new test run is claimed. Subprocess errors and timeout handling are next.
+This does not close R08's CLI acceptance or milestone 3.
+
 ### Milestone 2 CLI/output contracts
 
 These are migration acceptance contracts, not claims that Rust reporting is implemented.

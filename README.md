@@ -99,7 +99,12 @@ cargo test --offline --locked
 ```
 
 The prototype supports only `--help` (`-h`) and `--version`; session reporting comes
-later. The pricing parser uses pinned `serde_json` 1.0.154 with its default `std` feature;
+later. Its library command configuration resolves a sibling native `ccusage` helper
+(`ccusage.exe` on Windows) from an absolute agburn executable path, or parses an explicit
+`AGBURN_CCUSAGE` value with POSIX quoting and no shell expansion. It appends `session --json`;
+empty commands, malformed quoting and NUL are errors. This API does not run the helper and
+is not connected to the CLI yet. The pricing parser uses pinned `serde_json` 1.0.154
+with its default `std` feature;
 its runtime dependencies are `itoa`, `memchr`, `serde_core` and `zmij`. All offer the MIT
 license and require no additional native libraries. Building requires
 the pinned Rust toolchain and the host's native linker/build tools. Fetch locked crates
