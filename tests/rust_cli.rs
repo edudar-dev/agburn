@@ -61,6 +61,9 @@ fn help_and_version_exit_zero() {
             "--help",
             "--version",
             "--limit",
+            "--today",
+            "--since",
+            "--now",
             "--agent",
             "--pct",
             "--format",
@@ -94,6 +97,13 @@ fn invalid_arguments_exit_two() {
         &["-p"],
         &["--pct", "-a", "all"],
         &["--percent", "-a", "claude", "--agent=all"],
+        &["--since"],
+        &["--since=not-a-date"],
+        &["--since", "2026-1-1"],
+        &["--today", "--now"],
+        &["--today", "--since", "2026-11-30"],
+        &["--since=2026-11-30", "--now"],
+        &["--today", "--today"],
     ];
     for args in cases {
         let out = run(args);
@@ -537,4 +547,69 @@ fn closed_stdout_pipe_exits_zero_without_stderr() {
         "expected empty stderr, got: {}",
         String::from_utf8_lossy(&out.stderr)
     );
+}
+
+#[cfg(unix)]
+#[test]
+fn since_window_filters_and_defaults_to_unlimited_with_local_display_offset() {
+    let dir = TempDir::new("since-unlimited");
+    let home = dir.0.join("home");
+    let proj = home.join(".claude/projects/proj");
+    fs::create_dir_all(&proj).unwrap();
+
+    let mut sessions = Vec::new();
+    for minute in 0..16 {
+        let id = format!("s-{minute:02}");
+        fs::write(
+            proj.join(format!("{id}.jsonl")),
+            format!(
+                "{{\"type\":\"custom-title\",\"customTitle\":\"Session {minute}\",\"timestamp\":\"2026-11-30T10:{minute:02}:00Z\"}}\n"
+            ),
+        )
+        .unwrap();
+        sessions.push(format!(
+            "{{\"agent\":\"claude\",\"sessionId\":\"{id}\",\"totalCost\":1.0,\"inputTokens\":10,\"outputTokens\":5}}"
+        ));
+    }
+    fs::write(
+        proj.join("s-old.jsonl"),
+        "{\"type\":\"custom-title\",\"customTitle\":\"Old\",\"timestamp\":\"2026-11-29T23:59:59Z\"}\n",
+    )
+    .unwrap();
+    sessions.push(
+        "{\"agent\":\"claude\",\"sessionId\":\"s-old\",\"totalCost\":1.0,\"inputTokens\":10,\"outputTokens\":5}".into(),
+    );
+
+    let ccusage = dir.0.join("ccusage");
+    write_exec(
+        &ccusage,
+        &format!("cat <<'JSON'\n[{}]\nJSON", sessions.join(",")),
+    );
+
+    let run_utc = |args: &[&str]| {
+        Command::new(env!("CARGO_BIN_EXE_agburn"))
+            .args(args)
+            .env("HOME", &home)
+            .env("AGBURN_CCUSAGE", &ccusage)
+            .env("TZ", "UTC")
+            .output()
+            .unwrap()
+    };
+
+    let windowed = run_utc(&["--since", "2026-11-30", "-a", "claude", "-f", "json"]);
+    assert_eq!(windowed.status.code(), Some(0));
+    let rows: Vec<Value> = serde_json::from_slice(&windowed.stdout).unwrap();
+    assert_eq!(rows.len(), 16);
+    assert!(rows.iter().all(|r| r["id"] != "s-old"));
+    assert_eq!(rows[0]["started"], "2026-11-30T10:15:00+00:00");
+
+    let default_limited = run_utc(&["-a", "claude", "-f", "json"]);
+    assert_eq!(default_limited.status.code(), Some(0));
+    let default_rows: Vec<Value> = serde_json::from_slice(&default_limited.stdout).unwrap();
+    assert_eq!(default_rows.len(), 15);
+
+    let now_window = run_utc(&["--now", "-a", "claude", "-f", "json"]);
+    assert_eq!(now_window.status.code(), Some(0));
+    let now_rows: Vec<Value> = serde_json::from_slice(&now_window.stdout).unwrap();
+    assert!(now_rows.is_empty());
 }

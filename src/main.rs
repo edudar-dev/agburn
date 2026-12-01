@@ -5,13 +5,14 @@ use agburn::pricing::process::run_sessions;
 use agburn::pricing::session::normalize_unified_sessions;
 use agburn::providers::{collect_antigravity, collect_claude, collect_codex};
 use agburn::render::{render_csv, render_json, render_jsonl, render_pretty};
+use agburn::window::{WindowMode, cutoff_at, effective_limit, parse_since_date};
+use chrono::{DateTime, Local};
 use std::ffi::OsString;
 use std::io::{self, Write};
 use std::path::PathBuf;
 use std::process::ExitCode;
 use std::time::Duration;
 
-const DEFAULT_LIMIT: usize = 15;
 const PRICING_TIMEOUT_SECS: u64 = 120;
 
 const HELP: &str = "\
@@ -22,7 +23,10 @@ Usage: agburn [OPTIONS]
 Options:
   -h, --help                  Show this help and exit
   --version                   Show version and exit
-  -n, --limit N               Max sessions to show (default: 15)
+  -n, --limit N               Max sessions to show (default: 15, or all with a time window)
+  --today                     Only sessions active today
+  --since YYYY-MM-DD          Only sessions active since this date
+  --now                       Only sessions active from launch onward
   -a, --agent AGENT           Filter by agent: all, claude, codex, antigravity (default: all)
   -p, --pct, --percent        Show share of displayed total (requires -a)
   -f, --format, --output FMT  Output format: pretty, csv, json, jsonl (default: pretty)
@@ -45,7 +49,8 @@ enum OutputFormat {
 }
 
 struct CliOptions {
-    limit: usize,
+    limit: Option<usize>,
+    window: WindowMode,
     agent: AgentFilter,
     show_pct: bool,
     format: OutputFormat,
@@ -103,8 +108,18 @@ fn parse_format(val: &str) -> Result<OutputFormat, CliError> {
     }
 }
 
+fn set_window(slot: &mut WindowMode, new_mode: WindowMode) -> Result<(), CliError> {
+    if *slot != WindowMode::None {
+        return Err(err2(
+            "options `--today`, `--since`, and `--now` are mutually exclusive",
+        ));
+    }
+    *slot = new_mode;
+    Ok(())
+}
+
 /// Parse CLI arguments into an action or an exit-coded diagnostic.
-fn parse_args(raw: &[OsString]) -> Result<CliAction, CliError> {
+fn parse_args(raw: &[OsString], launched: DateTime<Local>) -> Result<CliAction, CliError> {
     let args: Vec<String> = raw
         .iter()
         .map(|a| {
@@ -122,7 +137,8 @@ fn parse_args(raw: &[OsString]) -> Result<CliAction, CliError> {
         }
     }
     let mut opts = CliOptions {
-        limit: DEFAULT_LIMIT,
+        limit: None,
+        window: WindowMode::None,
         agent: AgentFilter::All,
         show_pct: false,
         format: OutputFormat::Pretty,
@@ -131,9 +147,19 @@ fn parse_args(raw: &[OsString]) -> Result<CliAction, CliError> {
     while i < args.len() {
         let arg = args[i].as_str();
         if arg == "-n" || arg == "--limit" {
-            opts.limit = parse_limit(next_val(&args, &mut i, arg)?)?;
+            opts.limit = Some(parse_limit(next_val(&args, &mut i, arg)?)?);
         } else if let Some(val) = arg.strip_prefix("--limit=") {
-            opts.limit = parse_limit(val)?;
+            opts.limit = Some(parse_limit(val)?);
+        } else if arg == "--today" {
+            set_window(&mut opts.window, WindowMode::Today)?;
+        } else if arg == "--since" {
+            let ts = parse_since_date(next_val(&args, &mut i, arg)?).map_err(err2)?;
+            set_window(&mut opts.window, WindowMode::Since(ts))?;
+        } else if let Some(val) = arg.strip_prefix("--since=") {
+            let ts = parse_since_date(val).map_err(err2)?;
+            set_window(&mut opts.window, WindowMode::Since(ts))?;
+        } else if arg == "--now" {
+            set_window(&mut opts.window, WindowMode::Now(launched.fixed_offset()))?;
         } else if arg == "-a" || arg == "--agent" {
             opts.agent = parse_agent(next_val(&args, &mut i, arg)?)?;
         } else if let Some(val) = arg.strip_prefix("--agent=") {
@@ -194,7 +220,10 @@ fn resolve_pricing_command() -> Result<PricingCommand, String> {
     session_command(override_str, &exe)
 }
 
-fn run_report(opts: &CliOptions) -> Result<String, String> {
+fn run_report(opts: &CliOptions, launched: DateTime<Local>) -> Result<String, String> {
+    let cutoff = cutoff_at(&opts.window, launched);
+    let limit = effective_limit(opts.limit, &opts.window);
+    let display_offset = Some(*launched.offset());
     let home = resolve_home()?;
     let cmd = resolve_pricing_command()?;
     let raw = run_sessions(&cmd, Duration::from_secs(PRICING_TIMEOUT_SECS))?;
@@ -208,31 +237,32 @@ fn run_report(opts: &CliOptions) -> Result<String, String> {
     let mut meta = Metadata::default();
     let mut warnings = Vec::new();
     if matches!(opts.agent, AgentFilter::All | AgentFilter::Claude) {
-        warnings.extend(collect_claude(&home, None, &mut meta));
+        warnings.extend(collect_claude(&home, cutoff, &mut meta));
     }
     if matches!(opts.agent, AgentFilter::All | AgentFilter::Codex) {
-        warnings.extend(collect_codex(&home, None, &mut meta));
+        warnings.extend(collect_codex(&home, cutoff, &mut meta));
     }
     if matches!(opts.agent, AgentFilter::All | AgentFilter::Antigravity) {
-        warnings.extend(collect_antigravity(&home, None, &mut meta));
+        warnings.extend(collect_antigravity(&home, cutoff, &mut meta));
     }
     for warning in warnings {
         let _ = writeln!(io::stderr().lock(), "agburn: warning: {warning}");
     }
-    let rows = select(build_rows(&sessions, &meta)?, None, Some(opts.limit));
+    let rows = select(build_rows(&sessions, &meta)?, cutoff, limit);
     match opts.format {
-        OutputFormat::Pretty => Ok(render_pretty(&rows, opts.show_pct, None)),
-        OutputFormat::Csv => Ok(render_csv(&rows, opts.show_pct, None, true)),
-        OutputFormat::Json => render_json(&rows, opts.show_pct, None),
-        OutputFormat::Jsonl => render_jsonl(&rows, opts.show_pct, None),
+        OutputFormat::Pretty => Ok(render_pretty(&rows, opts.show_pct, display_offset)),
+        OutputFormat::Csv => Ok(render_csv(&rows, opts.show_pct, display_offset, true)),
+        OutputFormat::Json => render_json(&rows, opts.show_pct, display_offset),
+        OutputFormat::Jsonl => render_jsonl(&rows, opts.show_pct, display_offset),
     }
 }
 
 fn execute(arguments: &[OsString]) -> Result<String, CliError> {
-    match parse_args(arguments)? {
+    let launched = Local::now();
+    match parse_args(arguments, launched)? {
         CliAction::Help => Ok(HELP.to_owned()),
         CliAction::Version => Ok(format!("agburn {}\n", env!("CARGO_PKG_VERSION"))),
-        CliAction::Run(opts) => run_report(&opts).map_err(|msg| CliError(1, msg)),
+        CliAction::Run(opts) => run_report(&opts, launched).map_err(|msg| CliError(1, msg)),
     }
 }
 
