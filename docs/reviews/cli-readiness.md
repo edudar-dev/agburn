@@ -1,7 +1,7 @@
 # CLI readiness review
 
-Status: R01 implemented and independently verified; pending review, not committed.
-R17 is next; the full P00 gate remains open.
+Status: R01 and R17 implemented and independently verified.
+The full P00 gate remains open.
 Decision: implement agburn in Rust; preserve the agreed distribution channel order.
 Reviewed: 2026-11-30, source revision `507fc0147f9c34de80b64748902fce9ab28f8af5`.
 
@@ -272,7 +272,7 @@ The full P00 gate remains open; this increment does not establish complete parit
 | Provider metadata | Normal roots for all three providers; Claude title precedence and prompt/untitled fallback | Codex and Antigravity fallback variants; database titles and filesystem birthtime |
 | Accounting and trees | Normal Claude/Codex trees; deduplication, IDs, costs, tokens, exact shares; R01 stale children/ancestors, root titles and full spans | Deep trees, missing roots and cycles; known R02/R03/R04 defects |
 | Selection and timestamps | Basic chronological order, limits, unlimited windows, agent selection and fixed-UTC time windows | Offset comparisons, ties, DST and watch date rollover |
-| Rendering | Shared JSON values; CSV fields, values and quoting; pretty display cells | R17 complete JSON keys; formatting boundaries and Unicode variants |
+| Rendering | Complete JSON/JSONL contracts with/without percentages, missing values and local times; unchanged CSV schema; pretty display cells | Formatting boundaries and Unicode variants |
 | Watch | Two controlled pretty refreshes and interruption without sleeping | TTY restoration, error recovery and rollover |
 
 A temporary harness extracted the local reference's Python body and replayed the same
@@ -283,9 +283,9 @@ require the reference script or the temporary harness. No real home or network w
 
 Observed differences remain explicit:
 
-- R17: reference JSON includes `short_id`, `started_fmt`, `updated_fmt`, `duration_fmt`
-  and `cache_pct_fmt`; with `--pct`, it also includes `share_pct_fmt`. The package omits
-  those fields; every shared value matched in the controlled comparison.
+- R17 (historical, now resolved): the port omitted reference JSON display fields.
+  JSON and JSONL now restore `short_id`, `started_fmt`, `updated_fmt`, `duration_fmt`
+  and `cache_pct_fmt`, plus `share_pct_fmt` with `--pct`; CSV columns are unchanged.
 - On Python 3.9, the reference failed to parse a short fractional timestamp ending in
   `.5Z`, while the package parsed it. The shared baseline uses six fractional digits.
   This observation does not claim a maintainer decision on compatibility.
@@ -307,7 +307,7 @@ no executable files and reuses the checks above. Keep the local reference in pla
 requested; it has not been deleted. These baseline-only results precede the R01 evidence
 below and do not establish complete parity.
 
-R01 is implemented and independently verified, pending review and commit. Five synthetic
+R01 was implemented, independently verified and committed as `1c58abd`. Five synthetic
 regressions were added: four Claude/Codex stale-child or stale-ancestor tree cases and
 one malformed stale Codex header case. The four tree assertions failed before the fix;
 the header case separately reproduced an AttributeError before its boundary guard.
@@ -328,9 +328,29 @@ Independent verification of the final R01 code on Python 3.9:
   for active trees on IDs, main/child costs, child counts, tokens, titles and spans.
 
 Successful private real-data checks supersede the earlier sandbox failures for R01 only;
-no private output is recorded here. This progress-only update changes no executable files
-and reuses the independent checks above. Linux, Python 3.13 and CI remain unrun. R17,
-remaining parity cases, platform checks and final parity review keep the P00 gate open.
+no private output is recorded here. The R01 progress update changed no executable files
+and reused the independent checks above. Linux, Python 3.13 and CI remain unrun.
+
+R17 is implemented and independently verified. Fourteen permanent synthetic cases cover
+exact JSON/JSONL keys and values, populated and missing values, percentage presence,
+UTC/local-time display and unchanged CSV columns. Before the fix, twelve JSON/JSONL
+cases failed on missing display fields while both CSV cases passed. The suite remains
+self-contained and does not depend on the local reference script.
+
+Independent verification of the unchanged R17 code on Python 3.9:
+
+- `ruff check .`: passed.
+- `python -m pytest -q`: 61 passed.
+- Controlled reference comparison: 12 parameter cases passed, covering 36 provider
+  comparisons across all three agents, JSON/JSONL/CSV, populated/missing values and
+  percentages on/off. JSONL rows match the reference JSON contract.
+- Real-data `python -m agburn -n 5` and `python -m agburn -n 5 -f json`: passed.
+- Real-data Claude JSON and Codex JSONL with `--pct`, plus all-agent CSV: passed
+  display/share-field checks and confirmed no extra CSV columns. Output remains private.
+
+This progress-only update changes no executable files and reuses the independent checks
+above. Remaining matrix cases, Linux, Python 3.13, CI and final parity review keep P00
+open. Keep the local reference until that gate passes; no Rust work has begun.
 
 ## Rust implementation and distribution action plan
 

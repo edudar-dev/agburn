@@ -46,6 +46,13 @@ lifetime. Stale Claude/Codex files in active trees are read to preserve titles a
 Unrelated stale sessions skip activity reads; Codex headers still supply parent links.
 Only the selected agent's metadata files are read.
 
+JSON and JSONL include `short_id` (the first eight ID characters), local-time
+`started_fmt` / `updated_fmt` (`MM-DD HH:MM`), `duration_fmt` and `cache_pct_fmt` alongside
+the raw fields. Missing display values use `-`; missing raw timestamps use an empty
+string, while missing duration or cache percentage uses `null`. With `--pct` (one agent
+required), both `share_pct` and `share_pct_fmt` are included; otherwise both are omitted.
+CSV includes only raw fields and keeps its existing column order.
+
 ### Configuration
 
 | Variable | Default | Purpose |

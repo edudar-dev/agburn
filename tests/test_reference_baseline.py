@@ -174,3 +174,74 @@ def test_reference_watch_refreshes_without_sleeping(parity_run, monkeypatch):
     assert output.count("last refreshed: 12:00:00 UTC | every 3s — Ctrl+C to stop") == 2
     assert output.count("Refactor billing export") == 2
     assert sleeps == [3, 3]
+
+
+@pytest.mark.parametrize("output_format", ["json", "jsonl"])
+@pytest.mark.parametrize("show_pct", [False, True])
+@pytest.mark.parametrize(("timezone", "offset", "start", "end"), [
+    ("UTC", "+00:00", "09:00", "11:00"),
+    ("Etc/GMT+8", "-08:00", "01:00", "03:00"),
+])
+def test_reference_json_exact_populated_contract(
+    parity_run, monkeypatch, output_format, show_pct, timezone, offset, start, end,
+):
+    run, _, _ = parity_run
+    monkeypatch.setenv("TZ", timezone)
+    time.tzset()
+    argv = ["-a", "claude", "-f", output_format]
+    if show_pct:
+        argv.append("--pct")
+    output = run(*argv)
+    rows = json.loads(output) if output_format == "json" else [
+        json.loads(line) for line in output.splitlines()]
+    expected = {
+        "agent": "claude", "id": CLAUDE_ID, "short_id": "11111111",
+        "started": f"2026-11-30T{start}:00.500000{offset}",
+        "updated": f"2026-11-30T{end}:00{offset}",
+        "started_fmt": f"11-30 {start}", "updated_fmt": f"11-30 {end}",
+        "duration_seconds": 7199, "duration_fmt": "1h59m",
+        "total_cost": 12.5, "main_cost": 10.0, "child_cost": 2.5,
+        "kids": 1, "input_tokens": 160, "cache_tokens": 1000, "output_tokens": 25,
+        "cache_pct": 86.2, "cache_pct_fmt": "86%", "title": "Refactor billing export",
+    }
+    if show_pct:
+        expected.update(share_pct=100.0, share_pct_fmt="100.0%")
+    assert rows == [expected]
+
+
+@pytest.mark.parametrize("output_format", ["json", "jsonl"])
+@pytest.mark.parametrize("show_pct", [False, True])
+def test_reference_json_exact_missing_values_contract(parity_run, output_format, show_pct):
+    run, _, usage = parity_run
+    usage[:] = [{"sessionId": "unknown", "cost": 0}]
+    argv = ["-a", "claude", "-f", output_format]
+    if show_pct:
+        argv.append("--pct")
+    output = run(*argv)
+    rows = json.loads(output) if output_format == "json" else [
+        json.loads(line) for line in output.splitlines()]
+    expected = {
+        "agent": "claude", "id": "unknown", "short_id": "unknown",
+        "started": "", "updated": "", "started_fmt": "-", "updated_fmt": "-",
+        "duration_seconds": None, "duration_fmt": "-",
+        "total_cost": 0.0, "main_cost": 0.0, "child_cost": 0.0,
+        "kids": 0, "input_tokens": 0, "cache_tokens": 0, "output_tokens": 0,
+        "cache_pct": None, "cache_pct_fmt": "-", "title": "(untitled)",
+    }
+    if show_pct:
+        expected.update(share_pct=0.0, share_pct_fmt="0.0%")
+    assert rows == [expected]
+
+
+@pytest.mark.parametrize("show_pct", [False, True])
+def test_reference_csv_exact_columns(parity_run, show_pct):
+    run, _, _ = parity_run
+    argv = ["-a", "claude", "-f", "csv"]
+    if show_pct:
+        argv.append("--pct")
+    fields = CSV_FIELDS
+    if show_pct:
+        fields = fields.replace("child_cost,kids", "child_cost,share_pct,kids")
+    reader = csv.DictReader(io.StringIO(run(*argv)))
+    assert reader.fieldnames == fields.split(",")
+    assert len(list(reader)) == 1

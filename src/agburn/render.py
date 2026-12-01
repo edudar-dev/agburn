@@ -44,22 +44,29 @@ def to_dict(r: Row, show_pct: bool) -> dict:
     d = {
         "agent": r.agent,
         "id": r.id,
+        "short_id": r.id[:8],
         "started": started.isoformat() if started else "",
         "updated": updated.isoformat() if updated else "",
+        "started_fmt": started.strftime("%m-%d %H:%M") if started else "-",
+        "updated_fmt": updated.strftime("%m-%d %H:%M") if updated else "-",
         "duration_seconds": r.duration_seconds,
+        "duration_fmt": fmt_duration(r.duration_seconds),
         "total_cost": round(r.total_cost, 6),
         "main_cost": round(r.main_cost, 6),
         "child_cost": round(r.child_cost, 6),
         "share_pct": r.share_pct,
+        "share_pct_fmt": f"{r.share_pct:.1f}%",
         "kids": r.kids,
         "input_tokens": r.input_tokens,
         "cache_tokens": r.cache_tokens,
         "output_tokens": r.output_tokens,
         "cache_pct": r.cache_pct,
+        "cache_pct_fmt": f"{r.cache_pct:.0f}%" if r.cache_pct is not None else "-",
         "title": r.title,
     }
     if not show_pct:
         del d["share_pct"]
+        del d["share_pct_fmt"]
     return d
 
 
@@ -75,8 +82,16 @@ def render_jsonl(rows: list[Row], out: IO[str], show_pct: bool) -> None:
 
 def render_csv(rows: list[Row], out: IO[str], show_pct: bool, header: bool = True) -> None:
     dicts = [to_dict(r, show_pct) for r in rows]
-    fields = list(to_dict(Row(agent="", id=""), show_pct))
-    w = csv.DictWriter(out, fieldnames=fields, lineterminator="\n")
+    fields = [
+        "agent", "id", "started", "updated", "duration_seconds",
+        "total_cost", "main_cost", "child_cost",
+    ]
+    if show_pct:
+        fields.append("share_pct")
+    fields.extend([
+        "kids", "input_tokens", "cache_tokens", "output_tokens", "cache_pct", "title",
+    ])
+    w = csv.DictWriter(out, fieldnames=fields, extrasaction="ignore", lineterminator="\n")
     if header:
         w.writeheader()
     w.writerows(dicts)
