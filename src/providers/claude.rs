@@ -1,12 +1,12 @@
 use std::collections::HashSet;
-use std::fs::{self, File};
+use std::fs::File;
 use std::io::{BufRead, BufReader};
 use std::path::{Component, Path, PathBuf};
 
 use serde_json::{Map, Value};
 
 use crate::metadata::{Agent, Metadata, SessionKey, SessionMetadata};
-use crate::providers::stale;
+use crate::providers::{collect_jsonl_files, stale};
 use crate::timestamps::{Timestamp, parse_timestamp};
 
 const ROOTS: &[&str] = &[".claude/projects", ".config/claude/projects"];
@@ -36,7 +36,7 @@ pub fn collect_claude(home: &Path, since: Option<Timestamp>, meta: &mut Metadata
     for root in ROOTS {
         let base = home.join(root);
         if base.is_dir() {
-            collect_jsonl_files(&base, &mut raw_paths, &mut warnings);
+            collect_jsonl_files("claude", &base, &mut raw_paths, &mut warnings);
         }
     }
 
@@ -90,47 +90,6 @@ pub fn collect_claude(home: &Path, since: Option<Timestamp>, meta: &mut Metadata
         }
     }
     warnings
-}
-
-fn collect_jsonl_files(dir: &Path, paths: &mut Vec<PathBuf>, warnings: &mut Vec<String>) {
-    let entries = match fs::read_dir(dir) {
-        Ok(entries) => entries,
-        Err(err) => {
-            warnings.push(format!(
-                "claude: failed to read directory {}: {err}",
-                dir.display()
-            ));
-            return;
-        }
-    };
-    for entry_result in entries {
-        let entry = match entry_result {
-            Ok(entry) => entry,
-            Err(err) => {
-                warnings.push(format!(
-                    "claude: failed to read directory entry in {}: {err}",
-                    dir.display()
-                ));
-                continue;
-            }
-        };
-        let path = entry.path();
-        let file_type = match entry.file_type() {
-            Ok(file_type) => file_type,
-            Err(err) => {
-                warnings.push(format!(
-                    "claude: failed to inspect {}: {err}",
-                    path.display()
-                ));
-                continue;
-            }
-        };
-        if file_type.is_dir() {
-            collect_jsonl_files(&path, paths, warnings);
-        } else if path.extension().and_then(|ext| ext.to_str()) == Some("jsonl") {
-            paths.push(path);
-        }
-    }
 }
 
 fn subagent_component_index(path: &Path) -> Option<usize> {

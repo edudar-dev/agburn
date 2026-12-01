@@ -1,12 +1,61 @@
 pub mod claude;
+pub mod codex;
 
-use std::path::Path;
+use std::fs;
+use std::path::{Path, PathBuf};
 
 use chrono::{DateTime, Utc};
 
 use crate::timestamps::Timestamp;
 
 pub use claude::collect_claude;
+pub use codex::collect_codex;
+
+pub(crate) fn collect_jsonl_files(
+    provider: &str,
+    dir: &Path,
+    paths: &mut Vec<PathBuf>,
+    warnings: &mut Vec<String>,
+) {
+    let entries = match fs::read_dir(dir) {
+        Ok(entries) => entries,
+        Err(err) => {
+            warnings.push(format!(
+                "{provider}: failed to read directory {}: {err}",
+                dir.display()
+            ));
+            return;
+        }
+    };
+    for entry_result in entries {
+        let entry = match entry_result {
+            Ok(entry) => entry,
+            Err(err) => {
+                warnings.push(format!(
+                    "{provider}: failed to read directory entry in {}: {err}",
+                    dir.display()
+                ));
+                continue;
+            }
+        };
+        let path = entry.path();
+        let file_type = match entry.file_type() {
+            Ok(file_type) => file_type,
+            Err(err) => {
+                warnings.push(format!(
+                    "{provider}: failed to inspect {}: {err}",
+                    path.display()
+                ));
+                continue;
+            }
+        };
+        if file_type.is_dir() {
+            collect_jsonl_files(provider, &path, paths, warnings);
+        } else if path.extension().and_then(|ext| ext.to_str()) == Some("jsonl") {
+            paths.push(path);
+        }
+    }
+}
 
 /// Returns true if `path` has a modification time strictly before `since`.
 /// Returns false if `since` is `None` or if the modification time cannot be read.
