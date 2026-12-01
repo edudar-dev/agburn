@@ -273,7 +273,7 @@ The full P00 gate remains open; this increment does not establish complete parit
 | Accounting and trees | Normal Claude/Codex trees; deduplication, IDs, costs, tokens, exact shares; R01 stale children/ancestors, root titles and full spans; deep Codex and missing-root trees | Other deep/missing-root variants, cycles; known R02/R03/R04 defects |
 | Selection and timestamps | Basic chronological order, limits, unlimited windows, agent selection and fixed-UTC time windows | Offset comparisons, ties, DST and watch date rollover |
 | Rendering | Complete JSON/JSONL contracts with/without percentages, missing values and local times; unchanged CSV schema; pretty display cells | Formatting boundaries and Unicode variants |
-| Watch | Two controlled pretty refreshes and interruption without sleeping | TTY restoration, error recovery and rollover |
+| Watch | Two controlled pretty refreshes; TTY/non-TTY interruption and terminal cleanup before `Stopped.`; cleanup on unexpected exceptions; parseable CSV/JSONL and CSV header once | Recoverable PricingError handling and date rollover |
 
 A temporary harness extracted the local reference's Python body and replayed the same
 19 baseline cases with a synthetic home, fixed UTC clock, controlled file mtimes and
@@ -291,8 +291,9 @@ Observed differences remain explicit:
   This observation does not claim a maintainer decision on compatibility.
 - Reference CSV watch repeats the header; the package emits it once. This is an
   intentional port change documented in CHANGELOG.md.
-- Reference pretty watch prints `Stopped.` after interruption; the package omits it.
-  The maintainer requested restoration of `Stopped.`; that separate fix is pending.
+- Pretty watch interruption (historical, now resolved): the package omitted the
+  reference's `Stopped.` line. It now restores that line after terminal cleanup,
+  as requested by the maintainer.
 
 Independent verification on Python 3.9 reused the unchanged test baseline:
 
@@ -365,6 +366,7 @@ still display `(untitled)`. Two regressions failed before the title fix. Indepen
 then exposed unhashable IDs on the new empty-title assignment; two list/dict-ID regressions
 failed before a nonempty-string-ID guard was added to that path. This narrow guard does
 not close the broader R06 malformed-index or tail findings.
+The empty-title fix and its narrow ID guard were committed as `36a70cb`.
 
 Independent verification of the final metadata/tree increment on Python 3.9:
 
@@ -376,9 +378,35 @@ Independent verification of the final metadata/tree increment on Python 3.9:
   selection contained only Codex rows. Private values are omitted.
 
 This progress-only update changes no executable files and reuses those independently
-verified results. Formatting boundaries, Unicode variants, timestamp offsets/ties/DST,
-watch cleanup/recovery/rollover, Linux, Python 3.13, CI and final parity review remain
-pending. The local reference remains untouched and no rewrite has begun.
+verified results. The watch interruption evidence below supersedes the pending cleanup
+coverage for that path. Formatting boundaries, Unicode variants, timestamp offsets/ties/DST,
+recoverable watch errors and date rollover, Linux, Python 3.13, CI and final parity review
+remain pending. The local reference remains untouched and no rewrite has begun.
+
+The pretty-watch interruption fix restores exactly one `Stopped.` line after alternate-screen
+cleanup and exits successfully, for both TTY and non-TTY output. Five new permanent synthetic
+cases cover both terminal modes, CSV/JSONL interruption and cleanup on an unexpected exception.
+The two pretty interruption cases failed before the fix because the stop line was absent.
+Structured streams retain their existing schemas and CSV header-once behavior; unexpected
+exceptions still restore the terminal without printing `Stopped.`. A one-shot pretty assertion
+also confirms that output remains unchanged. The tests use no sleeps, real home or network,
+and require no reference script.
+
+Independent verification of the unchanged interruption fix on Python 3.9:
+
+- `ruff check .`: passed.
+- `python -m pytest -q`: 85 passed.
+- Controlled reference comparison: both TTY and non-TTY pretty interruption outputs matched
+  exactly, including cleanup before the stop line.
+- Real-data `python -m agburn -n 5` and `python -m agburn -n 5 -f json`: passed.
+- Real-data non-TTY Codex pretty watch, interrupted through an injected sleep after its first
+  refresh: passed; exit status 0, no stderr and exactly one final `Stopped.` line.
+  Private output is omitted.
+
+This progress-only update changes no executable files and reuses those independently verified
+results; no new tests were run for the documentation edit. The full P00 gate, Linux,
+Python 3.13 and CI remain open. Keep the local reference until the gate passes; no Rust work
+has begun.
 
 ## Rust implementation and distribution action plan
 

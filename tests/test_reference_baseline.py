@@ -153,6 +153,7 @@ def test_reference_csv_values_and_quoting(parity_run):
 def test_reference_pretty_display_cells(parity_run):
     run, _, _ = parity_run
     lines = run("-a", "claude", "-p").splitlines()
+    assert "Stopped." not in lines
     assert [cell.strip() for cell in lines[2].split("|")] == [
         "claude", "11111111", "11-30 09:00", "11-30 11:00", "1h59m", "$12.50",
         "$10.00", "$2.50", "100.0%", "+1", "160", "1.0k", "25", "86%",
@@ -174,6 +175,67 @@ def test_reference_watch_refreshes_without_sleeping(parity_run, monkeypatch):
     assert output.count("last refreshed: 12:00:00 UTC | every 3s — Ctrl+C to stop") == 2
     assert output.count("Refactor billing export") == 2
     assert sleeps == [3, 3]
+
+
+@pytest.mark.parametrize("is_tty", [False, True])
+def test_reference_pretty_watch_stops_after_terminal_cleanup(parity_run, monkeypatch, is_tty):
+    run, _, _ = parity_run
+    output = io.StringIO()
+    monkeypatch.setattr(output, "isatty", lambda: is_tty)
+    monkeypatch.setattr(cli.sys, "stdout", output)
+
+    def interrupt(interval):
+        raise KeyboardInterrupt
+
+    monkeypatch.setattr(cli.time, "sleep", interrupt)
+    run("-a", "claude", "--watch")
+    text = output.getvalue()
+    assert text.count("Stopped.\n") == 1
+    if is_tty:
+        assert text.startswith("\033[?1049h\033[H\033[2J\033[3J")
+        assert text.endswith("\033[?1049lStopped.\n")
+    else:
+        assert "\033" not in text
+        assert text.endswith("\nStopped.\n")
+
+
+@pytest.mark.parametrize("output_format", ["csv", "jsonl"])
+def test_watch_structured_interrupt_preserves_stream(parity_run, monkeypatch, output_format):
+    run, _, _ = parity_run
+    snapshots = 2
+    sleeps = []
+
+    def interrupt_after_snapshots(interval):
+        sleeps.append(interval)
+        if len(sleeps) == snapshots:
+            raise KeyboardInterrupt
+
+    monkeypatch.setattr(cli.time, "sleep", interrupt_after_snapshots)
+    output = run("-a", "claude", "--watch", "-f", output_format)
+    assert "Stopped." not in output
+    assert "last refreshed:" not in output
+    assert "\033" not in output
+    if output_format == "csv":
+        assert output.count(CSV_FIELDS) == 1
+        rows = list(csv.DictReader(io.StringIO(output)))
+    else:
+        rows = [json.loads(line) for line in output.splitlines()]
+    assert [row["id"] for row in rows] == [CLAUDE_ID] * snapshots
+
+
+def test_watch_exception_restores_terminal_without_stop_message(parity_run, monkeypatch):
+    run, _, _ = parity_run
+    output = io.StringIO()
+    monkeypatch.setattr(output, "isatty", lambda: True)
+    monkeypatch.setattr(cli.sys, "stdout", output)
+
+    def fail_pricing():
+        raise RuntimeError("synthetic failure")
+
+    monkeypatch.setattr(pricing, "sessions", fail_pricing)
+    with pytest.raises(RuntimeError, match="synthetic failure"):
+        run("--watch")
+    assert output.getvalue() == "\033[?1049h\033[?1049l"
 
 
 @pytest.mark.parametrize("output_format", ["json", "jsonl"])

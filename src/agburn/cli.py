@@ -129,6 +129,8 @@ def main(argv: list[str] | None = None) -> int:
         if alt_screen:
             sys.stdout.write("\033[?1049l")
             sys.stdout.flush()
+    if args.output_format == "pretty":
+        print("Stopped.")
     return 0
 
 

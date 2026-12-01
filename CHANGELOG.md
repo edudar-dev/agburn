@@ -13,5 +13,6 @@ First packaged release, ported from the single-file `ai_usage.sh`.
 - Fixed: JSON and JSONL restore reference ID, time, duration and percentage display fields.
 - Fixed: time windows retain lifetime child costs, tokens, titles and spans in active trees.
 - Fixed: explicitly empty Codex index titles stay empty and replace earlier titles.
+- Fixed: pretty `--watch` prints `Stopped.` after interruption and terminal cleanup.
 - Unrelated stale sessions skip activity reads; only the selected agent's metadata is read.
 - `--watch` restores the terminal on any exit, prints the CSV header once, and rejects `--format json` (use the new `jsonl`).
