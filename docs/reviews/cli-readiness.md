@@ -712,6 +712,23 @@ is not connected. This progress-only update changes no executable files and reus
 checks; no new tests were run. Numeric/schema validation and command/subprocess handling
 are next; milestone 3 and R07's CLI error-path acceptance remain incomplete.
 
+The R09 native numeric boundary now rejects invalid present cost and token fields with
+the session index and field name. Costs accept finite numbers or numeric strings;
+counts accept JSON integers or digit-only decimal strings within u64, preserving large
+counts exactly. Decimal-point and exponent counts, including `1.0`, are rejected.
+Missing and unknown fields remain unchanged; alias precedence, schema normalization
+and token accounting are not implemented by this increment.
+
+Both null-cost and null-count regressions failed before implementation. Independent
+verification passed `cargo fmt --check`,
+`cargo clippy --offline --locked --all-targets -- -D warnings`,
+`cargo test --offline --locked` (20 integration tests), `ruff check .`, Python 3.9
+`python -m pytest -q` (176 passed) and the diff check. Real-data checks were skipped
+because native reporting is not connected. This progress-only update changes no
+executable files and reuses those checks; no new test run is claimed. Reporting,
+schema normalization and command/subprocess handling remain pending; this does not
+close R09's CLI acceptance or milestone 3.
+
 ### Milestone 2 CLI/output contracts
 
 These are migration acceptance contracts, not claims that Rust reporting is implemented.
