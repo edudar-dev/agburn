@@ -1,0 +1,339 @@
+# CLI readiness review
+
+Status: action plan ready for review; fixes and distribution changes are not implemented.
+Decision: implement agburn in Rust; preserve the agreed distribution channel order.
+Reviewed: 2026-11-30, source revision `507fc0147f9c34de80b64748902fce9ab28f8af5`.
+
+## Scope and conclusion
+
+Reviewed every package module, test, README, packaging configuration and CI workflow.
+The CLI installs and its happy paths work with synthetic inputs, but accounting defects
+and unhandled input failures prevent calling the current implementation fully working.
+All findings below predate this review. This change adds only this document; it does not
+change runtime code, tests, dependencies or the original script.
+
+Readiness means delivering the documented three-agent CLI reliably. Additional agents,
+new flags and new data sources are not prerequisites. Severity follows AGENTS.md, including
+its P0 classification for incorrect costs or totals; each finding states its trigger.
+
+## Verified findings
+
+### R01 — P0: time-window collection loses child costs
+
+Locations: `src/agburn/providers/claude.py:23`, `src/agburn/providers/codex.py:32`,
+`src/agburn/cli.py:70`, `src/agburn/aggregate.py:91`.
+Skipping a stale child file also discards its parent relationship. Pricing still returns
+all sessions, so the child becomes a separate root and is then removed by the cutoff.
+Synthetic reproduction: an active parent costing 10 and an old child costing 2 produce
+12 with complete metadata, but 10 with window-filtered metadata. This contradicts the
+documented whole-tree TOTAL. Preserve tree identity independently of activity scanning;
+Claude links can come from paths, while Codex needs minimal header reads. Test both an
+old child of an active root and active descendants of old ancestors, including titles.
+
+### R02 — P0: different agents with the same ID share one accounting row
+
+Locations: `src/agburn/aggregate.py:92`, `src/agburn/common.py:48`.
+Deduplication includes the agent, but row keys and merged metadata do not. Claude and
+Codex records with ID `same` and costs 1 and 2 produce one Codex row costing 3. Titles,
+times and parent links can also leak between agents. Keep metadata and aggregation scoped
+to each agent, or use agent-qualified keys throughout. Test identical root and child IDs
+across agents, reversed input order, and filtered versus combined reports.
+
+### R03 — P0: unified Codex input tokens are reduced twice
+
+Location: `src/agburn/aggregate.py:105`.
+The default command requests unified ccusage JSON, whose Codex `inputTokens` already
+excludes cache reads and writes. The code subtracts cache reads again when they fit.
+A normalized row with input 100, cache reads 40 and output 10 reports IN 60 and total
+tokens 110 instead of IN 100 and total 150; CACHE% is also wrong. This was checked against
+the [upstream adapter][codex-unified], revision
+`a856d6e14234f3b4faa57228b5b296decc2a515b`. Normalize according to the report schema,
+not just the agent name. Add unified `period`/`cacheReadTokens` fixtures, including cache
+reads smaller than, equal to and larger than uncached input, plus cache writes.
+
+### R04 — P0: nested Codex parent metadata is ignored
+
+Location: `src/agburn/providers/codex.py:66`.
+Only top-level parent fields are read. A valid session header containing only
+`payload.source.subagent.thread_spawn.parent_thread_id` produces no parent link, so its
+cost stays in a separate row. The nested representation is defined by the
+[Codex protocol][codex-protocol]; the top-level field is optional. Support the nested
+fallback with an explicit precedence rule. Test top-level, nested, conflicting and
+malformed representations, and verify main/child costs through the CLI.
+
+### R05 — P1: optional metadata file errors abort the whole report
+
+Locations: `src/agburn/providers/claude.py:40`, `src/agburn/providers/codex.py:20`,
+`src/agburn/cli.py:98`.
+Claude session opens and Codex index opens are unguarded. Permission errors or files
+removed between discovery and opening escape `main`, which only handles PricingError.
+A synthetic PermissionError reproduces this. Handle expected filesystem errors per file,
+retain priced rows and unaffected agents, and report degraded metadata on stderr.
+Add separate regressions for each reader and for a disappearing file during collection.
+
+### R06 — P1: structurally malformed Codex JSON crashes collection
+
+Locations: `src/agburn/providers/codex.py:27`, `:49`, `:61`.
+Valid JSON is not necessarily a valid record. A header with `payload: [1]` raises
+AttributeError; an index record with `id: []` raises TypeError. Tail payloads and parent
+IDs have similar unchecked assumptions. Validate object containers, nonempty string IDs,
+titles and parents before using them. Skip malformed records deliberately and test that
+later valid records and other agents still produce output. Validate Claude title types
+too: a list currently escapes into the JSON `title` field.
+
+### R07 — P1: invalid pricing output can masquerade as an empty report
+
+Location: `src/agburn/pricing.py:36`.
+`parse('ERROR: unavailable')` returns an empty list, and `{"session":42}` reaches
+aggregation and raises TypeError. A `[INFO]` prefix before otherwise valid JSON causes
+PricingError because the first bracket is treated as JSON. Validate supported envelopes
+and list contents, distinguish valid empty results from invalid output, and define which
+log prefixes are tolerated. Add parser and CLI error-path tests. The existing assertion
+at `tests/test_cli.py:66` explicitly preserves the silent-empty defect and must change.
+
+### R08 — P1: command configuration and process errors bypass CLI diagnostics
+
+Locations: `src/agburn/pricing.py:19`, `:25`.
+An unmatched quote in AGBURN_CCUSAGE raises ValueError; a non-executable command raises
+PermissionError. Neither becomes PricingError, so the CLI prints a traceback. Empty
+settings attempt to execute `session`. Validate a nonempty command and translate shlex
+and expected spawn errors into actionable PricingError messages. Mock the subprocess
+boundary to test argv, quoting, missing executable, permission denial, timeout, nonzero
+exit, stderr decoding and successful stdout parsing without network access.
+
+### R09 — P1: invalid numeric values escape validation
+
+Locations: `src/agburn/aggregate.py:54`, `:61`, `src/agburn/render.py:67`.
+`inputTokens: Infinity` raises OverflowError. A cost of `"NaN"` survives aggregation and
+is emitted as bare NaN, which is not valid JSON. Other invalid numeric strings silently
+become zero. Validate finite costs and valid token counts at the pricing boundary and
+surface bad input explicitly rather than presenting fabricated zero usage. Test invalid
+types, non-finite values, zero and large valid counts; require strict JSON serialization.
+
+### R10 — P1: --today uses the wrong midnight offset on DST transition days
+
+Location: `src/agburn/cli.py:62`.
+The launch datetime carries a fixed local offset; replacing its hour preserves that
+offset even when midnight had a different offset. With America/Los_Angeles on 2026-11-01
+after the transition, the cutoff is midnight -08:00 instead of midnight -07:00, excluding
+the first hour of the day. Resolve the local calendar date's midnight using the system
+timezone rules. Test both DST transitions and exact cutoff inclusion without sleeps.
+
+### R11 — P1: --today --watch never advances to the next day
+
+Locations: `src/agburn/cli.py:92`, `:110`.
+The cutoff is computed once before the watch loop. A two-refresh synthetic clock spanning
+two dates confirms the same cutoff is reused. Recompute a calendar-relative --today
+cutoff on refresh; keep --since and --now anchored. Test rollover with an injected clock,
+including a DST boundary. This is a separate fix from resolving midnight's offset.
+
+### R12 — P2: a large final Codex record hides the last activity time
+
+Locations: `src/agburn/providers/codex.py:43`, `:57`.
+If the final JSONL record exceeds 4096 bytes, the tail contains no complete final record.
+A 5000-character final payload at 10:00 leaves the provider's end at its 09:00 start.
+This breaks duration and can affect filtering when pricing has no usable lastActivity.
+Scan backward until a complete timestamped record is available, handling partial writes
+without an arbitrary record-size assumption. Test long records and truncated final lines.
+
+### R13 — P2: Antigravity text-format escapes still corrupt titles
+
+Location: `src/agburn/providers/antigravity.py:22`.
+The unescaper removes the backslash from unsupported escapes. The valid protobuf text
+title `Caf\303\251` becomes `Caf303251`, not Café. Support byte escapes while preserving
+literal Unicode, following the [text-format specification][protobuf-text]. Add octal,
+hexadecimal, quote, slash and literal-Unicode tests, including malformed escapes.
+This is a verified format-compatibility defect, not a claim about its local frequency.
+
+### R14 — P2: pretty output renders raw title control characters
+
+Location: `src/agburn/render.py:108`.
+A title containing a newline creates extra table rows, and an ESC sequence reaches the
+terminal unchanged. Antigravity's unescaper can itself introduce newlines. Normalize
+line-breaking and terminal control characters for pretty output while preserving Unicode
+and the structured-format title value. Test multiline titles and ANSI sequences through
+the public renderer; verify CSV quoting and JSON/JSONL round trips separately.
+
+### R15 — P2: a closed output pipe raises an unhandled exception
+
+Locations: `src/agburn/cli.py:97`, `:123`.
+A synthetic stdout raising BrokenPipeError escapes main. The same path occurs when a
+downstream pipeline consumer exits early. Handle closed pipes at the CLI boundary with
+an intentional exit status and no traceback; keep alternate-screen cleanup reliable.
+Test one-shot and watch output without timing-dependent shell pipelines.
+
+### R16 — P2: agent selection does not scope the pricing process
+
+Locations: `src/agburn/cli.py:71`, `src/agburn/pricing.py:23`.
+The metadata readers honor -a, but ccusage always receives `session --json`. Upstream's
+[unified command][ccusage-readme] loads every detected source, including sources outside
+agburn's supported three. Filtering happens only after that work. Pass the selected
+source to a compatible pricing command or source filter, then normalize that report's
+schema explicitly; focused reports cannot simply be substituted for unified records.
+Test actual argv and selected-source isolation. No performance improvement is claimed
+without measurement; clarify the delegated reader's scope in the privacy documentation.
+
+## Coverage gaps and strength of evidence
+
+The existing 23 tests pass. Coverage measured with branch instrumentation is 447/551
+statements (81.1%) and 129/184 branches (70.1%); coverage.py's combined figure is 78.4%.
+Execution coverage does not establish that assertions verify the executed behavior.
+
+| Area | Existing evidence | Missing regression evidence |
+| --- | --- | --- |
+| Pricing | Three parser examples; mocked PricingError | Subprocess boundary, real report schema, R07–R09 |
+| Watch | Rejects JSON watch | Entire loop, TTY cleanup, retry/recovery, header once, interruption |
+| Date/limits | Bad arguments; explicit limit with --since | Default 15, unlimited window, --today/--now, DST and rollover |
+| Rollup | One parent/child pair per main provider | Deep trees, missing roots, cycles, collisions, stale links |
+| Shares | Positive-cost shares approximately sum to 100 | Exact per-row values, token fallback, all-zero input, limited denominator |
+| Providers | Basic titles, spans, missing dirs, stale JSONL | Wrong types, filesystem races, legacy Claude root, long Codex records |
+| Antigravity | Literal Unicode and filesystem span | DB worker branch, CLI fallback, brain fallback, malformed/locked DB |
+| Rendering | Pretty substrings, CSV agent set, JSON share | JSONL, empty output, exact fields, quoting, Unicode, formatting boundaries |
+| Distribution | CI uses editable install | Built-wheel console/module smoke tests in CI |
+
+`tests/test_aggregate.py:36` can pass solely because the first ID is Claude, without
+checking ordering. Its share-sum assertion also permits incorrect per-row allocation.
+Replace these with exact expected ordered IDs and individual shares. Split multi-behavior
+tests so failures identify a specific contract. Add deterministic clock and subprocess
+fixtures; keep all automated inputs synthetic and all writes under tmp_path.
+
+The Codex fixture at `tests/conftest.py:67` mixes a cache-inclusive input convention with
+an independent reasoning count. It does not model the default unified report. Upstream
+[Codex token semantics][codex-token-semantics] also specify that reasoning is already
+included in output. Decide whether alternate report schemas are supported; if retained,
+normalize them separately and test reasoning without double counting. Do not use this
+fixture's current expected values as proof of the default integration contract.
+
+## Functionality and documentation decisions still needed
+
+- Antigravity has no parent-link extraction (`src/agburn/providers/antigravity.py:30`). Its
+  swarm regex supplies a title only. Verify whether the documented files expose reliable
+  relationships; implement and test those or explicitly narrow the rollup promise.
+- Antigravity STARTED is filesystem birthtime, or mtime on systems without birthtime
+  (`src/agburn/providers/antigravity.py:67`). Document this estimate and Linux duration limit;
+  do not imply that it is a verified conversation creation time.
+- Decide how to expose unknown or estimated prices. Upstream reports
+  [pricing availability][ccusage-json], but pricing.parse currently discards the envelope
+  and renders affected costs as ordinary numbers. A stderr diagnostic could preserve
+  existing columns; any output-schema change needs agreement.
+- State that time windows select sessions by latest activity and display lifetime tree
+  costs, rather than spend incurred within the window. Define watch CSV/JSONL as repeated
+  snapshots: consumers must not sum repeated rows as new usage.
+- Document all flags and aliases, defaults, SHARE's displayed-total denominator, empty
+  outputs, output field meanings, error statuses and the tested ccusage version/schema.
+  `@latest` currently makes that external contract change without a package release.
+- Archived Codex sessions and custom agent homes are not documented data sources here.
+  Their metadata is not collected even if ccusage prices them. Treat support as a separate
+  scope decision requiring the README privacy-table update and maintainer agreement.
+
+## Rust implementation and distribution action plan
+
+Reimplement agburn in Rust. This replaces the planned Python 3.15 upgrade and interpreter
+bundling. The maintainer wants Rust exposure as well as straightforward native delivery.
+Keep the existing Python implementation as a behavioral reference during migration;
+its known defects are regression targets, not behavior to preserve. Findings above cite
+that implementation and remain the acceptance checklist for the replacement.
+
+Ship a native agburn executable and a pinned native ccusage executable per supported
+platform. Users must not install Rust, Python or ccusage separately. Replace runtime bunx
+fetching with installed code; preserve AGBURN_CCUSAGE as an explicit override. Reporting
+must not download or upgrade executables. Keep ccusage integration behind a subprocess
+boundary; integrating its internal Rust APIs is outside this migration.
+
+Use small modules for CLI parsing, metadata readers, pricing, aggregation and rendering.
+Select minimal maintained crates for argument parsing, JSON, dates and SQLite; pin the
+Rust toolchain/MSRV and commit Cargo.lock. Evaluate rusqlite with bundled SQLite so users
+need no separate SQLite install. Record native build/link dependencies and license notices.
+Update the Python-specific parts of AGENTS.md in the first migration change, retaining
+its design, privacy, test-first, review and commit rules as the single source of guidance.
+
+Deliver channels in this order, reusing the same tested native payloads:
+
+| Order | Channel | Work required |
+| --- | --- | --- |
+| 1 | npm + Bun | Publish a command package and matching native platform packages; test both global installs without relying on postinstall downloads. |
+| 1 | pip | Publish platform wheels carrying the native executables; the installed command must run independently of the installing Python. |
+| 2 | Custom installers | Add sh for macOS/Linux and PowerShell for Windows; install versioned payloads and a user-local command. |
+| 3 | Custom Homebrew tap | Choose formula or cask after native builds work; leave upgrades/removal under Brew's control. |
+
+Initial targets: macOS arm64/x64, Windows x64 and Linux x64/arm64. Prove the link strategy
+and minimum OS/libc versions for both executables; validate Ubuntu LTS, Debian stable and
+an enterprise RPM baseline. Treat musl as a separate target. Establish Windows provider
+paths, terminal handling and CI before advertising support. Measure artifact size/startup.
+
+npm/Bun/pip installs require only their existing installer tooling. Standalone installers
+must work without Python, Bun, Node or npm installed. Verify that pip's launcher does not
+use the installing interpreter to run agburn. Provide versioned artifacts, checksums,
+required signing/notarization, license notices and security updates for compiled crates
+and ccusage. Scripts need version/directory selection, verification before activation,
+atomic upgrades and documented removal. Preserve package-manager command ownership.
+
+Gate every channel on clean-install, upgrade/uninstall, unrelated Python on PATH,
+spaced/Unicode paths, all output formats, watch cleanup and native ccusage execution.
+Keep fixtures synthetic and subprocess/clock inputs controlled. No Rust builds, migration
+or new installer verification have been completed yet.
+
+## Proposed commit sequence
+
+Each item is a reviewable milestone, split into independently verified logical commits
+within repository size limits. Each bug has its own failing regression and fix. Stop for
+review after each logical change; this document does not authorize commits or publishing.
+
+1. Establish Cargo project/toolchain, dependency choices, Rust CI and language-appropriate
+   AGENTS.md guidance. Expose --help/--version immediately; retain the Python command.
+2. Define the intended CLI/output contracts and synthetic fixtures from existing tests
+   and R01–R16. Separate known bugs from required compatibility; add regressions as each
+   Rust path becomes available rather than copying incorrect Python expectations.
+3. Implement pricing command configuration, subprocess errors and envelope/numeric
+   validation, covering R07–R09. Use a synthetic executable for integration tests.
+4. Implement shared metadata, timestamps and agent-scoped aggregation. Address R02/R03
+   and test deep trees, cycles, missing roots, duplicates, costs, tokens and shares.
+5. Implement Claude collection and JSON output as an exercisable end-to-end CLI increment.
+   Cover R01/R05/R06 with deliberate malformed-record and filesystem-error handling.
+6. Add Codex collection, including validated nested parents, stale topology and long-tail
+   timestamps (R01/R04/R05/R06/R12). Exercise agent filtering through the CLI.
+7. Add Antigravity SQLite/title collection and all fallbacks, covering R13. Resolve parent
+   extraction and estimated activity-time semantics before promising complete rollups.
+8. Add pretty/CSV/JSONL output, exact schemas, escaping and formatting boundaries.
+   Address R14/R15 with safe terminal output and intentional closed-pipe handling.
+9. Complete selection, local-date cutoffs and watch behavior (R10/R11), including retries,
+   CSV headers, fixed --now anchor, interruption and terminal restoration. Scope ccusage
+   collection by agent with a validated report contract (R16).
+10. Validate Windows and real local data, reconcile usage totals, and switch the primary
+    command to Rust only after required behavior passes. Remove the superseded Python
+    implementation/tooling in a separate verified change; update README and CHANGELOG.
+11. Build native release artifacts and deliver npm/Bun/pip, one channel change at a time.
+    Test installation, upgrades, removal, interpreter independence and helper resolution.
+12. Add sh and PowerShell installers separately, then the custom Homebrew tap. Document
+    install prerequisites, supported targets, updates and pricing-data network access.
+
+## Verification performed and remaining release gate
+
+- Python 3.9.6 on macOS: Ruff 0.17.6 passed; pytest 8.4.2 reported 23 passed.
+- A separate branch-coverage run also passed all 23 tests. Coverage instrumentation and
+  development/build packages were installed in a temporary environment, not the project.
+- Synthetic probes reproduced R01–R15. R16 was checked against local command construction
+  and upstream command documentation. No regression tests were added in this review.
+- `python -m build --no-isolation` built an sdist and a wheel from that sdist successfully.
+  A fresh temporary wheel install passed console --help/--version, all four output formats
+  with a synthetic ccusage executable, and module --version from outside the checkout.
+- Real-data `python -m agburn -n 5` and its JSON variant were attempted. Both exited 1
+  because the sandbox denied Bun cache access (EPERM); private session output is omitted.
+  Real-data correctness remains unverified. The denied commands were not rerun unchanged.
+- Linux and Python 3.13 were not executed locally; the existing CI defines all four
+  OS/Python combinations. No CI success is claimed by this review.
+
+The checks above describe the existing Python implementation only; they do not verify
+Rust. During migration, keep applicable Python checks passing while that code remains.
+Require cargo fmt --check, cargo clippy --all-targets -- -D warnings and cargo test for
+Rust changes, plus native build and installation tests on every supported target.
+Run the packaged CLI against real local agent files outside the restricted worker,
+exercise each agent/flag/format, reconcile costs and tokens, and keep output private.
+Earlier wheel smoke tests do not establish readiness of native Rust distribution.
+
+[codex-unified]: https://github.com/ccusage/ccusage/blob/a856d6e14234f3b4faa57228b5b296decc2a515b/rust/adapters/codex/src/source.rs#L118
+[codex-protocol]: https://github.com/openai/codex/blob/main/codex-rs/protocol/src/protocol.rs
+[protobuf-text]: https://protobuf.dev/reference/protobuf/textformat-spec/#string-literals
+[ccusage-readme]: https://github.com/ccusage/ccusage#supported-sources
+[codex-token-semantics]: https://github.com/ccusage/ccusage/tree/main/rust/adapters/codex/src#readme
+[ccusage-json]: https://ccusage.com/guide/json-output#unpriced-models
