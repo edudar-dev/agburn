@@ -802,6 +802,22 @@ progress-only update changes no executable files and reuses those independent ch
 no new test run is claimed. Agent-scoped cost/token aggregation remains pending, so this
 does not close R02's accounting acceptance or milestone 4.
 
+The R03 unified pricing boundary produces typed records with validated agent-qualified
+IDs, excluding unsupported string agents and retaining duplicates for later aggregation.
+All supported agents keep uncached input and cache reads separate; cache writes add to
+input with checked u64 arithmetic, and output already includes reasoning. Shared numeric
+validation preserves exact counts and finite, unrounded costs. First-present cost and
+cache aliases win, including explicit zero; absent numeric fields default to zero.
+
+Independent verification passed `cargo fmt --check`,
+`cargo clippy --offline --locked --all-targets -- -D warnings`,
+`cargo test --offline --locked` (54 integration tests), `ruff check .`, Python 3.9
+`python -m pytest -q` (176 passed) and the diff check. Real-data runs were skipped because
+native reporting is unconnected; Linux/Windows execution remains unverified. This
+progress-only update changes no executable files and reuses those independent checks;
+no new test run is claimed. Rollup is next; R03 CLI acceptance awaits integration and
+milestone 4 remains incomplete.
+
 ### Milestone 2 CLI/output contracts
 
 These are migration acceptance contracts, not claims that Rust reporting is implemented.

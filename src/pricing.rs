@@ -1,5 +1,6 @@
 pub mod command;
 pub mod process;
+pub mod session;
 
 use serde_json::{Map, Value};
 
@@ -55,17 +56,12 @@ pub fn parse_sessions(output: &str) -> Result<Vec<Map<String, Value>>, String> {
 
 fn validate_numbers(session: &Map<String, Value>, index: usize) -> Result<(), String> {
     for field in ["totalCost", "costUSD", "cost"] {
-        if let Some(value) = session.get(field) {
-            let cost = match value {
-                Value::Number(number) => number.as_f64(),
-                Value::String(number) => number.parse::<f64>().ok(),
-                _ => None,
-            };
-            if !cost.is_some_and(f64::is_finite) {
-                return Err(format!(
-                    "invalid pricing session at index {index}: {field} must be a finite number or numeric string"
-                ));
-            }
+        if let Some(value) = session.get(field)
+            && cost_value(value).is_none()
+        {
+            return Err(format!(
+                "invalid pricing session at index {index}: {field} must be a finite number or numeric string"
+            ));
         }
     }
     for field in [
@@ -77,24 +73,36 @@ fn validate_numbers(session: &Map<String, Value>, index: usize) -> Result<(), St
         "reasoningOutputTokens",
         "totalTokens",
     ] {
-        if let Some(value) = session.get(field) {
-            let count = match value {
-                Value::Number(number) => number.as_u64(),
-                Value::String(number)
-                    if !number.is_empty() && number.bytes().all(|byte| byte.is_ascii_digit()) =>
-                {
-                    number.parse::<u64>().ok()
-                }
-                _ => None,
-            };
-            if count.is_none() {
-                return Err(format!(
-                    "invalid pricing session at index {index}: {field} must be a nonnegative integer within u64"
-                ));
-            }
+        if let Some(value) = session.get(field)
+            && count_value(value).is_none()
+        {
+            return Err(format!(
+                "invalid pricing session at index {index}: {field} must be a nonnegative integer within u64"
+            ));
         }
     }
     Ok(())
+}
+
+fn cost_value(value: &Value) -> Option<f64> {
+    match value {
+        Value::Number(number) => number.as_f64(),
+        Value::String(number) => number.parse().ok(),
+        _ => None,
+    }
+    .filter(|cost| cost.is_finite())
+}
+
+fn count_value(value: &Value) -> Option<u64> {
+    match value {
+        Value::Number(number) => number.as_u64(),
+        Value::String(number)
+            if !number.is_empty() && number.bytes().all(|byte| byte.is_ascii_digit()) =>
+        {
+            number.parse().ok()
+        }
+        _ => None,
+    }
 }
 
 fn without_leading_logs(mut output: &str) -> &str {

@@ -1,0 +1,103 @@
+use super::{cost_value, count_value, validate_numbers};
+use crate::metadata::{Agent, SessionKey};
+use serde_json::{Map, Value};
+use std::path::Path;
+
+#[derive(Clone, Debug, PartialEq)]
+pub struct PricedSession {
+    pub key: SessionKey,
+    pub cost: f64,
+    pub input_tokens: u64,
+    pub cache_tokens: u64,
+    pub output_tokens: u64,
+}
+
+/// Normalize the default unified ccusage schema, normally after `parse_sessions`.
+/// Revalidate numeric fields for manually constructed maps; return indexed errors.
+/// Missing agent means Claude; unsupported string agents are deliberately excluded.
+/// IDs use first-present period/sessionId/id, extracting embedded UUID/agent-* IDs
+/// or the path stem. Missing/blank/non-string IDs and non-string agents are errors.
+/// Cost uses first-present totalCost/costUSD/cost; cache uses first-present
+/// cacheReadTokens/cachedInputTokens. Zero wins over later aliases. Missing numbers
+/// default to zero. Input includes cacheCreationTokens (checked u64 addition), cache
+/// reads stay separate, and outputTokens already includes reasoning. Costs remain
+/// unrounded. Preserve duplicate records and order for subsequent aggregation.
+pub fn normalize_unified_sessions(
+    sessions: &[Map<String, Value>],
+) -> Result<Vec<PricedSession>, String> {
+    let mut normalized = Vec::new();
+    for (index, session) in sessions.iter().enumerate() {
+        let error = |message| format!("invalid pricing session at index {index}: {message}");
+        let agent = match session.get("agent") {
+            None => Agent::Claude,
+            Some(Value::String(agent)) => match agent.to_ascii_lowercase().as_str() {
+                "claude" => Agent::Claude,
+                "codex" => Agent::Codex,
+                "antigravity" => Agent::Antigravity,
+                _ => continue,
+            },
+            Some(_) => return Err(error("agent must be a string")),
+        };
+        let id = ["period", "sessionId", "id"]
+            .iter()
+            .find_map(|field| session.get(*field))
+            .and_then(Value::as_str)
+            .and_then(session_id)
+            .ok_or_else(|| error("session ID (period/sessionId/id) must be a nonblank string"))?;
+        validate_numbers(session, index)?;
+        let count = |field| session.get(field).and_then(count_value).unwrap_or(0);
+        let input_tokens = count("inputTokens")
+            .checked_add(count("cacheCreationTokens"))
+            .ok_or_else(|| error("inputTokens + cacheCreationTokens exceeds u64"))?;
+        normalized.push(PricedSession {
+            key: SessionKey { agent, id },
+            cost: ["totalCost", "costUSD", "cost"]
+                .iter()
+                .find_map(|field| session.get(*field))
+                .and_then(cost_value)
+                .unwrap_or(0.0),
+            input_tokens,
+            cache_tokens: ["cacheReadTokens", "cachedInputTokens"]
+                .iter()
+                .find_map(|field| session.get(*field))
+                .and_then(count_value)
+                .unwrap_or(0),
+            output_tokens: count("outputTokens"),
+        });
+    }
+    Ok(normalized)
+}
+
+fn session_id(raw: &str) -> Option<String> {
+    const UUID_LENGTH: usize = 36;
+    let raw = raw.trim();
+    for (offset, _) in raw.char_indices() {
+        let tail = &raw[offset..];
+        if let Some(uuid) = tail.get(..UUID_LENGTH)
+            && uuid.bytes().enumerate().all(|(index, byte)| {
+                if [8, 13, 18, 23].contains(&index) {
+                    byte == b'-'
+                } else {
+                    byte.is_ascii_digit() || (b'a'..=b'f').contains(&byte)
+                }
+            })
+        {
+            return Some(uuid.to_owned());
+        }
+        if let Some(suffix) = tail.strip_prefix("agent-") {
+            let length = suffix
+                .bytes()
+                .take_while(|byte| byte.is_ascii_alphanumeric() || b"_-".contains(byte))
+                .count();
+            if length > 0 {
+                return Some(tail[.."agent-".len() + length].to_owned());
+            }
+        }
+    }
+    let basename = raw.rsplit(['/', '\\']).next()?;
+    Path::new(basename)
+        .file_stem()?
+        .to_str()
+        .filter(|id| !id.trim().is_empty())
+        .map(str::to_owned)
+}

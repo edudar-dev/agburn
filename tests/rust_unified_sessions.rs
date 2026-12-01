@@ -1,0 +1,163 @@
+use agburn::metadata::Agent;
+use agburn::pricing::{parse_sessions, session::normalize_unified_sessions};
+use serde_json::{Value, json};
+
+fn normalize(value: Value) -> Vec<agburn::pricing::session::PricedSession> {
+    normalize_unified_sessions(&parse_sessions(&value.to_string()).unwrap()).unwrap()
+}
+
+#[test]
+fn unified_cache_reads_never_reduce_input_for_any_agent() {
+    for agent in ["CLAUDE", "Codex", "antigravity"] {
+        for cache in [40, 100, 140] {
+            let rows = normalize(json!([{
+                "agent": agent, "period": "same", "inputTokens": 100,
+                "cacheReadTokens": cache, "outputTokens": 10
+            }]));
+            assert_eq!(rows.len(), 1);
+            assert_eq!((rows[0].input_tokens, rows[0].cache_tokens), (100, cache));
+        }
+    }
+}
+
+#[test]
+fn cache_writes_add_to_input_and_reasoning_is_already_in_output() {
+    let rows = normalize(json!([{
+        "id": "session", "inputTokens": 100, "cacheCreationTokens": "20",
+        "outputTokens": 10, "reasoningOutputTokens": 5
+    }]));
+    assert_eq!((rows[0].input_tokens, rows[0].output_tokens), (120, 10));
+}
+
+#[test]
+fn first_present_alias_wins_even_when_zero() {
+    let rows = normalize(json!([
+        {"id":"a", "totalCost":"0", "costUSD":2, "cost":3,
+         "cacheReadTokens":"0", "cachedInputTokens":40},
+        {"id":"b", "costUSD":"0.000000123", "cost":3, "cachedInputTokens":"42"},
+        {"id":"c", "cost":"2.5"}
+    ]));
+    assert_eq!((rows[0].cost, rows[0].cache_tokens), (0.0, 0));
+    assert_eq!((rows[1].cost, rows[1].cache_tokens), (0.000000123, 42));
+    assert_eq!(rows[2].cost, 2.5);
+}
+
+#[test]
+fn missing_numbers_default_to_zero_and_large_counts_remain_exact() {
+    const EXACT_COUNT: u64 = 9_007_199_254_740_993;
+    let rows = normalize(json!([
+        {"id":"empty"}, {"id":"large", "inputTokens":EXACT_COUNT.to_string(),
+         "cacheReadTokens":u64::MAX, "outputTokens":EXACT_COUNT}
+    ]));
+    assert_eq!(
+        (
+            rows[0].cost,
+            rows[0].input_tokens,
+            rows[0].cache_tokens,
+            rows[0].output_tokens
+        ),
+        (0.0, 0, 0, 0)
+    );
+    assert_eq!(
+        (
+            rows[1].input_tokens,
+            rows[1].cache_tokens,
+            rows[1].output_tokens
+        ),
+        (EXACT_COUNT, u64::MAX, EXACT_COUNT)
+    );
+}
+
+#[test]
+fn input_plus_cache_writes_overflow_is_actionable() {
+    let sessions = parse_sessions(
+        &json!([{"id":"overflow", "inputTokens":u64::MAX,
+        "cacheCreationTokens":1}])
+        .to_string(),
+    )
+    .unwrap();
+    let error = normalize_unified_sessions(&sessions).unwrap_err();
+    assert!(error.contains("index 0") && error.contains("inputTokens + cacheCreationTokens"));
+}
+
+#[test]
+fn identities_are_normalized_and_agent_qualified_without_deduplication() {
+    const UUID: &str = "11111111-1111-4111-8111-111111111111";
+    let rows = normalize(json!([
+        {"period":format!("/logs/rollout-{UUID}.jsonl"), "sessionId":"ignored", "id":"ignored"},
+        {"sessionId":"/logs/agent-abc_123.jsonl", "id":"ignored"},
+        {"id":"/logs/plain.jsonl"}, {"agent":"codex", "id":"plain"},
+        {"agent":"antigravity", "id":"plain"}, {"id":"plain"},
+        {"agent":"gemini"}
+    ]));
+    assert_eq!(
+        rows.iter()
+            .map(|row| row.key.id.as_str())
+            .collect::<Vec<_>>(),
+        [UUID, "agent-abc_123", "plain", "plain", "plain", "plain"]
+    );
+    assert_eq!(
+        rows.iter().map(|row| row.key.agent).collect::<Vec<_>>(),
+        [
+            Agent::Claude,
+            Agent::Claude,
+            Agent::Claude,
+            Agent::Codex,
+            Agent::Antigravity,
+            Agent::Claude
+        ]
+    );
+}
+
+#[test]
+fn supported_rows_require_nonblank_string_identity_and_string_agent() {
+    for row in [
+        json!({}),
+        json!({"id":" "}),
+        json!({"period":"", "sessionId":"valid"}),
+        json!({"period":42,"id":"valid"}),
+        json!({"id":null}),
+        json!({"id":"/"}),
+        json!({"agent":false,"id":"valid"}),
+    ] {
+        let sessions = parse_sessions(&json!([row]).to_string()).unwrap();
+        let error = normalize_unified_sessions(&sessions).unwrap_err();
+        assert!(error.contains("index 0"), "{error}");
+        assert!(
+            error.contains("agent") || error.contains("session ID"),
+            "{error}"
+        );
+    }
+}
+
+#[test]
+fn manually_constructed_invalid_numeric_maps_return_errors_without_panicking() {
+    for row in [
+        json!({"id":"a","inputTokens":null}),
+        json!({"id":"a","totalCost":"NaN"}),
+    ] {
+        let session = row.as_object().unwrap().clone();
+        assert!(normalize_unified_sessions(&[session]).is_err());
+    }
+}
+
+#[test]
+fn portable_fixture_preserves_individual_costs_and_duplicate_records() {
+    let fixture: Value =
+        serde_json::from_str(include_str!("fixtures/migration_compatibility.json")).unwrap();
+    let rows = normalize(fixture["pricing_sessions"].clone());
+    assert_eq!(
+        rows.iter().map(|row| row.cost).collect::<Vec<_>>(),
+        [10.0, 2.5, 3.0, 1.0, 99.0, 0.5]
+    );
+    assert_eq!(
+        (
+            rows[0].input_tokens,
+            rows[0].cache_tokens,
+            rows[0].output_tokens
+        ),
+        (150, 1000, 20)
+    );
+    assert_eq!(rows[1].key.id, "agent-abc123");
+    assert_eq!(rows[3].key, rows[4].key);
+}
