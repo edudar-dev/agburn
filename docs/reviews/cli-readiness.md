@@ -271,9 +271,9 @@ The full P00 gate remains open; this increment does not establish complete parit
 | --- | --- | --- |
 | Provider metadata | Normal roots for all three providers; Claude precedence/fallbacks; Codex index fallback/overwrite; Antigravity annotation, swarm DB, CLI and brain precedence; injected birthtime/mtime spans | Remaining malformed-input and format variants |
 | Accounting and trees | Normal Claude/Codex trees; deduplication, IDs, costs, tokens, exact shares; R01 stale children/ancestors, root titles and full spans; deep Codex and missing-root trees | Other deep/missing-root variants, cycles; known R02/R03/R04 defects |
-| Selection and timestamps | Basic chronological order, limits, unlimited windows, agent selection and fixed-UTC time windows | Offset comparisons, ties, DST and watch date rollover |
-| Rendering | Complete JSON/JSONL contracts with/without percentages, missing values and local times; unchanged CSV schema; pretty display cells; approved cost normalization and precision boundaries | Other formatting boundaries, empty outputs and Unicode variants |
-| Watch | Two controlled pretty refreshes; TTY/non-TTY interruption and terminal cleanup before `Stopped.`; cleanup on unexpected exceptions; parseable CSV/JSONL and CSV header once | Recoverable PricingError handling and date rollover |
+| Selection and timestamps | Basic chronological order, limits, unlimited windows, agent selection, fixed-UTC time windows, exact cutoff inclusion and chronological offset ordering | Ties, DST and watch date rollover |
+| Rendering | Complete JSON/JSONL contracts with/without percentages, missing values and local times; unchanged CSV schema; pretty display cells; approved cost precision; duration/token thresholds; empty outputs with/without percentages; Unicode and multiline structured titles | Malformed/control-character handling, including R14 |
+| Watch | Two controlled pretty refreshes; TTY/non-TTY interruption and terminal cleanup before `Stopped.`; cleanup on unexpected exceptions; parseable CSV/JSONL and CSV header once | Recoverable PricingError handling, fixed --now anchor and date rollover |
 
 A temporary harness extracted the local reference's Python body and replayed the same
 19 baseline cases with a synthetic home, fixed UTC clock, controlled file mtimes and
@@ -439,6 +439,31 @@ boundaries, empty outputs, Unicode variants, timestamp offsets/ties/DST, recover
 errors and date rollover remain pending. The short fractional timestamp parsing difference
 still awaits a maintainer decision. Linux, Python 3.13, CI and final parity review keep
 P00 open. The local reference remains untouched and no Rust work has begun.
+
+The cost-display increment above was committed as `8781b4e`.
+
+The rendering/time-boundary increment adds 33 self-contained synthetic cases in
+`tests/test_reference_boundaries.py`, with no runtime changes. These cover duration/token
+display thresholds, empty outputs in all four formats with percentages on/off, Unicode
+titles, multiline structured-title round trips, exact --since/--today/--now cutoff inclusion
+and chronological ordering across timestamp offsets.
+
+Independent verification of the final tests on Python 3.9:
+
+- `ruff check .`: passed.
+- `python -m pytest -q`: 129 passed.
+- Controlled reference replay: 33 parameter cases passed across 41 CLI comparisons.
+  Forty comparisons matched exact pretty output or parsed JSON/CSV values; JSONL used
+  reference JSON row semantics. One preserved the documented chronological-order improvement:
+  the package orders offset timestamps by instant, while the reference orders strings.
+- Real-data CLI runs were skipped because this increment changes tests only.
+
+This progress-only update changes no executable files and reuses those independently
+verified results; no new tests were run for this documentation edit. Watch recovery and
+the fixed --now anchor, timestamp ties, DST/rollover, remaining tree/cycle and malformed-provider
+cases remain pending. The short fractional `.5Z` parsing difference still awaits a maintainer
+decision. Full P00, Linux, Python 3.13, CI and final parity review remain open. The local
+reference remains untouched and no Rust work has begun.
 
 ## Rust implementation and distribution action plan
 
