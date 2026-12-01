@@ -3,8 +3,9 @@
 Status: P00 verification complete; known R02–R16 remain Rust regression targets.
 Intentional exceptions and evidence are recorded below. Rust foundation milestone 1 has
 passed all six CI jobs. Milestone 2 contracts and the portable compatibility fixture are
-complete and independently verified. Milestone 3 pricing library paths are ready for
-integration; milestone 4 timestamps/metadata/aggregation work is in progress.
+complete and independently verified. Milestones 3 and 4 library paths (pricing,
+timestamps, metadata, aggregation, selection and shares) are ready for integration;
+milestone 5 Claude collection and JSON CLI integration is next.
 Decision: implement agburn in Rust; preserve the agreed distribution channel order.
 Reviewed: 2026-11-30, source revision `507fc0147f9c34de80b64748902fce9ab28f8af5`.
 
@@ -962,9 +963,8 @@ review after each logical change; this document does not authorize commits or pu
    acceptance awaits CLI integration in milestones 5–9).
 4. Implement shared metadata, timestamps and agent-scoped aggregation. Address R02/R03
    and test deep trees, cycles, missing roots, duplicates, costs, tokens and shares.
-   **In progress**: timestamps (`62298c4`), agent-qualified metadata (`6373f83`), unified
-   pricing normalization (`4140977`) and accounting rollup (`9f44dfc`) are done; tree
-   timestamps, final activity sorting, share percentages and CLI acceptance remain pending.
+   **Done (library)** (`62298c4`, `6373f83`, `4140977`, `9f44dfc`, `e4fea7d`, and
+   selection/shares; CLI acceptance awaits CLI integration in milestones 5–9).
 5. **Pending:** Implement Claude collection and JSON output as an exercisable end-to-end
    CLI increment. Preserve the P00 R01 regression coverage; cover R05/R06 file and record
    failures.

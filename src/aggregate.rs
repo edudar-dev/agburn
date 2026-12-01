@@ -15,6 +15,7 @@ pub struct Row {
     pub output_tokens: u64,
     pub started: Option<Timestamp>,
     pub updated: Option<Timestamp>,
+    pub share_pct: f64,
 }
 
 impl Row {
@@ -30,6 +31,62 @@ impl Row {
     pub fn total_cost(&self) -> f64 {
         self.main_cost + self.child_cost
     }
+
+    /// Overflow-free sum of input, cache, and output tokens.
+    pub fn total_tokens(&self) -> u128 {
+        u128::from(self.input_tokens)
+            + u128::from(self.cache_tokens)
+            + u128::from(self.output_tokens)
+    }
+
+    /// Percentage of input + cache tokens served from cache, rounded to one decimal place.
+    pub fn cache_pct(&self) -> Option<f64> {
+        let denom = u128::from(self.input_tokens) + u128::from(self.cache_tokens);
+        if denom == 0 {
+            None
+        } else {
+            Some(round_tenths(
+                self.cache_tokens as f64 / denom as f64 * 100.0,
+            ))
+        }
+    }
+
+    /// Non-negative whole seconds elapsed between `started` and `updated`.
+    pub fn duration_seconds(&self) -> Option<u64> {
+        match (self.started, self.updated) {
+            (Some(started), Some(updated)) => {
+                Some(updated.signed_duration_since(started).num_seconds().max(0) as u64)
+            }
+            _ => None,
+        }
+    }
+}
+
+/// Filter rows by inclusive `updated >= cutoff`, apply `limit`, and compute `share_pct`
+/// over the resulting displayed rows.
+pub fn select(mut rows: Vec<Row>, cutoff: Option<Timestamp>, limit: Option<usize>) -> Vec<Row> {
+    if let Some(cutoff) = cutoff {
+        rows.retain(|row| row.updated.is_some_and(|updated| updated >= cutoff));
+    }
+    if let Some(limit) = limit {
+        rows.truncate(limit);
+    }
+    let total_cost: f64 = rows.iter().map(Row::total_cost).sum();
+    let total_tokens: u128 = rows.iter().map(Row::total_tokens).sum();
+    for row in &mut rows {
+        row.share_pct = if total_cost > 0.0 {
+            round_tenths(row.total_cost() / total_cost * 100.0)
+        } else if total_tokens > 0 {
+            round_tenths(row.total_tokens() as f64 / total_tokens as f64 * 100.0)
+        } else {
+            0.0
+        };
+    }
+    rows
+}
+
+fn round_tenths(value: f64) -> f64 {
+    (value * 10.0).round() / 10.0
 }
 
 /// Fold complete same-agent trees, counting only the first priced record per key.
@@ -62,6 +119,7 @@ pub fn build_rows(sessions: &[PricedSession], metadata: &Metadata) -> Result<Vec
             output_tokens: 0,
             started: None,
             updated: None,
+            share_pct: 0.0,
         });
         if session.key == row.key {
             row.main_cost = session.cost;

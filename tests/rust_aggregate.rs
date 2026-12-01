@@ -1,5 +1,5 @@
 use Agent::{Antigravity, Claude, Codex};
-use agburn::aggregate::build_rows;
+use agburn::aggregate::{build_rows, select};
 use agburn::metadata::{Agent, Metadata, SessionKey, SessionMetadata};
 use agburn::pricing::session::PricedSession;
 use agburn::timestamps::parse_timestamp;
@@ -379,4 +379,198 @@ fn rows_sort_by_updated_instant_descending_then_id_descending_then_agent_ascendi
             (Codex, "a-none"),
         ]
     );
+}
+
+#[test]
+fn select_filters_by_inclusive_cutoff_and_excludes_missing_updated() {
+    let mut after = priced(Claude, "after", 1.0);
+    after.updated = parse_timestamp("2026-11-30T10:00:01Z");
+
+    let mut exact = priced(Claude, "exact", 1.0);
+    exact.updated = parse_timestamp("2026-11-30T12:00:00+02:00");
+
+    let mut before = priced(Claude, "before", 1.0);
+    before.updated = parse_timestamp("2026-11-30T09:59:59Z");
+
+    let missing = priced(Claude, "missing", 1.0);
+    let rows = build_rows(&[after, exact, before, missing], &Metadata::default()).unwrap();
+    assert_eq!(select(rows.clone(), None, None).len(), 4);
+
+    let cutoff = parse_timestamp("2026-11-30T10:00:00Z");
+    let selected = select(rows, cutoff, None);
+    let ids: Vec<_> = selected.iter().map(|r| r.key.id.as_str()).collect();
+    assert_eq!(ids, ["after", "exact"]);
+}
+
+#[test]
+fn select_applies_limit_before_computing_share_pct() {
+    let mut r1 = priced(Claude, "r1", 4.0);
+    r1.updated = parse_timestamp("2026-11-30T12:00:00Z");
+    let mut r2 = priced(Claude, "r2", 3.0);
+    r2.updated = parse_timestamp("2026-11-30T11:00:00Z");
+    let mut r3 = priced(Claude, "r3", 3.0);
+    r3.updated = parse_timestamp("2026-11-30T10:00:00Z");
+
+    let rows = build_rows(&[r1, r2, r3], &Metadata::default()).unwrap();
+    assert!(select(rows.clone(), None, Some(0)).is_empty());
+
+    let limited = select(rows, None, Some(2));
+    let shares: Vec<_> = limited
+        .iter()
+        .map(|r| (r.key.id.as_str(), r.share_pct))
+        .collect();
+    assert_eq!(shares, [("r1", 57.1), ("r2", 42.9)]);
+}
+
+#[test]
+fn select_computes_shares_from_cost_then_tokens_then_zero() {
+    let mut a = priced(Claude, "b-high", 0.0);
+    a.input_tokens = 200;
+    a.cache_tokens = 100;
+    a.output_tokens = 0;
+
+    let mut b = priced(Claude, "a-low", 0.0);
+    b.input_tokens = 50;
+    b.cache_tokens = 50;
+    b.output_tokens = 0;
+
+    let token_rows = select(
+        build_rows(&[a, b], &Metadata::default()).unwrap(),
+        None,
+        None,
+    );
+    assert_eq!(
+        token_rows.iter().map(|r| r.share_pct).collect::<Vec<_>>(),
+        [75.0, 25.0]
+    );
+
+    let mut zero = priced(Claude, "zero", 0.0);
+    zero.input_tokens = 0;
+    zero.cache_tokens = 0;
+    zero.output_tokens = 0;
+    let zero_rows = select(
+        build_rows(&[zero], &Metadata::default()).unwrap(),
+        None,
+        None,
+    );
+    assert_eq!(zero_rows[0].share_pct, 0.0);
+}
+
+#[test]
+fn row_metrics_cover_total_tokens_cache_pct_and_duration_seconds() {
+    let mut full = priced(Claude, "full", 1.0);
+    full.input_tokens = u64::MAX;
+    full.cache_tokens = u64::MAX;
+    full.output_tokens = u64::MAX;
+    full.started = parse_timestamp("2026-11-30T09:00:00.500000Z");
+    full.updated = parse_timestamp("2026-11-30T11:00:00Z");
+
+    let mut zero_cache_denom = priced(Claude, "zero-cache", 0.0);
+    zero_cache_denom.input_tokens = 0;
+    zero_cache_denom.cache_tokens = 0;
+
+    let mut metadata = Metadata::default();
+    metadata.record(
+        key(Claude, "clamped"),
+        SessionMetadata {
+            started: parse_timestamp("2026-11-30T12:00:00Z"),
+            ..SessionMetadata::default()
+        },
+    );
+    let mut clamped = priced(Claude, "clamped", 0.0);
+    clamped.updated = parse_timestamp("2026-11-30T11:00:00Z");
+
+    let rows = build_rows(&[full, zero_cache_denom, clamped], &metadata).unwrap();
+    let full_row = rows.iter().find(|r| r.key.id == "full").unwrap();
+    assert_eq!(full_row.total_tokens(), u128::from(u64::MAX) * 3);
+    assert_eq!(full_row.cache_pct(), Some(50.0));
+    assert_eq!(full_row.duration_seconds(), Some(7199));
+
+    let zero_row = rows.iter().find(|r| r.key.id == "zero-cache").unwrap();
+    assert_eq!(zero_row.cache_pct(), None);
+    assert_eq!(zero_row.duration_seconds(), None);
+
+    let clamped_row = rows.iter().find(|r| r.key.id == "clamped").unwrap();
+    assert_eq!(clamped_row.duration_seconds(), Some(0));
+}
+
+#[test]
+fn compatibility_fixture_matches_expected_row_metrics() {
+    use agburn::pricing::{parse_sessions, session::normalize_unified_sessions};
+    let fixture: serde_json::Value =
+        serde_json::from_str(include_str!("fixtures/migration_compatibility.json")).unwrap();
+    let sessions = normalize_unified_sessions(
+        &parse_sessions(&fixture["pricing_sessions"].to_string()).unwrap(),
+    )
+    .unwrap();
+    let mut metadata = Metadata::default();
+    link(
+        &mut metadata,
+        &key(Claude, "agent-abc123"),
+        "11111111-1111-4111-8111-111111111111",
+    );
+    link(
+        &mut metadata,
+        &key(Codex, "33333333-3333-4333-8333-333333333333"),
+        "22222222-2222-4222-8222-222222222222",
+    );
+    for (agent, id, title, started, updated) in [
+        (
+            Claude,
+            "11111111-1111-4111-8111-111111111111",
+            "Refactor billing export",
+            Some("2026-11-30T09:00:00.500000+00:00"),
+            Some("2026-11-30T11:00:00+00:00"),
+        ),
+        (
+            Codex,
+            "22222222-2222-4222-8222-222222222222",
+            "Fix flaky test",
+            Some("2026-11-29T16:00:00+00:00"),
+            Some("2026-11-29T16:40:00+00:00"),
+        ),
+        (
+            Antigravity,
+            "44444444-4444-4444-8444-444444444444",
+            "Review export",
+            None,
+            None,
+        ),
+    ] {
+        metadata.record(
+            key(agent, id),
+            SessionMetadata {
+                title: Some(title.into()),
+                started: started.and_then(parse_timestamp),
+                updated: updated.and_then(parse_timestamp),
+                ..SessionMetadata::default()
+            },
+        );
+    }
+
+    let rows = select(build_rows(&sessions, &metadata).unwrap(), None, None);
+    let expected = fixture["expected_rows"].as_array().unwrap();
+    assert_eq!(rows.len(), expected.len());
+    for ((row, exp), exp_share) in rows.iter().zip(expected).zip([73.5, 23.5, 2.9]) {
+        assert_eq!(row.key.id, exp["id"].as_str().unwrap());
+        assert_eq!(row.title, exp["title"].as_str().unwrap());
+        assert_eq!(row.total_cost(), exp["total_cost"].as_f64().unwrap());
+        assert_eq!(row.main_cost(), exp["main_cost"].as_f64().unwrap());
+        assert_eq!(row.child_cost(), exp["child_cost"].as_f64().unwrap());
+        assert_eq!(row.kids, exp["kids"].as_u64().unwrap() as usize);
+        assert_eq!(row.input_tokens, exp["input_tokens"].as_u64().unwrap());
+        assert_eq!(row.cache_tokens, exp["cache_tokens"].as_u64().unwrap());
+        assert_eq!(row.output_tokens, exp["output_tokens"].as_u64().unwrap());
+        assert_eq!(
+            row.started,
+            parse_timestamp(exp["started"].as_str().unwrap())
+        );
+        assert_eq!(
+            row.updated,
+            parse_timestamp(exp["updated"].as_str().unwrap())
+        );
+        assert_eq!(row.duration_seconds(), exp["duration_seconds"].as_u64());
+        assert_eq!(row.cache_pct(), exp["cache_pct"].as_f64());
+        assert_eq!(row.share_pct, exp_share);
+    }
 }
