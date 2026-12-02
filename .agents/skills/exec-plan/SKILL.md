@@ -5,7 +5,8 @@ description: Execute an approved plan sequentially using fresh implementor subag
 
 # Execute a plan
 
-Invoke as `$exec-plan docs/plans/example.md`. Read the path from the invocation;
+Invoke with a plan path (for example `$exec-plan docs/plans/example.md` or
+`/exec-plan docs/plans/example.md`). Read the path from the invocation;
 there is no assumed `$ARGUMENTS` substitution. Ask if the path is missing.
 
 You are the orchestrator. Read and follow repository AGENTS.md; do not duplicate or

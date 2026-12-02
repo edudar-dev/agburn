@@ -54,6 +54,10 @@ chmod +x "$stage_dir/agburn"
 
 cat >"$stage_dir/ccusage" <<'EOF'
 #!/bin/sh
+if [ "${1:-}" = "--version" ]; then
+  printf '18.0.0\n'
+  exit 0
+fi
 printf '{"sessions":[]}\n'
 EOF
 chmod +x "$stage_dir/ccusage"
@@ -74,6 +78,16 @@ install_output="$(
 
 [ -x "$install_dir/agburn" ] || fail "agburn was not installed to $install_dir/agburn"
 [ -x "$install_dir/ccusage" ] || fail "ccusage was not installed to $install_dir/ccusage"
+
+case "$install_output" in
+  *"Installed agburn $SMOKE_VERSION to $install_dir/agburn"*) ;;
+  *) fail "Installer output did not include agburn version and path: $install_output" ;;
+esac
+
+case "$install_output" in
+  *"Installed ccusage 18.0.0 to $install_dir/ccusage"*) ;;
+  *) fail "Installer output did not include ccusage version and path: $install_output" ;;
+esac
 
 case "$install_output" in
   *"rm -f"*) ;;

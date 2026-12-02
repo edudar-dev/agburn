@@ -97,8 +97,28 @@ try {
     Move-Item -Path $stagedAgburn -Destination $destAgburn -Force
     Move-Item -Path $stagedCcusage -Destination $destCcusage -Force
 
-    Write-Output "Installed agburn to $destAgburn"
-    Write-Output "Installed ccusage to $destCcusage"
+    $agburnVersionOut = ""
+    try {
+        $agburnVersionOut = (& $destAgburn --version 2>$null | Select-Object -First 1)
+    } catch {
+        $agburnVersionOut = ""
+    }
+    $agburnVersion = if ($agburnVersionOut) { ($agburnVersionOut.ToString().Trim() -replace '^agburn\s+', '') } else { $Version }
+
+    $ccusageVersionOut = ""
+    try {
+        $ccusageVersionOut = (& $destCcusage --version 2>$null | Select-Object -First 1)
+    } catch {
+        $ccusageVersionOut = ""
+    }
+    $ccusageVersion = if ($ccusageVersionOut) { ($ccusageVersionOut.ToString().Trim() -replace '^ccusage\s+', '') } else { "" }
+
+    Write-Output "Installed agburn $agburnVersion to $destAgburn"
+    if ($ccusageVersion) {
+        Write-Output "Installed ccusage $ccusageVersion to $destCcusage"
+    } else {
+        Write-Output "Installed ccusage to $destCcusage"
+    }
     Write-Output "To remove:"
     Write-Output "  Remove-Item -Force `"$destAgburn`", `"$destCcusage`""
 }

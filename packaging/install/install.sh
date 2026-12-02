@@ -194,7 +194,21 @@ mkdir -p "$install_dir"
 install_binary "$stage_dir/agburn" "$install_dir" "agburn"
 install_binary "$stage_dir/ccusage" "$install_dir" "ccusage"
 
-echo "Installed agburn to $install_dir/agburn"
-echo "Installed ccusage to $install_dir/ccusage"
+agburn_version="$("$install_dir/agburn" --version 2>/dev/null | head -n 1 || true)"
+if [ -z "$agburn_version" ]; then
+  agburn_version="$version"
+else
+  agburn_version="${agburn_version#agburn }"
+fi
+
+ccusage_version="$("$install_dir/ccusage" --version 2>/dev/null | head -n 1 || true)"
+ccusage_version="${ccusage_version#ccusage }"
+
+echo "Installed agburn $agburn_version to $install_dir/agburn"
+if [ -n "$ccusage_version" ]; then
+  echo "Installed ccusage $ccusage_version to $install_dir/ccusage"
+else
+  echo "Installed ccusage to $install_dir/ccusage"
+fi
 echo "To remove:"
 echo "  rm -f \"$install_dir/agburn\" \"$install_dir/ccusage\""
