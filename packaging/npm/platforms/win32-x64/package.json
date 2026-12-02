@@ -1,5 +1,5 @@
 {
-  "name": "@agburn/win32-x64",
+  "name": "@edudar/agburn-win32-x64",
   "version": "0.2.0",
   "description": "Native agburn binary for Windows x64",
   "license": "MIT",

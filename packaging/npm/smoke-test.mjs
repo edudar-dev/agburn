@@ -120,13 +120,22 @@ function main() {
     assert.equal(platformManifest.scripts, undefined);
 
     const nodeModulesDir = path.join(tempRoot, "install", "node_modules");
-    copyDirRecursive(path.join(outDir, "agburn"), path.join(nodeModulesDir, "agburn"));
+    copyDirRecursive(
+      path.join(outDir, "agburn"),
+      path.join(nodeModulesDir, "@edudar", "agburn")
+    );
     copyDirRecursive(
       path.join(outDir, host.pkgDir),
-      path.join(nodeModulesDir, "@agburn", host.pkgDir)
+      path.join(nodeModulesDir, "@edudar", `agburn-${host.pkgDir}`)
     );
 
-    const wrapperPath = path.join(nodeModulesDir, "agburn", "bin", "agburn.js");
+    const wrapperPath = path.join(
+      nodeModulesDir,
+      "@edudar",
+      "agburn",
+      "bin",
+      "agburn.js"
+    );
 
     const versionRun = runNode([wrapperPath, "--version"], tempRoot);
     assert.equal(

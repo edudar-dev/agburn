@@ -24,9 +24,9 @@ and `windows-x64`.
 **npm / Bun:**
 
 ```bash
-npm install -g agburn
+npm install -g @edudar/agburn
 # or
-bun add -g agburn
+bun add -g @edudar/agburn
 ```
 
 **pip / uv:**
@@ -43,14 +43,14 @@ On macOS and Linux (installs to `~/.local/bin` by default; supports `--version` 
 `--dir`):
 
 ```bash
-curl -fsSL https://raw.githubusercontent.com/edudar/agburn/main/packaging/install/install.sh | sh
+curl -fsSL https://agburn.edudar.dev/install.sh | sh
 ```
 
 On Windows PowerShell (installs to `%LOCALAPPDATA%\agburn\bin` by default; supports
 `-Version` and `-InstallDir`):
 
 ```powershell
-irm https://raw.githubusercontent.com/edudar/agburn/main/packaging/install/install.ps1 | iex
+irm https://agburn.edudar.dev/install.ps1 | iex
 ```
 
 **Homebrew (macOS / Linux):**

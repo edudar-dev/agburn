@@ -1,5 +1,5 @@
 {
-  "name": "@agburn/linux-x64",
+  "name": "@edudar/agburn-linux-x64",
   "version": "0.2.0",
   "description": "Native agburn binary for Linux x64",
   "license": "MIT",
