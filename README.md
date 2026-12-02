@@ -24,9 +24,9 @@ and `windows-x64`.
 **npm / Bun:**
 
 ```bash
-npm install -g @edudar/agburn
+npm install -g @edudar.dev/agburn
 # or
-bun add -g @edudar/agburn
+bun add -g @edudar.dev/agburn
 ```
 
 **pip / uv:**

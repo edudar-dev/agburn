@@ -1,5 +1,5 @@
 {
-  "name": "@edudar/agburn-darwin-x64",
+  "name": "@edudar.dev/agburn-darwin-x64",
   "version": "0.2.0",
   "description": "Native agburn binary for macOS x64",
   "license": "MIT",

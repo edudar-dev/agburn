@@ -1,5 +1,5 @@
 {
-  "name": "@edudar/agburn",
+  "name": "@edudar.dev/agburn",
   "version": "0.2.0",
   "description": "Per-session cost and token usage for AI coding agents",
   "license": "MIT",
@@ -10,10 +10,10 @@
     "bin/agburn.js"
   ],
   "optionalDependencies": {
-    "@edudar/agburn-darwin-arm64": "0.2.0",
-    "@edudar/agburn-darwin-x64": "0.2.0",
-    "@edudar/agburn-linux-x64": "0.2.0",
-    "@edudar/agburn-linux-arm64": "0.2.0",
-    "@edudar/agburn-win32-x64": "0.2.0"
+    "@edudar.dev/agburn-darwin-arm64": "0.2.0",
+    "@edudar.dev/agburn-darwin-x64": "0.2.0",
+    "@edudar.dev/agburn-linux-x64": "0.2.0",
+    "@edudar.dev/agburn-linux-arm64": "0.2.0",
+    "@edudar.dev/agburn-win32-x64": "0.2.0"
   }
 }

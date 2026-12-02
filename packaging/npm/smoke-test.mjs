@@ -122,16 +122,16 @@ function main() {
     const nodeModulesDir = path.join(tempRoot, "install", "node_modules");
     copyDirRecursive(
       path.join(outDir, "agburn"),
-      path.join(nodeModulesDir, "@edudar", "agburn")
+      path.join(nodeModulesDir, "@edudar.dev", "agburn")
     );
     copyDirRecursive(
       path.join(outDir, host.pkgDir),
-      path.join(nodeModulesDir, "@edudar", `agburn-${host.pkgDir}`)
+      path.join(nodeModulesDir, "@edudar.dev", `agburn-${host.pkgDir}`)
     );
 
     const wrapperPath = path.join(
       nodeModulesDir,
-      "@edudar",
+      "@edudar.dev",
       "agburn",
       "bin",
       "agburn.js"

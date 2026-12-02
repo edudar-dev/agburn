@@ -4,11 +4,11 @@
 const { spawnSync } = require("node:child_process");
 
 const PLATFORM_PACKAGES = {
-  "darwin:arm64": { pkg: "@edudar/agburn-darwin-arm64", bin: "bin/agburn" },
-  "darwin:x64": { pkg: "@edudar/agburn-darwin-x64", bin: "bin/agburn" },
-  "linux:x64": { pkg: "@edudar/agburn-linux-x64", bin: "bin/agburn" },
-  "linux:arm64": { pkg: "@edudar/agburn-linux-arm64", bin: "bin/agburn" },
-  "win32:x64": { pkg: "@edudar/agburn-win32-x64", bin: "bin/agburn.exe" },
+  "darwin:arm64": { pkg: "@edudar.dev/agburn-darwin-arm64", bin: "bin/agburn" },
+  "darwin:x64": { pkg: "@edudar.dev/agburn-darwin-x64", bin: "bin/agburn" },
+  "linux:x64": { pkg: "@edudar.dev/agburn-linux-x64", bin: "bin/agburn" },
+  "linux:arm64": { pkg: "@edudar.dev/agburn-linux-arm64", bin: "bin/agburn" },
+  "win32:x64": { pkg: "@edudar.dev/agburn-win32-x64", bin: "bin/agburn.exe" },
 };
 
 const key = `${process.platform}:${process.arch}`;
