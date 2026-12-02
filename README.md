@@ -39,25 +39,29 @@ uv tool install agburn
 
 **Standalone installers (macOS, Linux, Windows):**
 
-On macOS and Linux (installs to `~/.local/bin` by default; supports `--version` and
-`--dir`):
+`https://agburn.edudar.dev` serves the installers from the latest GitHub release. On macOS
+and Linux (installs to `~/.local/bin` by default; supports `--version` / `AGBURN_VERSION`
+and `--dir` / `AGBURN_INSTALL_DIR`):
 
 ```bash
 curl -fsSL https://agburn.edudar.dev/install.sh | sh
+# or pin a specific version:
+curl -fsSL https://agburn.edudar.dev/install.sh | sh -s -- --version 0.2.0
 ```
 
 On Windows PowerShell (installs to `%LOCALAPPDATA%\agburn\bin` by default; supports
-`-Version` and `-InstallDir`):
+`-Version` / `AGBURN_VERSION` and `-InstallDir` / `AGBURN_INSTALL_DIR`):
 
 ```powershell
 irm https://agburn.edudar.dev/install.ps1 | iex
+# or pin a specific version:
+& ([scriptblock]::Create((irm https://agburn.edudar.dev/install.ps1))) -Version 0.2.0
 ```
 
 **Homebrew (macOS / Linux):**
 
 ```bash
-brew tap edudar/agburn
-brew install agburn
+brew install edudar/agburn/agburn
 ```
 
 **From source:**
@@ -173,6 +177,21 @@ no separate runtime SQLite install. The project's own code is MIT licensed.
 Adding an agent: create `src/providers/<name>.rs` to collect metadata, register the
 variant on `Agent` in `src/metadata.rs`, wire its pricing source in
 `src/pricing/session.rs`, and hook its collector and CLI flag into `src/main.rs`.
+
+### Publishing a release
+
+Tagging `v*` triggers `.github/workflows/release.yml` to build all 5 targets, generate
+`SHA256SUMS.txt`, and create the GitHub Release. From a published release tag, you can
+publish to npm (`@edudar.dev/agburn`), PyPI (`agburn`), and Homebrew (`edudar/homebrew-agburn`)
+with one command (supports `--only`, `--skip-*`, and `--dry-run`):
+
+```bash
+python3 packaging/publish.py --from-release v0.2.0
+```
+
+In GitHub Actions, `publish-npm`, `publish-pypi` (both via OIDC Trusted Publishing), and
+`publish-homebrew` (using the `HOMEBREW_TAP_TOKEN` secret) run automatically when the
+repository variables `PUBLISH_NPM`, `PUBLISH_PYPI`, and `PUBLISH_HOMEBREW` are set to `true`.
 
 ## License
 
