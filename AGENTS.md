@@ -245,6 +245,9 @@ caused only by a denied service is reported, not changed to pass in the worker.
 
 - **Commit only when the maintainer says "commit"; push only when they say "push"**
   ("commit and push" means both). "Push when the check passes" means wait for CI green.
+- **Never create a tag or release if a build is not green.** Before creating a release
+  tag, wait for both CI (`.github/workflows/ci.yml`) and a `workflow_dispatch` run of the
+  release workflow (`.github/workflows/release.yml`) to pass on the target commit.
 - **By default, stop after each logical change.** Implement and verify one commit's
   worth of work, then wait for approval before committing or starting the next. Never
   pile several fixes or steps into one dirty working tree. New code is reviewed before
