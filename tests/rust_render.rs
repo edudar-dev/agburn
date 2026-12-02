@@ -356,3 +356,24 @@ fn render_pretty_handles_empty_pct_and_r14_sanitization() {
     );
     assert!(render_csv(&[row], false, Some(utc), false).contains(&format!("\"{raw_title}\"")));
 }
+
+#[test]
+fn render_pretty_aligns_column_headers_with_rows() {
+    let row = build_titled_row(
+        Agent::Claude,
+        "abcdef123456",
+        "Test title",
+        12.5,
+        (1_500, 500, 1_200_000),
+        (Some("2026-11-30T10:00:00Z"), Some("2026-11-30T11:05:00Z")),
+    );
+    let utc = FixedOffset::east_opt(0).unwrap();
+    for show_pct in [false, true] {
+        let pretty = render_pretty(std::slice::from_ref(&row), show_pct, Some(utc));
+        let lines: Vec<&str> = pretty.lines().collect();
+        assert_eq!(lines.len(), 3);
+        let header_pipes: Vec<usize> = lines[0].match_indices('|').map(|(i, _)| i).collect();
+        let row_pipes: Vec<usize> = lines[2].match_indices('|').map(|(i, _)| i).collect();
+        assert_eq!(header_pipes, row_pipes, "show_pct={show_pct}");
+    }
+}

@@ -191,7 +191,7 @@ pub fn render_csv(
 pub fn render_pretty(rows: &[Row], show_pct: bool, display_offset: Option<FixedOffset>) -> String {
     let pct_hdr = if show_pct { " |  SHARE" } else { "" };
     let hdr = format!(
-        "AGENT       | ID       | STARTED     | UPDATED     |    DUR |   TOTAL |    MAIN | \
+        "AGENT       | ID       | STARTED     | UPDATED     |    DUR |   TOTAL |    MAIN |   \
          CHILD{pct_hdr} | KIDS |      IN |    CACHE |     OUT | CACHE% | CHAT NAME"
     );
     let mut out = format!(
