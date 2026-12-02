@@ -1,6 +1,12 @@
 # Changelog
 
-## 0.1.0 — unreleased
+## 0.2.0 — 2026-12-01
+
+- Providers: fold Antigravity subagents into their parent sessions.
+- Render: align the `CHILD` column header in pretty output.
+- Installers: print installed `agburn` and `ccusage` versions in the post-install status.
+
+## 0.1.0
 
 First packaged release, ported from the single-file `ai_usage.sh` and cut over to the
 native Rust CLI.

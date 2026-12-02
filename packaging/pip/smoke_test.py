@@ -21,7 +21,7 @@ SCRIPT_DIR = Path(__file__).resolve().parent
 REPO_ROOT = SCRIPT_DIR.parent.parent
 BUILD_WHEEL = SCRIPT_DIR / "build_wheel.py"
 
-SMOKE_VERSION = "0.1.0"
+SMOKE_VERSION = "0.2.0"
 EXPECTED_SCRIPT_MODE = 0o755
 
 HOST_TARGETS: dict[tuple[str, str], tuple[str, str, str]] = {

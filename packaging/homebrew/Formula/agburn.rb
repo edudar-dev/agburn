@@ -1,7 +1,7 @@
 class Agburn < Formula
   desc "Per-session cost and token usage for AI coding agents"
   homepage "https://github.com/edudar/agburn"
-  version "0.1.0"
+  version "0.2.0"
   license "MIT"
 
   # Placeholder sha256 values must be updated from SHA256SUMS.txt on each release tag.

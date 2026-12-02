@@ -5,7 +5,7 @@ SCRIPT_DIR="$(CDPATH= cd -- "$(dirname -- "$0")" && pwd)"
 REPO_ROOT="$(CDPATH= cd -- "$SCRIPT_DIR/../.." && pwd)"
 INSTALL_SH="$SCRIPT_DIR/install.sh"
 AGBURN_BIN="${1:-$REPO_ROOT/target/debug/agburn}"
-SMOKE_VERSION="0.1.0"
+SMOKE_VERSION="0.2.0"
 
 fail() {
   echo "FAIL: $*" >&2

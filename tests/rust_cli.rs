@@ -87,7 +87,10 @@ fn help_and_version_exit_zero() {
     let out = run(&["--version"]);
     assert_eq!(out.status.code(), Some(0));
     assert!(out.stderr.is_empty());
-    assert_eq!(out.stdout, b"agburn 0.1.0\n");
+    assert_eq!(
+        out.stdout,
+        concat!("agburn ", env!("CARGO_PKG_VERSION"), "\n").as_bytes()
+    );
 }
 
 #[test]

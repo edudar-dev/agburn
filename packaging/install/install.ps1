@@ -1,6 +1,6 @@
 [CmdletBinding()]
 param(
-    [string]$Version = $(if ($env:AGBURN_VERSION) { $env:AGBURN_VERSION } else { "0.1.0" }),
+    [string]$Version = $(if ($env:AGBURN_VERSION) { $env:AGBURN_VERSION } else { "0.2.0" }),
     [string]$InstallDir = $(if ($env:AGBURN_INSTALL_DIR) { $env:AGBURN_INSTALL_DIR } else { "" }),
     [string]$BaseUrl = $(if ($env:AGBURN_BASE_URL) { $env:AGBURN_BASE_URL } else { "https://github.com/edudar/agburn/releases/download" })
 )

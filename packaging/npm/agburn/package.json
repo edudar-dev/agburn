@@ -1,6 +1,6 @@
 {
   "name": "agburn",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "description": "Per-session cost and token usage for AI coding agents",
   "license": "MIT",
   "bin": {
@@ -10,10 +10,10 @@
     "bin/agburn.js"
   ],
   "optionalDependencies": {
-    "@agburn/darwin-arm64": "0.1.0",
-    "@agburn/darwin-x64": "0.1.0",
-    "@agburn/linux-x64": "0.1.0",
-    "@agburn/linux-arm64": "0.1.0",
-    "@agburn/win32-x64": "0.1.0"
+    "@agburn/darwin-arm64": "0.2.0",
+    "@agburn/darwin-x64": "0.2.0",
+    "@agburn/linux-x64": "0.2.0",
+    "@agburn/linux-arm64": "0.2.0",
+    "@agburn/win32-x64": "0.2.0"
   }
 }

@@ -1,7 +1,7 @@
 #!/bin/sh
 set -eu
 
-DEFAULT_VERSION="0.1.0"
+DEFAULT_VERSION="0.2.0"
 DEFAULT_BASE_URL="https://github.com/edudar/agburn/releases/download"
 GITHUB_LATEST_API="https://api.github.com/repos/edudar/agburn/releases/latest"
 
@@ -14,13 +14,13 @@ Usage:
 
 Options:
   --version <ver>  Release version to install (or "latest").
-                   Overrides AGBURN_VERSION (default: 0.1.0).
+                   Overrides AGBURN_VERSION (default: 0.2.0).
   --dir <dir>      Target bin directory.
                    Overrides AGBURN_INSTALL_DIR (default: $HOME/.local/bin).
   -h, --help       Show this help message.
 
 Environment:
-  AGBURN_VERSION      Version to install (default: 0.1.0; "latest" queries GitHub).
+  AGBURN_VERSION      Version to install (default: 0.2.0; "latest" queries GitHub).
   AGBURN_INSTALL_DIR  Destination directory (default: $HOME/.local/bin).
   AGBURN_BASE_URL     Release base URL (default: GitHub releases download URL).
 EOF
