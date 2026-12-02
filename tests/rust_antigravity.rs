@@ -330,3 +330,147 @@ fn corrupt_and_missing_table_databases_retain_spans_without_aborting() {
         Some("Swarm worker: gamma-2")
     );
 }
+
+#[test]
+fn extracts_parent_id_from_trajectory_metadata_blob_and_ignores_self_links() {
+    let home = TempHome::new("ag_parent_id");
+    let conv = home.path().join(".gemini/antigravity/conversations");
+
+    let root = "11111111-1111-1111-1111-111111111111";
+    let child = "22222222-2222-2222-2222-222222222222";
+    let grandchild = "33333333-3333-3333-3333-333333333333";
+    let self_link = "44444444-4444-4444-4444-444444444444";
+    let malformed = "55555555-5555-5555-5555-555555555555";
+
+    write_swarm_db(
+        &conv.join(format!("{root}.db")),
+        "CREATE TABLE trajectory_metadata_blob (data BLOB);",
+        Some(b"plain root metadata"),
+    );
+
+    let mut child_blob = b"\x00\x01\x2a\x24".to_vec();
+    child_blob.extend_from_slice(root.as_bytes());
+    child_blob.extend_from_slice(b"\x32\x24");
+    child_blob.extend_from_slice(root.as_bytes());
+    write_swarm_db(
+        &conv.join(format!("{child}.db")),
+        "CREATE TABLE trajectory_metadata_blob (data BLOB);",
+        Some(&child_blob),
+    );
+
+    let mut grandchild_blob = b"\x2a\x24".to_vec();
+    grandchild_blob.extend_from_slice(child.as_bytes());
+    grandchild_blob.extend_from_slice(b"\x32\x24");
+    grandchild_blob.extend_from_slice(root.as_bytes());
+    write_swarm_db(
+        &conv.join(format!("{grandchild}.db")),
+        "CREATE TABLE trajectory_metadata_blob (data BLOB);",
+        Some(&grandchild_blob),
+    );
+
+    let mut self_blob = b"\x2a\x24".to_vec();
+    self_blob.extend_from_slice(self_link.as_bytes());
+    self_blob.extend_from_slice(b"\x32\x24");
+    self_blob.extend_from_slice(self_link.as_bytes());
+    write_swarm_db(
+        &conv.join(format!("{self_link}.db")),
+        "CREATE TABLE trajectory_metadata_blob (data BLOB);",
+        Some(&self_blob),
+    );
+
+    let mut bad_blob = b"\x2a\x24".to_vec();
+    bad_blob.extend_from_slice(b"11111111-1111-1111-1111-11111111111G");
+    bad_blob.extend_from_slice(b"\x32\x24");
+    bad_blob.extend_from_slice(root.as_bytes());
+    bad_blob.extend_from_slice(b"\x2a\x24");
+    bad_blob.extend_from_slice(b"11111111-1111-1111-1111-111111111111");
+    bad_blob.extend_from_slice(b"\x33\x24");
+    bad_blob.extend_from_slice(root.as_bytes());
+    write_swarm_db(
+        &conv.join(format!("{malformed}.db")),
+        "CREATE TABLE trajectory_metadata_blob (data BLOB);",
+        Some(&bad_blob),
+    );
+
+    let mut meta = Metadata::default();
+    let warnings = collect_antigravity(home.path(), None, &mut meta);
+    assert!(warnings.is_empty(), "unexpected warnings: {warnings:?}");
+
+    assert_eq!(meta.get(&ag_key(root)).unwrap().parent_id, None);
+    assert_eq!(
+        meta.get(&ag_key(child)).unwrap().parent_id.as_deref(),
+        Some(root)
+    );
+    assert_eq!(
+        meta.get(&ag_key(grandchild)).unwrap().parent_id.as_deref(),
+        Some(child)
+    );
+    assert_eq!(meta.root_of(&ag_key(grandchild)), ag_key(root));
+    assert_eq!(meta.get(&ag_key(self_link)).unwrap().parent_id, None);
+    assert_eq!(meta.get(&ag_key(malformed)).unwrap().parent_id, None);
+}
+
+#[test]
+fn time_window_preserves_stale_antigravity_child_under_active_root() {
+    let home = TempHome::new("ag_stale_tree");
+    let conv = home.path().join(".gemini/antigravity/conversations");
+
+    let root = "aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa";
+    let stale_child = "bbbbbbbb-bbbb-bbbb-bbbb-bbbbbbbbbbbb";
+    let unrelated_stale = "cccccccc-cccc-cccc-cccc-cccccccccccc";
+
+    let root_db = conv.join(format!("{root}.db"));
+    write_swarm_db(
+        &root_db,
+        "CREATE TABLE trajectory_metadata_blob (data BLOB);",
+        Some(b"active root"),
+    );
+    File::options()
+        .write(true)
+        .open(&root_db)
+        .unwrap()
+        .set_modified(SystemTime::UNIX_EPOCH + Duration::from_secs(1_764_504_000))
+        .unwrap();
+
+    let mut child_blob = b"\x09stale-kid\x42Native swarm worker\x2a\x24".to_vec();
+    child_blob.extend_from_slice(root.as_bytes());
+    child_blob.extend_from_slice(b"\x32\x24");
+    child_blob.extend_from_slice(root.as_bytes());
+    let child_db = conv.join(format!("{stale_child}.db"));
+    write_swarm_db(
+        &child_db,
+        "CREATE TABLE trajectory_metadata_blob (data BLOB);",
+        Some(&child_blob),
+    );
+    File::options()
+        .write(true)
+        .open(&child_db)
+        .unwrap()
+        .set_modified(SystemTime::UNIX_EPOCH + Duration::from_secs(1_764_331_200))
+        .unwrap();
+
+    let unrelated_db = conv.join(format!("{unrelated_stale}.db"));
+    write_swarm_db(
+        &unrelated_db,
+        "CREATE TABLE trajectory_metadata_blob (data BLOB);",
+        Some(b"unrelated stale"),
+    );
+    File::options()
+        .write(true)
+        .open(&unrelated_db)
+        .unwrap()
+        .set_modified(SystemTime::UNIX_EPOCH + Duration::from_secs(1_764_331_200))
+        .unwrap();
+
+    let since = parse_timestamp("2025-11-29T00:00:00Z");
+    let mut meta = Metadata::default();
+    let warnings = collect_antigravity(home.path(), since, &mut meta);
+    assert!(warnings.is_empty(), "unexpected warnings: {warnings:?}");
+
+    let child_rec = meta.get(&ag_key(stale_child)).expect("stale child kept");
+    assert_eq!(child_rec.parent_id.as_deref(), Some(root));
+    assert_eq!(child_rec.updated, parse_timestamp("2025-11-28T12:00:00Z"));
+    assert!(child_rec.started.is_some());
+    assert_eq!(child_rec.title.as_deref(), Some("Swarm worker: stale-kid"));
+    assert!(meta.get(&ag_key(unrelated_stale)).is_none());
+}

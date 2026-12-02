@@ -12,6 +12,8 @@ native Rust CLI.
 - Fixed: unified Codex `inputTokens` are no longer reduced twice by cache reads.
 - Fixed: nested Codex parent metadata (`payload.source.subagent.thread_spawn.parent_thread_id`)
   is folded into its parent tree.
+- Fixed: Antigravity subagent sessions (`trajectory_metadata_blob` parent links) are folded
+  into their parent session.
 - Fixed: per-file metadata errors and structurally malformed records degrade gracefully
   with stderr warnings instead of aborting the report.
 - Fixed: strict pricing envelope and numeric validation rejects malformed output and

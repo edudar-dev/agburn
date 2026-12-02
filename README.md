@@ -136,9 +136,10 @@ the result to `claude`, `codex`, and `antigravity`.
 
 Output includes chat titles and the start of your first prompt; review it before sharing.
 
-The Antigravity formats are undocumented and were reverse-engineered, so titles there
-may disappear after an Antigravity update. Antigravity `STARTED` uses filesystem
-birthtime (or mtime where unsupported) as an estimate and has no parent-link extraction.
+The Antigravity formats are undocumented and were reverse-engineered, so titles and
+parent links there may disappear after an Antigravity update. Antigravity subagent
+parent links are read from `trajectory_metadata_blob`, while `STARTED` remains a
+filesystem birthtime (or mtime where unsupported) estimate.
 
 ## Development
 

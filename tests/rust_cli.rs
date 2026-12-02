@@ -211,6 +211,69 @@ JSON"#,
 
 #[cfg(unix)]
 #[test]
+fn antigravity_json_subagent_folds_into_parent() {
+    let dir = TempDir::new("antigravity-subagent");
+    let home = dir.0.join("home");
+    let ag_root = home.join(".gemini/antigravity");
+    fs::create_dir_all(ag_root.join("annotations")).unwrap();
+    fs::create_dir_all(ag_root.join("conversations")).unwrap();
+
+    let parent_id = "aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa";
+    let child_id = "bbbbbbbb-bbbb-bbbb-bbbb-bbbbbbbbbbbb";
+
+    fs::write(
+        ag_root.join(format!("annotations/{parent_id}.pbtxt")),
+        br#"title: "Parent Task""#,
+    )
+    .unwrap();
+    fs::write(ag_root.join(format!("conversations/{parent_id}.db")), b"").unwrap();
+
+    let mut blob = b"\x2a\x24".to_vec();
+    blob.extend_from_slice(parent_id.as_bytes());
+    blob.extend_from_slice(b"\x32\x24");
+    blob.extend_from_slice(parent_id.as_bytes());
+    let child_db = ag_root.join(format!("conversations/{child_id}.db"));
+    let con = rusqlite::Connection::open(&child_db).unwrap();
+    con.execute_batch("CREATE TABLE trajectory_metadata_blob (data BLOB);")
+        .unwrap();
+    con.execute(
+        "INSERT INTO trajectory_metadata_blob (data) VALUES (?1)",
+        [blob.as_slice()],
+    )
+    .unwrap();
+
+    let ccusage = dir.0.join("ccusage");
+    write_exec(
+        &ccusage,
+        &format!(
+            r#"cat <<'JSON'
+{{"sessions":[
+  {{"agent":"antigravity","sessionId":"{parent_id}","totalCost":3.0,"inputTokens":100,"cacheReadTokens":25,"outputTokens":10}},
+  {{"agent":"antigravity","sessionId":"{child_id}","totalCost":1.5,"inputTokens":40,"cacheReadTokens":10,"outputTokens":5}}
+]}}
+JSON"#
+        ),
+    );
+
+    let out = run_env(&["-a", "antigravity", "-f", "json"], &home, &ccusage);
+    assert_eq!(
+        out.status.code(),
+        Some(0),
+        "stderr={}",
+        String::from_utf8_lossy(&out.stderr)
+    );
+    let rows: Vec<Value> = serde_json::from_slice(&out.stdout).unwrap();
+    assert_eq!(rows.len(), 1);
+    assert_eq!(rows[0]["id"], parent_id);
+    assert_eq!(rows[0]["title"], "Parent Task");
+    assert_eq!(rows[0]["kids"], 1);
+    assert_eq!(rows[0]["main_cost"], 3.0);
+    assert_eq!(rows[0]["child_cost"], 1.5);
+    assert_eq!(rows[0]["total_cost"], 4.5);
+}
+
+#[cfg(unix)]
+#[test]
 fn missing_home_exits_one() {
     let dir = TempDir::new("missing-home");
     let ccusage = dir.0.join("ccusage");

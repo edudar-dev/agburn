@@ -1,3 +1,4 @@
+use std::collections::HashSet;
 use std::fs::{self, File};
 use std::io::Read;
 use std::path::{Path, PathBuf};
@@ -18,6 +19,10 @@ const SQLITE_BUSY_TIMEOUT_MS: u64 = 500;
 const SWARM_MARKER: &[u8] = b"Native swarm worker";
 const SWARM_MAX_NAME_LEN: usize = 46;
 const SWARM_MAX_GAP_BYTES: usize = 4;
+const UUID_LEN: usize = 36;
+const UUID_HYPHENS: [usize; 4] = [8, 13, 18, 23];
+const PARENT_TAG: &[u8] = b"\x2a\x24";
+const ROOT_TAG: &[u8] = b"\x32\x24";
 
 /// Collect Antigravity IDE & CLI session metadata from `~/.gemini/antigravity*`,
 /// returning any degraded-metadata warnings.
@@ -144,6 +149,12 @@ fn collect_annotations(root: &Path, meta: &mut Metadata, warnings: &mut Vec<Stri
     }
 }
 
+struct ConversationDb {
+    path: PathBuf,
+    key: SessionKey,
+    blob: Option<Vec<u8>>,
+}
+
 fn collect_conversations(
     root: &Path,
     is_cli: bool,
@@ -158,8 +169,11 @@ fn collect_conversations(
     if !dir.is_dir() {
         return;
     }
+
+    let mut dbs = Vec::new();
+    let mut active_keys = Vec::new();
     for db in read_dir_sorted(&dir, warnings) {
-        if db.extension().and_then(|e| e.to_str()) != Some("db") || stale(&db, since) {
+        if db.extension().and_then(|e| e.to_str()) != Some("db") {
             continue;
         }
         let Some(sid) = db
@@ -169,12 +183,45 @@ fn collect_conversations(
         else {
             continue;
         };
-        let st = match fs::metadata(&db) {
+        let key = SessionKey {
+            agent: Agent::Antigravity,
+            id: sid.to_string(),
+        };
+        let blob = read_trajectory_blob(&db);
+        if let Some(parent_id) = blob.as_deref().and_then(|b| extract_parent_id(b, sid)) {
+            meta.record(
+                key.clone(),
+                SessionMetadata {
+                    parent_id: Some(parent_id),
+                    ..SessionMetadata::default()
+                },
+            );
+        }
+        if since.is_some() && !stale(&db, since) {
+            active_keys.push(key.clone());
+        }
+        dbs.push(ConversationDb {
+            path: db,
+            key,
+            blob,
+        });
+    }
+
+    let active_roots: Option<HashSet<SessionKey>> =
+        since.map(|_| active_keys.iter().map(|k| meta.root_of(k)).collect());
+
+    for entry in dbs {
+        if let Some(roots) = &active_roots
+            && !roots.contains(&meta.root_of(&entry.key))
+        {
+            continue;
+        }
+        let st = match fs::metadata(&entry.path) {
             Ok(st) => st,
             Err(err) => {
                 warnings.push(format!(
                     "antigravity: failed to stat {}: {err}",
-                    db.display()
+                    entry.path.display()
                 ));
                 continue;
             }
@@ -184,7 +231,7 @@ fn collect_conversations(
             Err(err) => {
                 warnings.push(format!(
                     "antigravity: failed to read mtime for {}: {err}",
-                    db.display()
+                    entry.path.display()
                 ));
                 continue;
             }
@@ -192,30 +239,29 @@ fn collect_conversations(
         // Clamp to mtime so backdated/preserved mtimes on filesystems that keep
         // original birthtime (e.g. Linux ext4) never yield started > updated.
         let born = st.created().unwrap_or(mtime).min(mtime);
-        let key = SessionKey {
-            agent: Agent::Antigravity,
-            id: sid.to_string(),
-        };
         meta.record(
-            key.clone(),
+            entry.key.clone(),
             SessionMetadata {
                 started: Some(DateTime::<Utc>::from(born).with_timezone(&utc_offset)),
                 updated: Some(DateTime::<Utc>::from(mtime).with_timezone(&utc_offset)),
                 ..SessionMetadata::default()
             },
         );
-        let has_title = meta.get(&key).and_then(|r| r.title.as_ref()).is_some();
+        let has_title = meta
+            .get(&entry.key)
+            .and_then(|r| r.title.as_ref())
+            .is_some();
         if !has_title {
-            if let Some(title) = read_swarm_title(&db) {
-                record_title(meta, sid, title);
+            if let Some(name) = entry.blob.as_deref().and_then(extract_swarm_worker) {
+                record_title(meta, &entry.key.id, format!("Swarm worker: {name}"));
             } else if is_cli {
-                record_title(meta, sid, CLI_FALLBACK_TITLE.to_string());
+                record_title(meta, &entry.key.id, CLI_FALLBACK_TITLE.to_string());
             }
         }
     }
 }
 
-fn read_swarm_title(db: &Path) -> Option<String> {
+fn read_trajectory_blob(db: &Path) -> Option<Vec<u8>> {
     let con = Connection::open_with_flags(
         db,
         OpenFlags::SQLITE_OPEN_READ_ONLY | OpenFlags::SQLITE_OPEN_NO_MUTEX,
@@ -239,7 +285,27 @@ fn read_swarm_title(db: &Path) -> Option<String> {
             ValueRef::Real(num) => blob.extend_from_slice(num.to_string().as_bytes()),
         }
     }
-    extract_swarm_worker(&blob).map(|name| format!("Swarm worker: {name}"))
+    Some(blob)
+}
+
+fn extract_parent_id(blob: &[u8], self_id: &str) -> Option<String> {
+    const RECORD_LEN: usize = PARENT_TAG.len() + UUID_LEN + ROOT_TAG.len() + UUID_LEN;
+    for window in blob.windows(RECORD_LEN) {
+        if !window.starts_with(PARENT_TAG) {
+            continue;
+        }
+        let parent_start = PARENT_TAG.len();
+        let root_tag_start = parent_start + UUID_LEN;
+        if !window[root_tag_start..].starts_with(ROOT_TAG) {
+            continue;
+        }
+        let parent = &window[parent_start..root_tag_start];
+        let root = &window[root_tag_start + ROOT_TAG.len()..];
+        if is_canonical_uuid(parent) && is_canonical_uuid(root) && parent != self_id.as_bytes() {
+            return std::str::from_utf8(parent).ok().map(str::to_string);
+        }
+    }
+    None
 }
 
 fn extract_swarm_worker(blob: &[u8]) -> Option<&str> {
@@ -456,19 +522,21 @@ fn unescape_pbtxt(raw: &str) -> String {
     String::from_utf8_lossy(&out).into_owned()
 }
 
-fn extract_first_uuid(text: &str) -> Option<&str> {
-    const UUID_LEN: usize = 36;
-    const HYPHENS: [usize; 4] = [8, 13, 18, 23];
-    let bytes = text.as_bytes();
-    for slice in bytes.windows(UUID_LEN) {
-        let valid = slice.iter().enumerate().all(|(i, &b)| {
-            if HYPHENS.contains(&i) {
+fn is_canonical_uuid(slice: &[u8]) -> bool {
+    slice.len() == UUID_LEN
+        && slice.iter().enumerate().all(|(i, &b)| {
+            if UUID_HYPHENS.contains(&i) {
                 b == b'-'
             } else {
                 matches!(b, b'0'..=b'9' | b'a'..=b'f')
             }
-        });
-        if valid {
+        })
+}
+
+fn extract_first_uuid(text: &str) -> Option<&str> {
+    let bytes = text.as_bytes();
+    for slice in bytes.windows(UUID_LEN) {
+        if is_canonical_uuid(slice) {
             return std::str::from_utf8(slice).ok();
         }
     }
