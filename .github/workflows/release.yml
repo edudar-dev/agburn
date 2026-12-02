@@ -18,31 +18,31 @@ jobs:
           - target: macos-arm64
             os: macos-latest
             rust_target: aarch64-apple-darwin
-            bun_target: bun-darwin-arm64
+            ccusage_pkg: ccusage-darwin-arm64
             exe_ext: ""
             archive_ext: tar.gz
           - target: macos-x64
             os: macos-latest
             rust_target: x86_64-apple-darwin
-            bun_target: bun-darwin-x64
+            ccusage_pkg: ccusage-darwin-x64
             exe_ext: ""
             archive_ext: tar.gz
           - target: linux-x64
             os: ubuntu-24.04
             rust_target: x86_64-unknown-linux-gnu
-            bun_target: bun-linux-x64
+            ccusage_pkg: ccusage-linux-x64
             exe_ext: ""
             archive_ext: tar.gz
           - target: linux-arm64
             os: ubuntu-24.04-arm
             rust_target: aarch64-unknown-linux-gnu
-            bun_target: bun-linux-arm64
+            ccusage_pkg: ccusage-linux-arm64
             exe_ext: ""
             archive_ext: tar.gz
           - target: windows-x64
             os: windows-latest
             rust_target: x86_64-pc-windows-msvc
-            bun_target: bun-windows-x64
+            ccusage_pkg: ccusage-win32-x64
             exe_ext: .exe
             archive_ext: zip
     runs-on: ${{ matrix.os }}
@@ -70,10 +70,7 @@ jobs:
       - name: Build agburn
         run: cargo build --release --locked --target ${{ matrix.rust_target }}
 
-      - name: Install Bun
-        uses: oven-sh/setup-bun@v2
-
-      - name: Compile pinned ccusage executable
+      - name: Fetch pinned ccusage executable
         shell: bash
         run: |
           set -euo pipefail
@@ -82,22 +79,16 @@ jobs:
             echo "packaging/ccusage-version.txt is empty" >&2
             exit 1
           fi
-          mkdir -p "dist/${{ matrix.target }}" .ccusage-build
-          pushd .ccusage-build >/dev/null
-          printf '{"name":"ccusage-stage","private":true}\n' > package.json
-          bun add --exact "ccusage@${ccusage_version}"
-          entrypoint="$(bun -e '
-            const path = require("path");
-            const pkg = require("./node_modules/ccusage/package.json");
-            const bin = typeof pkg.bin === "string" ? pkg.bin : pkg.bin.ccusage;
-            console.log(path.join("node_modules", "ccusage", bin));
-          ')"
-          bun build "$entrypoint" \
-            --compile \
-            --target="${{ matrix.bun_target }}" \
-            --outfile="../dist/${{ matrix.target }}/ccusage${{ matrix.exe_ext }}"
-          popd >/dev/null
-          rm -rf .ccusage-build
+          tmp_dir="$(mktemp -d)"
+          trap 'rm -rf "$tmp_dir"' EXIT
+          url="https://registry.npmjs.org/@ccusage/${{ matrix.ccusage_pkg }}/-/${{ matrix.ccusage_pkg }}-${ccusage_version}.tgz"
+          curl -fsSL "$url" -o "$tmp_dir/ccusage.tgz"
+          tar -xzf "$tmp_dir/ccusage.tgz" -C "$tmp_dir" "package/bin/ccusage${{ matrix.exe_ext }}"
+          mkdir -p "dist/${{ matrix.target }}"
+          cp "$tmp_dir/package/bin/ccusage${{ matrix.exe_ext }}" "dist/${{ matrix.target }}/ccusage${{ matrix.exe_ext }}"
+          if [[ -z "${{ matrix.exe_ext }}" ]]; then
+            chmod +x "dist/${{ matrix.target }}/ccusage${{ matrix.exe_ext }}"
+          fi
 
       - name: Stage release files
         shell: bash
