@@ -19,3 +19,19 @@ jobs:
       - run: cargo fetch --locked
       - run: cargo clippy --offline --locked --all-targets -- -D warnings
       - run: cargo test --offline --locked
+
+  packaging:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: node packaging/npm/smoke-test.mjs
+      - run: python3 packaging/pip/smoke_test.py
+      - run: bash packaging/install/smoke_test.sh
+      - run: python3 packaging/publish_test.py -v
+      - run: python3 packaging/homebrew/publish_test.py -v
