@@ -98,7 +98,7 @@ home_dir="$TMPDIR_ROOT/home dir"
 mkdir -p "$home_dir"
 
 # Clear PATH of Python, Node, Bun, and npm so execution depends only on installed binaries.
-clean_path="$install_dir:/bin"
+clean_path="$install_dir"
 for tool in python python3 node bun npm; do
   if PATH="$clean_path" command -v "$tool" >/dev/null 2>&1; then
     fail "Expected $tool to be absent from clean_path ($clean_path)"
