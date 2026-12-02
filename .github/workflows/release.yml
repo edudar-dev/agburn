@@ -83,12 +83,17 @@ jobs:
           trap 'rm -rf "$tmp_dir"' EXIT
           url="https://registry.npmjs.org/@ccusage/${{ matrix.ccusage_pkg }}/-/${{ matrix.ccusage_pkg }}-${ccusage_version}.tgz"
           curl -fsSL "$url" -o "$tmp_dir/ccusage.tgz"
-          tar -xzf "$tmp_dir/ccusage.tgz" -C "$tmp_dir" "package/bin/ccusage${{ matrix.exe_ext }}"
+          tar -xzf "$tmp_dir/ccusage.tgz" -C "$tmp_dir"
           mkdir -p "dist/${{ matrix.target }}"
           cp "$tmp_dir/package/bin/ccusage${{ matrix.exe_ext }}" "dist/${{ matrix.target }}/ccusage${{ matrix.exe_ext }}"
           if [[ -z "${{ matrix.exe_ext }}" ]]; then
             chmod +x "dist/${{ matrix.target }}/ccusage${{ matrix.exe_ext }}"
           fi
+          for notice in "$tmp_dir"/package/LICENSE* "$tmp_dir"/package/NOTICE* "$tmp_dir"/package/THIRD_PARTY_NOTICES*; do
+            if [[ -f "$notice" ]]; then
+              cp "$notice" "dist/${{ matrix.target }}/ccusage-$(basename "$notice")"
+            fi
+          done
 
       - name: Stage release files
         shell: bash
