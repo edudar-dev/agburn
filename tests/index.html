@@ -1,0 +1,98 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>History · agburn</title>
+<link rel="stylesheet" href="report.css">
+</head>
+<body class="history-page">
+<header class="page-header">
+<div class="site-heading"><h1 class="site-title">agburn</h1></div>
+<nav class="tabs" aria-label="Report"><a href="6c6f731/index.html">Coverage</a><a href="index.html" aria-current="page">History</a></nav>
+</header>
+<main>
+<section class="history-chart" aria-label="Coverage trend">
+<div class="trend-plot"><div class="trend-values"><span class="trend-value" style="top: 4.0px">90.7%</span><span class="trend-value" style="top: 80.0px">89.0%</span><span class="trend-value" style="top: 156.0px">87.2%</span></div><div class="trend-area"><span class="trend-grid" style="top: 4.0px"></span><span class="trend-grid" style="top: 80.0px"></span><span class="trend-grid" style="top: 156.0px"></span><div class="trend-data" style="width: min(100%, 88.0px)"><svg class="coverage-trend" viewBox="0 0 88.0 160.0" preserveAspectRatio="none" role="group" aria-label="Coverage history"><title>Coverage history</title><g data-series="lines"><path class="trend-lines trend-dot" d="M44.0,9.5h0"><title>6c6f731 · Lines 90.6% (1,814 of 2,002)
+CI: add Covane coverage reporting and gh-pages publishing</title></path></g><g data-series="regions"><path class="trend-regions trend-dot" d="M44.0,150.5h0"><title>6c6f731 · Regions 87.4% (2,102 of 2,406)
+CI: add Covane coverage reporting and gh-pages publishing</title></path></g></svg></div></div></div><script type="application/json" class="trend-scales">{"lines":{"transform":"matrix(1 0 0 1.0000 0 70.4513)","values":["92.4%","90.6%","88.9%"]},"lines regions":{"transform":"matrix(1 0 0 1.0000 0 0.0000)","values":["90.7%","89.0%","87.2%"]},"regions":{"transform":"matrix(1 0 0 1.0000 0 -70.4513)","values":["89.1%","87.4%","85.6%"]}}</script>
+<ul class="trend-legend"><li><label><input type="checkbox" data-toggle="lines" checked><span class="swatch trend-lines-swatch"></span>Lines</label></li><li><label><input type="checkbox" data-toggle="regions" checked><span class="swatch trend-regions-swatch"></span>Regions</label></li><li><span class="swatch no-data-swatch"></span>Grey marks: no data</li></ul>
+</section>
+<table class="history">
+<thead><tr><th>Commit</th><th>Message</th><th>Lines</th><th class="regions">Regions</th><th class="date">Date</th></tr></thead>
+<tbody>
+<tr><td class="commit"><a href="6c6f731/index.html">6c6f731</a></td><td class="subject">CI: add Covane coverage reporting and gh-pages publishing</td><td class="lines"><span class="percent high">90.6%</span></td><td class="regions"><span class="percent medium">87.4%</span></td><td class="date"><time datetime="2026-12-03T07:10:21Z">2026-12-03 07:10 UTC</time></td></tr>
+</tbody>
+</table>
+</main>
+<script>(() => {
+  const two = number => String(number).padStart(2, "0");
+  for (const time of document.querySelectorAll("time[datetime]")) {
+    const date = new Date(time.dateTime);
+    time.textContent = `${date.getFullYear()}-${two(date.getMonth() + 1)}-${two(date.getDate())} `
+      + `${two(date.getHours())}:${two(date.getMinutes())}`;
+  }
+})();</script>
+<script>(() => {
+  const chart = document.querySelector(".history-chart");
+  const tooltip = document.createElement("div");
+  tooltip.className = "trend-tooltip";
+  tooltip.hidden = true;
+  document.body.append(tooltip);
+  const gap = 10;
+  let pending;
+  const hide = () => {
+    clearTimeout(pending);
+    tooltip.hidden = true;
+  };
+  const show = (dot, text) => {
+    tooltip.textContent = text;
+    tooltip.style.left = "0";
+    tooltip.hidden = false;
+    const at = dot.getBoundingClientRect();
+    const centred = at.x - tooltip.offsetWidth / 2;
+    const rightmost = document.documentElement.clientWidth - tooltip.offsetWidth - gap;
+    const above = at.y - tooltip.offsetHeight - gap;
+    // The sticky header would cover anything placed behind it.
+    const headerBottom = document.querySelector(".page-header").getBoundingClientRect().bottom;
+    tooltip.style.left = `${scrollX + Math.max(gap, Math.min(centred, rightmost))}px`;
+    tooltip.style.top = `${scrollY + (above < headerBottom ? at.y + gap : above)}px`;
+  };
+  // The chart's own title would otherwise appear in place of a removed one.
+  chart.querySelector("svg > title")?.remove();
+  for (const dot of chart.querySelectorAll(".trend-dot")) {
+    const title = dot.querySelector("title");
+    const text = title.textContent;
+    title.remove();
+    dot.setAttribute("role", "img");
+    dot.setAttribute("aria-label", text);
+    dot.addEventListener("pointerenter", () => {
+      pending = setTimeout(show, 300, dot, text);
+    });
+    dot.addEventListener("pointerleave", hide);
+  }
+})();</script>
+<script>(() => {
+  const chart = document.querySelector(".history-chart");
+  const data = chart.querySelector(".trend-scales");
+  if (!data) return;
+  const scales = JSON.parse(data.textContent);
+  const labels = chart.querySelectorAll(".trend-value");
+  const rescale = () => {
+    const shown = [...chart.querySelectorAll("[data-toggle]:checked")]
+      .map(toggle => toggle.dataset.toggle)
+      .filter(name => chart.querySelector(`[data-series="${name}"]`));
+    // With every series hidden there is nothing to fit, and the axis stays.
+    const scale = scales[shown.join(" ")];
+    if (!scale) return;
+    for (const series of chart.querySelectorAll("[data-series]")) {
+      series.setAttribute("transform", scale.transform);
+    }
+    scale.values.forEach((value, index) => labels[index].textContent = value);
+  };
+  chart.addEventListener("change", rescale);
+  // Going back to the page can restore unticked boxes.
+  addEventListener("pageshow", rescale);
+})();</script>
+</body>
+</html>
