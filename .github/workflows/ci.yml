@@ -5,6 +5,9 @@ on:
     branches: [main]
   pull_request:
 
+permissions:
+  contents: read
+
 jobs:
   rust:
     strategy:
@@ -40,3 +43,49 @@ jobs:
         with:
           binary: target/debug/agburn
           extra-binaries: ccusage=target/debug/ccusage
+
+  coverage:
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: edudar/covane/setup@v0.4.2
+      - run: rustup toolchain install 1.100.1 --profile minimal --component llvm-tools-preview
+      - uses: taiki-e/install-action@cargo-llvm-cov
+      - run: cargo fetch --locked
+      - run: cargo llvm-cov --offline --locked --json --output-path coverage.json
+      - name: Generate coverage report
+        run: |
+          covane \
+            --export coverage.json \
+            --sources src \
+            --output coverage-html \
+            --pages-branch gh-pages \
+            --summary "$GITHUB_STEP_SUMMARY" \
+            --title agburn
+      - uses: actions/upload-artifact@v4
+        with:
+          name: coverage-report
+          path: coverage-html
+
+  publish-coverage:
+    needs: coverage
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    runs-on: macos-latest
+    permissions:
+      contents: write
+    concurrency:
+      group: gh-pages
+    steps:
+      - uses: actions/checkout@v4
+      - uses: edudar/covane/setup@v0.4.2
+      - uses: actions/download-artifact@v4
+        with:
+          name: coverage-report
+          path: coverage-html
+      - name: Publish coverage report
+        run: |
+          covane publish \
+            --site coverage-html \
+            --pages-branch gh-pages \
+            --title agburn \
+            --run-url "$GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID"
