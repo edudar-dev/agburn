@@ -147,11 +147,14 @@ jobs:
           python-version: "3.12"
       - run: rustup toolchain install 1.100.1 --profile minimal
       - run: cargo build --locked
-      - run: node packaging/npm/smoke-test.mjs
-      - run: python3 packaging/pip/smoke_test.py
-      - run: bash packaging/install/smoke_test.sh
-      - run: python3 packaging/publish_test.py -v
-      - run: python3 packaging/homebrew/publish_test.py -v
+      - name: Create dummy ccusage sidecar for smoke test
+        run: |
+          printf '#!/usr/bin/env sh\necho "ccusage smoke"\n' > target/debug/ccusage
+          chmod +x target/debug/ccusage
+      - uses: edudar/cli-pack/actions/smoke-test@v1
+        with:
+          binary: target/debug/agburn
+          extra-binaries: ccusage=target/debug/ccusage
 
   publish:
     needs: [build, test-packaging]
@@ -160,19 +163,23 @@ jobs:
     permissions:
       contents: write
     steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
       - name: Download release archives
         uses: actions/download-artifact@v4
         with:
           path: release-assets
           merge-multiple: true
 
-      - name: Generate SHA256SUMS.txt
-        shell: bash
-        run: |
-          set -euo pipefail
-          cd release-assets
-          sha256sum agburn-* > SHA256SUMS.txt
-          cat SHA256SUMS.txt
+      - name: Prepare checksums and installers
+        uses: edudar/cli-pack/actions/prepare-release@v1
+        with:
+          assets-dir: release-assets
+          version: ${{ github.ref_name }}
 
       - name: Publish GitHub Release
         uses: softprops/action-gh-release@v2
@@ -199,10 +206,11 @@ jobs:
           node-version: "22"
           registry-url: "https://registry.npmjs.org"
 
-      - name: Publish npm packages
+      - uses: edudar/cli-pack/actions/publish-npm@v1
         env:
           GH_TOKEN: ${{ github.token }}
-        run: node packaging/npm/publish.mjs --from-release "${GITHUB_REF_NAME}"
+        with:
+          version: ${{ github.ref_name }}
 
   publish-pypi:
     needs: publish
@@ -218,15 +226,11 @@ jobs:
         with:
           python-version: "3.12"
 
-      - name: Build wheels from release
+      - uses: edudar/cli-pack/actions/publish-pypi@v1
         env:
           GH_TOKEN: ${{ github.token }}
-        run: python3 packaging/pip/publish.py --from-release "${GITHUB_REF_NAME}" --build-only wheels
-
-      - name: Publish to PyPI
-        uses: pypa/gh-action-pypi-publish@release/v1
         with:
-          packages-dir: wheels
+          version: ${{ github.ref_name }}
 
   publish-homebrew:
     needs: publish
@@ -241,8 +245,9 @@ jobs:
         with:
           python-version: "3.12"
 
-      - name: Update Homebrew tap formula
+      - uses: edudar/cli-pack/actions/publish-homebrew@v1
         env:
           GH_TOKEN: ${{ github.token }}
           HOMEBREW_TAP_TOKEN: ${{ secrets.HOMEBREW_TAP_TOKEN }}
-        run: python3 packaging/homebrew/publish.py --from-release "${GITHUB_REF_NAME}"
+        with:
+          version: ${{ github.ref_name }}

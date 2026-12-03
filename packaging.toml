@@ -1,0 +1,25 @@
+schema = 1
+
+[package]
+name = "agburn"
+repo = "edudar/agburn"
+description = "Per-session cost and token usage for AI coding agents"
+homepage = "https://agburn.edudar.dev"
+license = "MIT"
+binary = "agburn"
+extra_binaries = ["ccusage"]
+docs = ["LICENSE", "README.md", "THIRD_PARTY_NOTICES.md"]
+
+[npm]
+package = "@edudar.dev/agburn"
+
+[pypi]
+name = "agburn"
+requires_python = ">=3.9"
+
+[homebrew]
+tap = "edudar/homebrew-agburn"
+test_help_match = "Usage: agburn"
+
+[install]
+env_prefix = "AGBURN"

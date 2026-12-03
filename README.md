@@ -186,7 +186,7 @@ publish to npm (`@edudar.dev/agburn`), PyPI (`agburn`), and Homebrew (`edudar/ho
 with one command (supports `--only`, `--skip-*`, and `--dry-run`):
 
 ```bash
-python3 packaging/publish.py --from-release v0.2.0
+uvx --from git+https://github.com/edudar/cli-pack@v1 cli-pack publish --from-release v0.2.0
 ```
 
 In GitHub Actions, `publish-npm`, `publish-pypi` (both via OIDC Trusted Publishing), and
