@@ -1,0 +1,454 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>main.rs · agburn</title>
+<link rel="stylesheet" href="../report.css">
+</head>
+<body class="source-page">
+<header class="page-header">
+<div class="site-heading"><h1 class="site-title">agburn</h1><span class="run">ec1e85f · CI: update covane setup action to v0.6.0</span></div>
+<nav class="tabs" aria-label="Report"><a href="../index.html" aria-current="page">Coverage</a><a href="../../index.html">History</a></nav>
+<p class="path">main.rs</p>
+<p class="totals"><span class="percent medium">82.9%</span> 213 of 257 lines · 44 missed · 11 partly covered · <span class="percent medium">80.5%</span> 293 of 364 regions · 71 missed</p>
+</header>
+<main>
+<table class="source">
+<tbody>
+<tr id="L1" class="plain"><td class="number"><a href="#L1">1</a></td><td class="count"></td><td class="code"><code>use agburn::aggregate::{build_rows, select};</code></td></tr>
+<tr id="L2" class="plain"><td class="number"><a href="#L2">2</a></td><td class="count"></td><td class="code"><code>use agburn::metadata::{Agent, Metadata};</code></td></tr>
+<tr id="L3" class="plain"><td class="number"><a href="#L3">3</a></td><td class="count"></td><td class="code"><code>use agburn::pricing::command::{PricingCommand, session_command_for_agent};</code></td></tr>
+<tr id="L4" class="plain"><td class="number"><a href="#L4">4</a></td><td class="count"></td><td class="code"><code>use agburn::pricing::process::run_sessions;</code></td></tr>
+<tr id="L5" class="plain"><td class="number"><a href="#L5">5</a></td><td class="count"></td><td class="code"><code>use agburn::pricing::session::{normalize_focused_sessions, normalize_unified_sessions};</code></td></tr>
+<tr id="L6" class="plain"><td class="number"><a href="#L6">6</a></td><td class="count"></td><td class="code"><code>use agburn::providers::{collect_antigravity, collect_claude, collect_codex};</code></td></tr>
+<tr id="L7" class="plain"><td class="number"><a href="#L7">7</a></td><td class="count"></td><td class="code"><code>use agburn::render::{OutputFormat, render_csv, render_json, render_jsonl, render_pretty};</code></td></tr>
+<tr id="L8" class="plain"><td class="number"><a href="#L8">8</a></td><td class="count"></td><td class="code"><code>use agburn::watch::{WatchConfig, run_watch};</code></td></tr>
+<tr id="L9" class="plain"><td class="number"><a href="#L9">9</a></td><td class="count"></td><td class="code"><code>use agburn::window::{WindowMode, cutoff_at, effective_limit, parse_since_date};</code></td></tr>
+<tr id="L10" class="plain"><td class="number"><a href="#L10">10</a></td><td class="count"></td><td class="code"><code>use chrono::{DateTime, Local};</code></td></tr>
+<tr id="L11" class="plain"><td class="number"><a href="#L11">11</a></td><td class="count"></td><td class="code"><code>use std::ffi::OsString;</code></td></tr>
+<tr id="L12" class="plain"><td class="number"><a href="#L12">12</a></td><td class="count"></td><td class="code"><code>use std::io::{self, IsTerminal, Write};</code></td></tr>
+<tr id="L13" class="plain"><td class="number"><a href="#L13">13</a></td><td class="count"></td><td class="code"><code>use std::path::PathBuf;</code></td></tr>
+<tr id="L14" class="plain"><td class="number"><a href="#L14">14</a></td><td class="count"></td><td class="code"><code>use std::process::ExitCode;</code></td></tr>
+<tr id="L15" class="plain"><td class="number"><a href="#L15">15</a></td><td class="count"></td><td class="code"><code>use std::sync::atomic::{AtomicBool, Ordering};</code></td></tr>
+<tr id="L16" class="plain"><td class="number"><a href="#L16">16</a></td><td class="count"></td><td class="code"><code>use std::time::{Duration, Instant};</code></td></tr>
+<tr id="L17" class="plain"><td class="number"><a href="#L17">17</a></td><td class="count"></td><td class="code"><code></code></td></tr>
+<tr id="L18" class="plain"><td class="number"><a href="#L18">18</a></td><td class="count"></td><td class="code"><code>const PRICING_TIMEOUT_SECS: u64 = 120;</code></td></tr>
+<tr id="L19" class="plain"><td class="number"><a href="#L19">19</a></td><td class="count"></td><td class="code"><code>const DEFAULT_INTERVAL_SECS: u64 = 60;</code></td></tr>
+<tr id="L20" class="plain"><td class="number"><a href="#L20">20</a></td><td class="count"></td><td class="code"><code>const WATCH_POLL_MILLIS: u64 = 100;</code></td></tr>
+<tr id="L21" class="plain"><td class="number"><a href="#L21">21</a></td><td class="count"></td><td class="code"><code></code></td></tr>
+<tr id="L22" class="plain"><td class="number"><a href="#L22">22</a></td><td class="count"></td><td class="code"><code>const HELP: &amp;str = &quot;\</code></td></tr>
+<tr id="L23" class="plain"><td class="number"><a href="#L23">23</a></td><td class="count"></td><td class="code"><code>agburn - Show cost and token usage per AI coding-agent session.</code></td></tr>
+<tr id="L24" class="plain"><td class="number"><a href="#L24">24</a></td><td class="count"></td><td class="code"><code></code></td></tr>
+<tr id="L25" class="plain"><td class="number"><a href="#L25">25</a></td><td class="count"></td><td class="code"><code>Usage: agburn [OPTIONS]</code></td></tr>
+<tr id="L26" class="plain"><td class="number"><a href="#L26">26</a></td><td class="count"></td><td class="code"><code></code></td></tr>
+<tr id="L27" class="plain"><td class="number"><a href="#L27">27</a></td><td class="count"></td><td class="code"><code>Options:</code></td></tr>
+<tr id="L28" class="plain"><td class="number"><a href="#L28">28</a></td><td class="count"></td><td class="code"><code>  -h, --help                  Show this help and exit</code></td></tr>
+<tr id="L29" class="plain"><td class="number"><a href="#L29">29</a></td><td class="count"></td><td class="code"><code>  --version                   Show version and exit</code></td></tr>
+<tr id="L30" class="plain"><td class="number"><a href="#L30">30</a></td><td class="count"></td><td class="code"><code>  -n, --limit N               Max sessions to show (default: 15, or all with a time window)</code></td></tr>
+<tr id="L31" class="plain"><td class="number"><a href="#L31">31</a></td><td class="count"></td><td class="code"><code>  --today                     Only sessions active today</code></td></tr>
+<tr id="L32" class="plain"><td class="number"><a href="#L32">32</a></td><td class="count"></td><td class="code"><code>  --since YYYY-MM-DD          Only sessions active since this date</code></td></tr>
+<tr id="L33" class="plain"><td class="number"><a href="#L33">33</a></td><td class="count"></td><td class="code"><code>  --now                       Only sessions active from launch onward</code></td></tr>
+<tr id="L34" class="plain"><td class="number"><a href="#L34">34</a></td><td class="count"></td><td class="code"><code>  -a, --agent AGENT           Filter by agent: all, claude, codex, antigravity (default: all)</code></td></tr>
+<tr id="L35" class="plain"><td class="number"><a href="#L35">35</a></td><td class="count"></td><td class="code"><code>  -p, --pct, --percent        Show share of displayed total (requires -a)</code></td></tr>
+<tr id="L36" class="plain"><td class="number"><a href="#L36">36</a></td><td class="count"></td><td class="code"><code>  -f, --format, --output FMT  Output format: pretty, csv, json, jsonl (default: pretty)</code></td></tr>
+<tr id="L37" class="plain"><td class="number"><a href="#L37">37</a></td><td class="count"></td><td class="code"><code>  -w, --watch                 Refresh continuously</code></td></tr>
+<tr id="L38" class="plain"><td class="number"><a href="#L38">38</a></td><td class="count"></td><td class="code"><code>  -i, --interval N            Refresh interval in seconds (default: 60)</code></td></tr>
+<tr id="L39" class="plain"><td class="number"><a href="#L39">39</a></td><td class="count"></td><td class="code"><code>&quot;;</code></td></tr>
+<tr id="L40" class="plain"><td class="number"><a href="#L40">40</a></td><td class="count"></td><td class="code"><code></code></td></tr>
+<tr id="L41" class="plain"><td class="number"><a href="#L41">41</a></td><td class="count"></td><td class="code"><code>#[derive(Clone, Copy, PartialEq, Eq)]</code></td></tr>
+<tr id="L42" class="plain"><td class="number"><a href="#L42">42</a></td><td class="count"></td><td class="code"><code>enum AgentFilter {</code></td></tr>
+<tr id="L43" class="plain"><td class="number"><a href="#L43">43</a></td><td class="count"></td><td class="code"><code>    All,</code></td></tr>
+<tr id="L44" class="plain"><td class="number"><a href="#L44">44</a></td><td class="count"></td><td class="code"><code>    Claude,</code></td></tr>
+<tr id="L45" class="plain"><td class="number"><a href="#L45">45</a></td><td class="count"></td><td class="code"><code>    Codex,</code></td></tr>
+<tr id="L46" class="plain"><td class="number"><a href="#L46">46</a></td><td class="count"></td><td class="code"><code>    Antigravity,</code></td></tr>
+<tr id="L47" class="plain"><td class="number"><a href="#L47">47</a></td><td class="count"></td><td class="code"><code>}</code></td></tr>
+<tr id="L48" class="plain"><td class="number"><a href="#L48">48</a></td><td class="count"></td><td class="code"><code></code></td></tr>
+<tr id="L49" class="plain"><td class="number"><a href="#L49">49</a></td><td class="count"></td><td class="code"><code>struct CliOptions {</code></td></tr>
+<tr id="L50" class="plain"><td class="number"><a href="#L50">50</a></td><td class="count"></td><td class="code"><code>    limit: Option&lt;usize&gt;,</code></td></tr>
+<tr id="L51" class="plain"><td class="number"><a href="#L51">51</a></td><td class="count"></td><td class="code"><code>    window: WindowMode,</code></td></tr>
+<tr id="L52" class="plain"><td class="number"><a href="#L52">52</a></td><td class="count"></td><td class="code"><code>    agent: AgentFilter,</code></td></tr>
+<tr id="L53" class="plain"><td class="number"><a href="#L53">53</a></td><td class="count"></td><td class="code"><code>    show_pct: bool,</code></td></tr>
+<tr id="L54" class="plain"><td class="number"><a href="#L54">54</a></td><td class="count"></td><td class="code"><code>    format: OutputFormat,</code></td></tr>
+<tr id="L55" class="plain"><td class="number"><a href="#L55">55</a></td><td class="count"></td><td class="code"><code>    watch: bool,</code></td></tr>
+<tr id="L56" class="plain"><td class="number"><a href="#L56">56</a></td><td class="count"></td><td class="code"><code>    interval_secs: u64,</code></td></tr>
+<tr id="L57" class="plain"><td class="number"><a href="#L57">57</a></td><td class="count"></td><td class="code"><code>}</code></td></tr>
+<tr id="L58" class="plain"><td class="number"><a href="#L58">58</a></td><td class="count"></td><td class="code"><code></code></td></tr>
+<tr id="L59" class="plain"><td class="number"><a href="#L59">59</a></td><td class="count"></td><td class="code"><code>enum CliAction {</code></td></tr>
+<tr id="L60" class="plain"><td class="number"><a href="#L60">60</a></td><td class="count"></td><td class="code"><code>    Help,</code></td></tr>
+<tr id="L61" class="plain"><td class="number"><a href="#L61">61</a></td><td class="count"></td><td class="code"><code>    Version,</code></td></tr>
+<tr id="L62" class="plain"><td class="number"><a href="#L62">62</a></td><td class="count"></td><td class="code"><code>    Run(CliOptions),</code></td></tr>
+<tr id="L63" class="plain"><td class="number"><a href="#L63">63</a></td><td class="count"></td><td class="code"><code>}</code></td></tr>
+<tr id="L64" class="plain"><td class="number"><a href="#L64">64</a></td><td class="count"></td><td class="code"><code></code></td></tr>
+<tr id="L65" class="plain"><td class="number"><a href="#L65">65</a></td><td class="count"></td><td class="code"><code>struct CliError(u8, String);</code></td></tr>
+<tr id="L66" class="plain"><td class="number"><a href="#L66">66</a></td><td class="count"></td><td class="code"><code></code></td></tr>
+<tr id="L67" class="covered"><td class="number"><a href="#L67">67</a></td><td class="count">30</td><td class="code"><code>fn err2(msg: impl Into&lt;String&gt;) -&gt; CliError {</code></td></tr>
+<tr id="L68" class="covered"><td class="number"><a href="#L68">68</a></td><td class="count">30</td><td class="code"><code>    CliError(2, msg.into())</code></td></tr>
+<tr id="L69" class="covered"><td class="number"><a href="#L69">69</a></td><td class="count">30</td><td class="code"><code>}</code></td></tr>
+<tr id="L70" class="plain"><td class="number"><a href="#L70">70</a></td><td class="count"></td><td class="code"><code></code></td></tr>
+<tr id="L71" class="covered"><td class="number"><a href="#L71">71</a></td><td class="count">44</td><td class="code"><code>fn next_val&lt;'a&gt;(args: &amp;'a [String], i: &amp;mut usize, flag: &amp;str) -&gt; Result&lt;&amp;'a str, CliError&gt; {</code></td></tr>
+<tr id="L72" class="covered"><td class="number"><a href="#L72">72</a></td><td class="count">44</td><td class="code"><code>    *i += 1;</code></td></tr>
+<tr id="L73" class="covered"><td class="number"><a href="#L73">73</a></td><td class="count">44</td><td class="code"><code>    args.get(*i)</code></td></tr>
+<tr id="L74" class="covered"><td class="number"><a href="#L74">74</a></td><td class="count">44</td><td class="code"><code>        .map(String::as_str)</code></td></tr>
+<tr id="L75" class="covered"><td class="number"><a href="#L75">75</a></td><td class="count">5</td><td class="code"><code>        .ok_or_else(|| err2(format!(&quot;option `{flag}` requires a value&quot;)))</code></td></tr>
+<tr id="L76" class="covered"><td class="number"><a href="#L76">76</a></td><td class="count">44</td><td class="code"><code>}</code></td></tr>
+<tr id="L77" class="plain"><td class="number"><a href="#L77">77</a></td><td class="count"></td><td class="code"><code></code></td></tr>
+<tr id="L78" class="covered"><td class="number"><a href="#L78">78</a></td><td class="count">4</td><td class="code"><code>fn parse_limit(val: &amp;str) -&gt; Result&lt;usize, CliError&gt; {</code></td></tr>
+<tr id="L79" class="covered"><td class="number"><a href="#L79">79</a></td><td class="count">4</td><td class="code"><code>    match val.parse::&lt;usize&gt;() {</code></td></tr>
+<tr id="L80" class="covered"><td class="number"><a href="#L80">80</a></td><td class="count">3</td><td class="code"><code>        Ok(n) if n &gt;= 1 =&gt; Ok(n),</code></td></tr>
+<tr id="L81" class="covered"><td class="number"><a href="#L81">81</a></td><td class="count">3</td><td class="code"><code>        _ =&gt; Err(err2(format!(</code></td></tr>
+<tr id="L82" class="covered"><td class="number"><a href="#L82">82</a></td><td class="count">3</td><td class="code"><code>            &quot;invalid limit `{val}`; expected a positive integer&quot;</code></td></tr>
+<tr id="L83" class="covered"><td class="number"><a href="#L83">83</a></td><td class="count">3</td><td class="code"><code>        ))),</code></td></tr>
+<tr id="L84" class="plain"><td class="number"><a href="#L84">84</a></td><td class="count"></td><td class="code"><code>    }</code></td></tr>
+<tr id="L85" class="covered"><td class="number"><a href="#L85">85</a></td><td class="count">4</td><td class="code"><code>}</code></td></tr>
+<tr id="L86" class="plain"><td class="number"><a href="#L86">86</a></td><td class="count"></td><td class="code"><code></code></td></tr>
+<tr id="L87" class="covered"><td class="number"><a href="#L87">87</a></td><td class="count">3</td><td class="code"><code>fn parse_interval(val: &amp;str) -&gt; Result&lt;u64, CliError&gt; {</code></td></tr>
+<tr id="L88" class="covered"><td class="number"><a href="#L88">88</a></td><td class="count">3</td><td class="code"><code>    match val.parse::&lt;u64&gt;() {</code></td></tr>
+<tr id="L89" class="partly"><td class="number"><a href="#L89">89</a></td><td class="count">2</td><td class="code"><code>        Ok(n) if n &gt;= 1 =&gt; <span class="unrun">Ok(n)</span>,</code></td></tr>
+<tr id="L90" class="covered"><td class="number"><a href="#L90">90</a></td><td class="count">3</td><td class="code"><code>        _ =&gt; Err(err2(format!(</code></td></tr>
+<tr id="L91" class="covered"><td class="number"><a href="#L91">91</a></td><td class="count">3</td><td class="code"><code>            &quot;invalid interval `{val}`; expected a positive integer&quot;</code></td></tr>
+<tr id="L92" class="covered"><td class="number"><a href="#L92">92</a></td><td class="count">3</td><td class="code"><code>        ))),</code></td></tr>
+<tr id="L93" class="plain"><td class="number"><a href="#L93">93</a></td><td class="count"></td><td class="code"><code>    }</code></td></tr>
+<tr id="L94" class="covered"><td class="number"><a href="#L94">94</a></td><td class="count">3</td><td class="code"><code>}</code></td></tr>
+<tr id="L95" class="plain"><td class="number"><a href="#L95">95</a></td><td class="count"></td><td class="code"><code></code></td></tr>
+<tr id="L96" class="covered"><td class="number"><a href="#L96">96</a></td><td class="count">17</td><td class="code"><code>fn parse_agent(val: &amp;str) -&gt; Result&lt;AgentFilter, CliError&gt; {</code></td></tr>
+<tr id="L97" class="covered"><td class="number"><a href="#L97">97</a></td><td class="count">17</td><td class="code"><code>    match val {</code></td></tr>
+<tr id="L98" class="covered"><td class="number"><a href="#L98">98</a></td><td class="count">3</td><td class="code"><code>        &quot;all&quot; =&gt; Ok(AgentFilter::All),</code></td></tr>
+<tr id="L99" class="covered"><td class="number"><a href="#L99">99</a></td><td class="count">8</td><td class="code"><code>        &quot;claude&quot; =&gt; Ok(AgentFilter::Claude),</code></td></tr>
+<tr id="L100" class="covered"><td class="number"><a href="#L100">100</a></td><td class="count">2</td><td class="code"><code>        &quot;codex&quot; =&gt; Ok(AgentFilter::Codex),</code></td></tr>
+<tr id="L101" class="covered"><td class="number"><a href="#L101">101</a></td><td class="count">2</td><td class="code"><code>        &quot;antigravity&quot; =&gt; Ok(AgentFilter::Antigravity),</code></td></tr>
+<tr id="L102" class="covered"><td class="number"><a href="#L102">102</a></td><td class="count">2</td><td class="code"><code>        _ =&gt; Err(err2(format!(</code></td></tr>
+<tr id="L103" class="covered"><td class="number"><a href="#L103">103</a></td><td class="count">2</td><td class="code"><code>            &quot;invalid agent `{val}`; expected all, claude, codex, or antigravity&quot;</code></td></tr>
+<tr id="L104" class="covered"><td class="number"><a href="#L104">104</a></td><td class="count">2</td><td class="code"><code>        ))),</code></td></tr>
+<tr id="L105" class="plain"><td class="number"><a href="#L105">105</a></td><td class="count"></td><td class="code"><code>    }</code></td></tr>
+<tr id="L106" class="covered"><td class="number"><a href="#L106">106</a></td><td class="count">17</td><td class="code"><code>}</code></td></tr>
+<tr id="L107" class="plain"><td class="number"><a href="#L107">107</a></td><td class="count"></td><td class="code"><code></code></td></tr>
+<tr id="L108" class="covered"><td class="number"><a href="#L108">108</a></td><td class="count">17</td><td class="code"><code>fn parse_format(val: &amp;str) -&gt; Result&lt;OutputFormat, CliError&gt; {</code></td></tr>
+<tr id="L109" class="covered"><td class="number"><a href="#L109">109</a></td><td class="count">17</td><td class="code"><code>    match val {</code></td></tr>
+<tr id="L110" class="missed"><td class="number"><a href="#L110">110</a></td><td class="count">0</td><td class="code"><code>        &quot;pretty&quot; =&gt; Ok(OutputFormat::Pretty),</code></td></tr>
+<tr id="L111" class="covered"><td class="number"><a href="#L111">111</a></td><td class="count">1</td><td class="code"><code>        &quot;csv&quot; =&gt; Ok(OutputFormat::Csv),</code></td></tr>
+<tr id="L112" class="covered"><td class="number"><a href="#L112">112</a></td><td class="count">13</td><td class="code"><code>        &quot;json&quot; =&gt; Ok(OutputFormat::Json),</code></td></tr>
+<tr id="L113" class="covered"><td class="number"><a href="#L113">113</a></td><td class="count">1</td><td class="code"><code>        &quot;jsonl&quot; =&gt; Ok(OutputFormat::Jsonl),</code></td></tr>
+<tr id="L114" class="covered"><td class="number"><a href="#L114">114</a></td><td class="count">2</td><td class="code"><code>        _ =&gt; Err(err2(format!(</code></td></tr>
+<tr id="L115" class="covered"><td class="number"><a href="#L115">115</a></td><td class="count">2</td><td class="code"><code>            &quot;invalid format `{val}`; expected pretty, csv, json, or jsonl&quot;</code></td></tr>
+<tr id="L116" class="covered"><td class="number"><a href="#L116">116</a></td><td class="count">2</td><td class="code"><code>        ))),</code></td></tr>
+<tr id="L117" class="plain"><td class="number"><a href="#L117">117</a></td><td class="count"></td><td class="code"><code>    }</code></td></tr>
+<tr id="L118" class="covered"><td class="number"><a href="#L118">118</a></td><td class="count">17</td><td class="code"><code>}</code></td></tr>
+<tr id="L119" class="plain"><td class="number"><a href="#L119">119</a></td><td class="count"></td><td class="code"><code></code></td></tr>
+<tr id="L120" class="covered"><td class="number"><a href="#L120">120</a></td><td class="count">10</td><td class="code"><code>fn set_window(slot: &amp;mut WindowMode, new_mode: WindowMode) -&gt; Result&lt;(), CliError&gt; {</code></td></tr>
+<tr id="L121" class="covered"><td class="number"><a href="#L121">121</a></td><td class="count">10</td><td class="code"><code>    if *slot != WindowMode::None {</code></td></tr>
+<tr id="L122" class="covered"><td class="number"><a href="#L122">122</a></td><td class="count">4</td><td class="code"><code>        return Err(err2(</code></td></tr>
+<tr id="L123" class="covered"><td class="number"><a href="#L123">123</a></td><td class="count">4</td><td class="code"><code>            &quot;options `--today`, `--since`, and `--now` are mutually exclusive&quot;,</code></td></tr>
+<tr id="L124" class="covered"><td class="number"><a href="#L124">124</a></td><td class="count">4</td><td class="code"><code>        ));</code></td></tr>
+<tr id="L125" class="covered"><td class="number"><a href="#L125">125</a></td><td class="count">6</td><td class="code"><code>    }</code></td></tr>
+<tr id="L126" class="covered"><td class="number"><a href="#L126">126</a></td><td class="count">6</td><td class="code"><code>    *slot = new_mode;</code></td></tr>
+<tr id="L127" class="covered"><td class="number"><a href="#L127">127</a></td><td class="count">6</td><td class="code"><code>    Ok(())</code></td></tr>
+<tr id="L128" class="covered"><td class="number"><a href="#L128">128</a></td><td class="count">10</td><td class="code"><code>}</code></td></tr>
+<tr id="L129" class="plain"><td class="number"><a href="#L129">129</a></td><td class="count"></td><td class="code"><code></code></td></tr>
+<tr id="L130" class="plain"><td class="number"><a href="#L130">130</a></td><td class="count"></td><td class="code"><code>/// Parse CLI arguments into an action or an exit-coded diagnostic.</code></td></tr>
+<tr id="L131" class="covered"><td class="number"><a href="#L131">131</a></td><td class="count">49</td><td class="code"><code>fn parse_args(raw: &amp;[OsString], launched: DateTime&lt;Local&gt;) -&gt; Result&lt;CliAction, CliError&gt; {</code></td></tr>
+<tr id="L132" class="covered"><td class="number"><a href="#L132">132</a></td><td class="count">49</td><td class="code"><code>    let args: Vec&lt;String&gt; = raw</code></td></tr>
+<tr id="L133" class="covered"><td class="number"><a href="#L133">133</a></td><td class="count">49</td><td class="code"><code>        .iter()</code></td></tr>
+<tr id="L134" class="covered"><td class="number"><a href="#L134">134</a></td><td class="count">116</td><td class="code"><code>        .map(|a| {</code></td></tr>
+<tr id="L135" class="covered"><td class="number"><a href="#L135">135</a></td><td class="count">116</td><td class="code"><code>            a.to_str()</code></td></tr>
+<tr id="L136" class="covered"><td class="number"><a href="#L136">136</a></td><td class="count">116</td><td class="code"><code>                .map(str::to_owned)</code></td></tr>
+<tr id="L137" class="covered"><td class="number"><a href="#L137">137</a></td><td class="count">1</td><td class="code"><code>                .ok_or_else(|| err2(&quot;arguments must be valid UTF-8&quot;))</code></td></tr>
+<tr id="L138" class="covered"><td class="number"><a href="#L138">138</a></td><td class="count">116</td><td class="code"><code>        })</code></td></tr>
+<tr id="L139" class="covered"><td class="number"><a href="#L139">139</a></td><td class="count">1</td><td class="code"><code>        .collect::&lt;Result&lt;_, _&gt;&gt;()?;</code></td></tr>
+<tr id="L140" class="covered"><td class="number"><a href="#L140">140</a></td><td class="count">48</td><td class="code"><code>    if let [single] = args.as_slice() {</code></td></tr>
+<tr id="L141" class="covered"><td class="number"><a href="#L141">141</a></td><td class="count">16</td><td class="code"><code>        if single == &quot;-h&quot; || single == &quot;--help&quot; {</code></td></tr>
+<tr id="L142" class="covered"><td class="number"><a href="#L142">142</a></td><td class="count">2</td><td class="code"><code>            return Ok(CliAction::Help);</code></td></tr>
+<tr id="L143" class="covered"><td class="number"><a href="#L143">143</a></td><td class="count">14</td><td class="code"><code>        }</code></td></tr>
+<tr id="L144" class="covered"><td class="number"><a href="#L144">144</a></td><td class="count">14</td><td class="code"><code>        if single == &quot;--version&quot; {</code></td></tr>
+<tr id="L145" class="covered"><td class="number"><a href="#L145">145</a></td><td class="count">1</td><td class="code"><code>            return Ok(CliAction::Version);</code></td></tr>
+<tr id="L146" class="covered"><td class="number"><a href="#L146">146</a></td><td class="count">13</td><td class="code"><code>        }</code></td></tr>
+<tr id="L147" class="covered"><td class="number"><a href="#L147">147</a></td><td class="count">32</td><td class="code"><code>    }</code></td></tr>
+<tr id="L148" class="covered"><td class="number"><a href="#L148">148</a></td><td class="count">45</td><td class="code"><code>    let mut opts = CliOptions {</code></td></tr>
+<tr id="L149" class="covered"><td class="number"><a href="#L149">149</a></td><td class="count">45</td><td class="code"><code>        limit: None,</code></td></tr>
+<tr id="L150" class="covered"><td class="number"><a href="#L150">150</a></td><td class="count">45</td><td class="code"><code>        window: WindowMode::None,</code></td></tr>
+<tr id="L151" class="covered"><td class="number"><a href="#L151">151</a></td><td class="count">45</td><td class="code"><code>        agent: AgentFilter::All,</code></td></tr>
+<tr id="L152" class="covered"><td class="number"><a href="#L152">152</a></td><td class="count">45</td><td class="code"><code>        show_pct: false,</code></td></tr>
+<tr id="L153" class="covered"><td class="number"><a href="#L153">153</a></td><td class="count">45</td><td class="code"><code>        format: OutputFormat::Pretty,</code></td></tr>
+<tr id="L154" class="covered"><td class="number"><a href="#L154">154</a></td><td class="count">45</td><td class="code"><code>        watch: false,</code></td></tr>
+<tr id="L155" class="covered"><td class="number"><a href="#L155">155</a></td><td class="count">45</td><td class="code"><code>        interval_secs: DEFAULT_INTERVAL_SECS,</code></td></tr>
+<tr id="L156" class="covered"><td class="number"><a href="#L156">156</a></td><td class="count">45</td><td class="code"><code>    };</code></td></tr>
+<tr id="L157" class="covered"><td class="number"><a href="#L157">157</a></td><td class="count">45</td><td class="code"><code>    let mut i = 0;</code></td></tr>
+<tr id="L158" class="covered"><td class="number"><a href="#L158">158</a></td><td class="count">91</td><td class="code"><code>    while i &lt; args.len() {</code></td></tr>
+<tr id="L159" class="covered"><td class="number"><a href="#L159">159</a></td><td class="count">71</td><td class="code"><code>        let arg = args[i].as_str();</code></td></tr>
+<tr id="L160" class="covered"><td class="number"><a href="#L160">160</a></td><td class="count">71</td><td class="code"><code>        if arg == &quot;-n&quot; || arg == &quot;--limit&quot; {</code></td></tr>
+<tr id="L161" class="covered"><td class="number"><a href="#L161">161</a></td><td class="count">4</td><td class="code"><code>            opts.limit = Some(parse_limit(next_val(&amp;args, &amp;mut i, arg)?)?);</code></td></tr>
+<tr id="L162" class="covered"><td class="number"><a href="#L162">162</a></td><td class="count">67</td><td class="code"><code>        } else if let Some(val) = arg.strip_prefix(&quot;--limit=&quot;) {</code></td></tr>
+<tr id="L163" class="partly"><td class="number"><a href="#L163">163</a></td><td class="count">1</td><td class="code"><code>            <span class="unrun">opts.limit</span> = Some(parse_limit(val)?);</code></td></tr>
+<tr id="L164" class="covered"><td class="number"><a href="#L164">164</a></td><td class="count">66</td><td class="code"><code>        } else if arg == &quot;--today&quot; {</code></td></tr>
+<tr id="L165" class="covered"><td class="number"><a href="#L165">165</a></td><td class="count">4</td><td class="code"><code>            set_window(&amp;mut opts.window, WindowMode::Today)?;</code></td></tr>
+<tr id="L166" class="covered"><td class="number"><a href="#L166">166</a></td><td class="count">62</td><td class="code"><code>        } else if arg == &quot;--since&quot; {</code></td></tr>
+<tr id="L167" class="covered"><td class="number"><a href="#L167">167</a></td><td class="count">4</td><td class="code"><code>            let ts = parse_since_date(next_val(&amp;args, &amp;mut i, arg)?).map_err(err2)?;</code></td></tr>
+<tr id="L168" class="covered"><td class="number"><a href="#L168">168</a></td><td class="count">2</td><td class="code"><code>            set_window(&amp;mut opts.window, WindowMode::Since(ts))?;</code></td></tr>
+<tr id="L169" class="covered"><td class="number"><a href="#L169">169</a></td><td class="count">58</td><td class="code"><code>        } else if let Some(val) = arg.strip_prefix(&quot;--since=&quot;) {</code></td></tr>
+<tr id="L170" class="covered"><td class="number"><a href="#L170">170</a></td><td class="count">2</td><td class="code"><code>            let ts = parse_since_date(val).map_err(err2)?;</code></td></tr>
+<tr id="L171" class="partly"><td class="number"><a href="#L171">171</a></td><td class="count">1</td><td class="code"><code>            set_window(&amp;mut opts.window, WindowMode::Since(ts))<span class="unrun">?</span>;</code></td></tr>
+<tr id="L172" class="covered"><td class="number"><a href="#L172">172</a></td><td class="count">56</td><td class="code"><code>        } else if arg == &quot;--now&quot; {</code></td></tr>
+<tr id="L173" class="covered"><td class="number"><a href="#L173">173</a></td><td class="count">3</td><td class="code"><code>            set_window(&amp;mut opts.window, WindowMode::Now(launched.fixed_offset()))?;</code></td></tr>
+<tr id="L174" class="covered"><td class="number"><a href="#L174">174</a></td><td class="count">53</td><td class="code"><code>        } else if arg == &quot;-a&quot; || arg == &quot;--agent&quot; {</code></td></tr>
+<tr id="L175" class="covered"><td class="number"><a href="#L175">175</a></td><td class="count">16</td><td class="code"><code>            opts.agent = parse_agent(next_val(&amp;args, &amp;mut i, arg)?)?;</code></td></tr>
+<tr id="L176" class="covered"><td class="number"><a href="#L176">176</a></td><td class="count">37</td><td class="code"><code>        } else if let Some(val) = arg.strip_prefix(&quot;--agent=&quot;) {</code></td></tr>
+<tr id="L177" class="covered"><td class="number"><a href="#L177">177</a></td><td class="count">2</td><td class="code"><code>            opts.agent = parse_agent(val)?;</code></td></tr>
+<tr id="L178" class="covered"><td class="number"><a href="#L178">178</a></td><td class="count">35</td><td class="code"><code>        } else if arg == &quot;-p&quot; || arg == &quot;--pct&quot; || arg == &quot;--percent&quot; {</code></td></tr>
+<tr id="L179" class="covered"><td class="number"><a href="#L179">179</a></td><td class="count">8</td><td class="code"><code>            opts.show_pct = true;</code></td></tr>
+<tr id="L180" class="covered"><td class="number"><a href="#L180">180</a></td><td class="count">27</td><td class="code"><code>        } else if arg == &quot;-f&quot; || arg == &quot;--format&quot; || arg == &quot;--output&quot; {</code></td></tr>
+<tr id="L181" class="covered"><td class="number"><a href="#L181">181</a></td><td class="count">17</td><td class="code"><code>            opts.format = parse_format(next_val(&amp;args, &amp;mut i, arg)?)?;</code></td></tr>
+<tr id="L182" class="covered"><td class="number"><a href="#L182">182</a></td><td class="count">10</td><td class="code"><code>        } else if let Some(val) = arg</code></td></tr>
+<tr id="L183" class="covered"><td class="number"><a href="#L183">183</a></td><td class="count">10</td><td class="code"><code>            .strip_prefix(&quot;--format=&quot;)</code></td></tr>
+<tr id="L184" class="covered"><td class="number"><a href="#L184">184</a></td><td class="count">10</td><td class="code"><code>            .or_else(|| arg.strip_prefix(&quot;--output=&quot;))</code></td></tr>
+<tr id="L185" class="plain"><td class="number"><a href="#L185">185</a></td><td class="count"></td><td class="code"><code>        {</code></td></tr>
+<tr id="L186" class="partly"><td class="number"><a href="#L186">186</a></td><td class="count">1</td><td class="code"><code>            <span class="unrun">opts.format</span> = parse_format(val)?;</code></td></tr>
+<tr id="L187" class="covered"><td class="number"><a href="#L187">187</a></td><td class="count">9</td><td class="code"><code>        } else if arg == &quot;-w&quot; || arg == &quot;--watch&quot; {</code></td></tr>
+<tr id="L188" class="covered"><td class="number"><a href="#L188">188</a></td><td class="count">1</td><td class="code"><code>            opts.watch = true;</code></td></tr>
+<tr id="L189" class="covered"><td class="number"><a href="#L189">189</a></td><td class="count">8</td><td class="code"><code>        } else if arg == &quot;-i&quot; || arg == &quot;--interval&quot; {</code></td></tr>
+<tr id="L190" class="partly"><td class="number"><a href="#L190">190</a></td><td class="count">3</td><td class="code"><code>            <span class="unrun">opts.interval_secs</span> = parse_interval(next_val(&amp;args, &amp;mut i, arg)?)?;</code></td></tr>
+<tr id="L191" class="covered"><td class="number"><a href="#L191">191</a></td><td class="count">5</td><td class="code"><code>        } else if let Some(val) = arg.strip_prefix(&quot;--interval=&quot;) {</code></td></tr>
+<tr id="L192" class="partly"><td class="number"><a href="#L192">192</a></td><td class="count">1</td><td class="code"><code>            <span class="unrun">opts.interval_secs</span> = parse_interval(val)?;</code></td></tr>
+<tr id="L193" class="covered"><td class="number"><a href="#L193">193</a></td><td class="count">4</td><td class="code"><code>        } else if arg == &quot;-h&quot; || arg == &quot;--help&quot; || arg == &quot;--version&quot; {</code></td></tr>
+<tr id="L194" class="covered"><td class="number"><a href="#L194">194</a></td><td class="count">2</td><td class="code"><code>            return Err(err2(format!(&quot;unexpected arguments with `{arg}`&quot;)));</code></td></tr>
+<tr id="L195" class="covered"><td class="number"><a href="#L195">195</a></td><td class="count">2</td><td class="code"><code>        } else if arg.starts_with('-') {</code></td></tr>
+<tr id="L196" class="covered"><td class="number"><a href="#L196">196</a></td><td class="count">1</td><td class="code"><code>            return Err(err2(format!(</code></td></tr>
+<tr id="L197" class="covered"><td class="number"><a href="#L197">197</a></td><td class="count">1</td><td class="code"><code>                &quot;unknown option `{arg}`; use --help to see supported options&quot;</code></td></tr>
+<tr id="L198" class="covered"><td class="number"><a href="#L198">198</a></td><td class="count">1</td><td class="code"><code>            )));</code></td></tr>
+<tr id="L199" class="plain"><td class="number"><a href="#L199">199</a></td><td class="count"></td><td class="code"><code>        } else {</code></td></tr>
+<tr id="L200" class="covered"><td class="number"><a href="#L200">200</a></td><td class="count">1</td><td class="code"><code>            return Err(err2(format!(</code></td></tr>
+<tr id="L201" class="covered"><td class="number"><a href="#L201">201</a></td><td class="count">1</td><td class="code"><code>                &quot;unexpected argument `{arg}`; use --help to see supported options&quot;</code></td></tr>
+<tr id="L202" class="covered"><td class="number"><a href="#L202">202</a></td><td class="count">1</td><td class="code"><code>            )));</code></td></tr>
+<tr id="L203" class="plain"><td class="number"><a href="#L203">203</a></td><td class="count"></td><td class="code"><code>        }</code></td></tr>
+<tr id="L204" class="covered"><td class="number"><a href="#L204">204</a></td><td class="count">46</td><td class="code"><code>        i += 1;</code></td></tr>
+<tr id="L205" class="plain"><td class="number"><a href="#L205">205</a></td><td class="count"></td><td class="code"><code>    }</code></td></tr>
+<tr id="L206" class="covered"><td class="number"><a href="#L206">206</a></td><td class="count">20</td><td class="code"><code>    if opts.show_pct &amp;&amp; opts.agent == AgentFilter::All {</code></td></tr>
+<tr id="L207" class="covered"><td class="number"><a href="#L207">207</a></td><td class="count">3</td><td class="code"><code>        return Err(err2(</code></td></tr>
+<tr id="L208" class="covered"><td class="number"><a href="#L208">208</a></td><td class="count">3</td><td class="code"><code>            &quot;--pct requires filtering to a specific agent (e.g. -a claude)&quot;,</code></td></tr>
+<tr id="L209" class="covered"><td class="number"><a href="#L209">209</a></td><td class="count">3</td><td class="code"><code>        ));</code></td></tr>
+<tr id="L210" class="covered"><td class="number"><a href="#L210">210</a></td><td class="count">17</td><td class="code"><code>    }</code></td></tr>
+<tr id="L211" class="covered"><td class="number"><a href="#L211">211</a></td><td class="count">17</td><td class="code"><code>    if opts.watch &amp;&amp; opts.format == OutputFormat::Json {</code></td></tr>
+<tr id="L212" class="covered"><td class="number"><a href="#L212">212</a></td><td class="count">1</td><td class="code"><code>        return Err(err2(</code></td></tr>
+<tr id="L213" class="covered"><td class="number"><a href="#L213">213</a></td><td class="count">1</td><td class="code"><code>            &quot;--watch with --format json is not a valid JSON stream; use jsonl or csv&quot;,</code></td></tr>
+<tr id="L214" class="covered"><td class="number"><a href="#L214">214</a></td><td class="count">1</td><td class="code"><code>        ));</code></td></tr>
+<tr id="L215" class="covered"><td class="number"><a href="#L215">215</a></td><td class="count">16</td><td class="code"><code>    }</code></td></tr>
+<tr id="L216" class="covered"><td class="number"><a href="#L216">216</a></td><td class="count">16</td><td class="code"><code>    Ok(CliAction::Run(opts))</code></td></tr>
+<tr id="L217" class="covered"><td class="number"><a href="#L217">217</a></td><td class="count">49</td><td class="code"><code>}</code></td></tr>
+<tr id="L218" class="plain"><td class="number"><a href="#L218">218</a></td><td class="count"></td><td class="code"><code></code></td></tr>
+<tr id="L219" class="covered"><td class="number"><a href="#L219">219</a></td><td class="count">16</td><td class="code"><code>fn resolve_home() -&gt; Result&lt;PathBuf, String&gt; {</code></td></tr>
+<tr id="L220" class="partly"><td class="number"><a href="#L220">220</a></td><td class="count">16</td><td class="code"><code>    let var = if cfg!(windows) { <span class="unrun">&quot;USERPROFILE&quot;</span> } else { &quot;HOME&quot; };</code></td></tr>
+<tr id="L221" class="covered"><td class="number"><a href="#L221">221</a></td><td class="count">16</td><td class="code"><code>    match std::env::var_os(var) {</code></td></tr>
+<tr id="L222" class="covered"><td class="number"><a href="#L222">222</a></td><td class="count">16</td><td class="code"><code>        Some(val) if !val.is_empty() =&gt; Ok(PathBuf::from(val)),</code></td></tr>
+<tr id="L223" class="covered"><td class="number"><a href="#L223">223</a></td><td class="count">1</td><td class="code"><code>        _ =&gt; Err(format!(&quot;{var} is not set or empty&quot;)),</code></td></tr>
+<tr id="L224" class="plain"><td class="number"><a href="#L224">224</a></td><td class="count"></td><td class="code"><code>    }</code></td></tr>
+<tr id="L225" class="covered"><td class="number"><a href="#L225">225</a></td><td class="count">16</td><td class="code"><code>}</code></td></tr>
+<tr id="L226" class="plain"><td class="number"><a href="#L226">226</a></td><td class="count"></td><td class="code"><code></code></td></tr>
+<tr id="L227" class="covered"><td class="number"><a href="#L227">227</a></td><td class="count">15</td><td class="code"><code>fn resolve_pricing_command(agent: Option&lt;Agent&gt;) -&gt; Result&lt;PricingCommand, String&gt; {</code></td></tr>
+<tr id="L228" class="covered"><td class="number"><a href="#L228">228</a></td><td class="count">15</td><td class="code"><code>    let override_os = std::env::var_os(&quot;AGBURN_CCUSAGE&quot;);</code></td></tr>
+<tr id="L229" class="covered"><td class="number"><a href="#L229">229</a></td><td class="count">15</td><td class="code"><code>    let override_str = match override_os.as_ref() {</code></td></tr>
+<tr id="L230" class="plain"><td class="number"><a href="#L230">230</a></td><td class="count"></td><td class="code"><code>        Some(val) =&gt; Some(</code></td></tr>
+<tr id="L231" class="covered"><td class="number"><a href="#L231">231</a></td><td class="count">15</td><td class="code"><code>            val.to_str()</code></td></tr>
+<tr id="L232" class="missed"><td class="number"><a href="#L232">232</a></td><td class="count">0</td><td class="code"><code>                .ok_or_else(|| &quot;AGBURN_CCUSAGE is not valid UTF-8&quot;.to_owned())?,</code></td></tr>
+<tr id="L233" class="plain"><td class="number"><a href="#L233">233</a></td><td class="count"></td><td class="code"><code>        ),</code></td></tr>
+<tr id="L234" class="missed"><td class="number"><a href="#L234">234</a></td><td class="count">0</td><td class="code"><code>        None =&gt; None,</code></td></tr>
+<tr id="L235" class="plain"><td class="number"><a href="#L235">235</a></td><td class="count"></td><td class="code"><code>    };</code></td></tr>
+<tr id="L236" class="covered"><td class="number"><a href="#L236">236</a></td><td class="count">15</td><td class="code"><code>    let exe = if override_str.is_some() {</code></td></tr>
+<tr id="L237" class="covered"><td class="number"><a href="#L237">237</a></td><td class="count">15</td><td class="code"><code>        PathBuf::new()</code></td></tr>
+<tr id="L238" class="plain"><td class="number"><a href="#L238">238</a></td><td class="count"></td><td class="code"><code>    } else {</code></td></tr>
+<tr id="L239" class="missed"><td class="number"><a href="#L239">239</a></td><td class="count">0</td><td class="code"><code>        std::env::current_exe()</code></td></tr>
+<tr id="L240" class="missed"><td class="number"><a href="#L240">240</a></td><td class="count">0</td><td class="code"><code>            .map_err(|err| format!(&quot;cannot locate agburn executable: {err}; set AGBURN_CCUSAGE&quot;))?</code></td></tr>
+<tr id="L241" class="plain"><td class="number"><a href="#L241">241</a></td><td class="count"></td><td class="code"><code>    };</code></td></tr>
+<tr id="L242" class="covered"><td class="number"><a href="#L242">242</a></td><td class="count">15</td><td class="code"><code>    session_command_for_agent(override_str, &amp;exe, agent)</code></td></tr>
+<tr id="L243" class="covered"><td class="number"><a href="#L243">243</a></td><td class="count">15</td><td class="code"><code>}</code></td></tr>
+<tr id="L244" class="plain"><td class="number"><a href="#L244">244</a></td><td class="count"></td><td class="code"><code></code></td></tr>
+<tr id="L245" class="covered"><td class="number"><a href="#L245">245</a></td><td class="count">16</td><td class="code"><code>fn run_report(</code></td></tr>
+<tr id="L246" class="covered"><td class="number"><a href="#L246">246</a></td><td class="count">16</td><td class="code"><code>    opts: &amp;CliOptions,</code></td></tr>
+<tr id="L247" class="covered"><td class="number"><a href="#L247">247</a></td><td class="count">16</td><td class="code"><code>    now: DateTime&lt;Local&gt;,</code></td></tr>
+<tr id="L248" class="covered"><td class="number"><a href="#L248">248</a></td><td class="count">16</td><td class="code"><code>    include_csv_header: bool,</code></td></tr>
+<tr id="L249" class="covered"><td class="number"><a href="#L249">249</a></td><td class="count">16</td><td class="code"><code>) -&gt; Result&lt;String, String&gt; {</code></td></tr>
+<tr id="L250" class="covered"><td class="number"><a href="#L250">250</a></td><td class="count">16</td><td class="code"><code>    let cutoff = cutoff_at(&amp;opts.window, now);</code></td></tr>
+<tr id="L251" class="covered"><td class="number"><a href="#L251">251</a></td><td class="count">16</td><td class="code"><code>    let limit = effective_limit(opts.limit, &amp;opts.window);</code></td></tr>
+<tr id="L252" class="covered"><td class="number"><a href="#L252">252</a></td><td class="count">16</td><td class="code"><code>    let display_offset = Some(*now.offset());</code></td></tr>
+<tr id="L253" class="covered"><td class="number"><a href="#L253">253</a></td><td class="count">16</td><td class="code"><code>    let home = resolve_home()?;</code></td></tr>
+<tr id="L254" class="covered"><td class="number"><a href="#L254">254</a></td><td class="count">15</td><td class="code"><code>    let selected_agent = match opts.agent {</code></td></tr>
+<tr id="L255" class="covered"><td class="number"><a href="#L255">255</a></td><td class="count">4</td><td class="code"><code>        AgentFilter::All =&gt; None,</code></td></tr>
+<tr id="L256" class="covered"><td class="number"><a href="#L256">256</a></td><td class="count">7</td><td class="code"><code>        AgentFilter::Claude =&gt; Some(Agent::Claude),</code></td></tr>
+<tr id="L257" class="covered"><td class="number"><a href="#L257">257</a></td><td class="count">2</td><td class="code"><code>        AgentFilter::Codex =&gt; Some(Agent::Codex),</code></td></tr>
+<tr id="L258" class="covered"><td class="number"><a href="#L258">258</a></td><td class="count">2</td><td class="code"><code>        AgentFilter::Antigravity =&gt; Some(Agent::Antigravity),</code></td></tr>
+<tr id="L259" class="plain"><td class="number"><a href="#L259">259</a></td><td class="count"></td><td class="code"><code>    };</code></td></tr>
+<tr id="L260" class="partly"><td class="number"><a href="#L260">260</a></td><td class="count">15</td><td class="code"><code>    let cmd = resolve_pricing_command(selected_agent)<span class="unrun">?</span>;</code></td></tr>
+<tr id="L261" class="covered"><td class="number"><a href="#L261">261</a></td><td class="count">15</td><td class="code"><code>    let raw = run_sessions(&amp;cmd, Duration::from_secs(PRICING_TIMEOUT_SECS))?;</code></td></tr>
+<tr id="L262" class="covered"><td class="number"><a href="#L262">262</a></td><td class="count">13</td><td class="code"><code>    let sessions = match selected_agent {</code></td></tr>
+<tr id="L263" class="partly"><td class="number"><a href="#L263">263</a></td><td class="count">11</td><td class="code"><code>        Some(agent) =&gt; normalize_focused_sessions(&amp;raw, agent)<span class="unrun">?</span>,</code></td></tr>
+<tr id="L264" class="partly"><td class="number"><a href="#L264">264</a></td><td class="count">2</td><td class="code"><code>        None =&gt; normalize_unified_sessions(&amp;raw)<span class="unrun">?</span>,</code></td></tr>
+<tr id="L265" class="plain"><td class="number"><a href="#L265">265</a></td><td class="count"></td><td class="code"><code>    };</code></td></tr>
+<tr id="L266" class="covered"><td class="number"><a href="#L266">266</a></td><td class="count">13</td><td class="code"><code>    let mut meta = Metadata::default();</code></td></tr>
+<tr id="L267" class="covered"><td class="number"><a href="#L267">267</a></td><td class="count">13</td><td class="code"><code>    let mut warnings = Vec::new();</code></td></tr>
+<tr id="L268" class="covered"><td class="number"><a href="#L268">268</a></td><td class="count">13</td><td class="code"><code>    if matches!(opts.agent, AgentFilter::All | AgentFilter::Claude) {</code></td></tr>
+<tr id="L269" class="covered"><td class="number"><a href="#L269">269</a></td><td class="count">9</td><td class="code"><code>        warnings.extend(collect_claude(&amp;home, cutoff, &amp;mut meta));</code></td></tr>
+<tr id="L270" class="covered"><td class="number"><a href="#L270">270</a></td><td class="count">4</td><td class="code"><code>    }</code></td></tr>
+<tr id="L271" class="covered"><td class="number"><a href="#L271">271</a></td><td class="count">13</td><td class="code"><code>    if matches!(opts.agent, AgentFilter::All | AgentFilter::Codex) {</code></td></tr>
+<tr id="L272" class="covered"><td class="number"><a href="#L272">272</a></td><td class="count">4</td><td class="code"><code>        warnings.extend(collect_codex(&amp;home, cutoff, &amp;mut meta));</code></td></tr>
+<tr id="L273" class="covered"><td class="number"><a href="#L273">273</a></td><td class="count">9</td><td class="code"><code>    }</code></td></tr>
+<tr id="L274" class="covered"><td class="number"><a href="#L274">274</a></td><td class="count">13</td><td class="code"><code>    if matches!(opts.agent, AgentFilter::All | AgentFilter::Antigravity) {</code></td></tr>
+<tr id="L275" class="covered"><td class="number"><a href="#L275">275</a></td><td class="count">4</td><td class="code"><code>        warnings.extend(collect_antigravity(&amp;home, cutoff, &amp;mut meta));</code></td></tr>
+<tr id="L276" class="covered"><td class="number"><a href="#L276">276</a></td><td class="count">9</td><td class="code"><code>    }</code></td></tr>
+<tr id="L277" class="covered"><td class="number"><a href="#L277">277</a></td><td class="count">13</td><td class="code"><code>    for warning in warnings {</code></td></tr>
+<tr id="L278" class="covered"><td class="number"><a href="#L278">278</a></td><td class="count">3</td><td class="code"><code>        let _ = writeln!(io::stderr().lock(), &quot;agburn: warning: {warning}&quot;);</code></td></tr>
+<tr id="L279" class="plain"><td class="number"><a href="#L279">279</a></td><td class="count"></td><td class="code"><code>    }</code></td></tr>
+<tr id="L280" class="partly"><td class="number"><a href="#L280">280</a></td><td class="count">13</td><td class="code"><code>    let rows = select(build_rows(&amp;sessions, &amp;meta)<span class="unrun">?</span>, cutoff, limit);</code></td></tr>
+<tr id="L281" class="covered"><td class="number"><a href="#L281">281</a></td><td class="count">13</td><td class="code"><code>    match opts.format {</code></td></tr>
+<tr id="L282" class="covered"><td class="number"><a href="#L282">282</a></td><td class="count">2</td><td class="code"><code>        OutputFormat::Pretty =&gt; Ok(render_pretty(&amp;rows, opts.show_pct, display_offset)),</code></td></tr>
+<tr id="L283" class="covered"><td class="number"><a href="#L283">283</a></td><td class="count">1</td><td class="code"><code>        OutputFormat::Csv =&gt; Ok(render_csv(</code></td></tr>
+<tr id="L284" class="covered"><td class="number"><a href="#L284">284</a></td><td class="count">1</td><td class="code"><code>            &amp;rows,</code></td></tr>
+<tr id="L285" class="covered"><td class="number"><a href="#L285">285</a></td><td class="count">1</td><td class="code"><code>            opts.show_pct,</code></td></tr>
+<tr id="L286" class="covered"><td class="number"><a href="#L286">286</a></td><td class="count">1</td><td class="code"><code>            display_offset,</code></td></tr>
+<tr id="L287" class="covered"><td class="number"><a href="#L287">287</a></td><td class="count">1</td><td class="code"><code>            include_csv_header,</code></td></tr>
+<tr id="L288" class="covered"><td class="number"><a href="#L288">288</a></td><td class="count">1</td><td class="code"><code>        )),</code></td></tr>
+<tr id="L289" class="covered"><td class="number"><a href="#L289">289</a></td><td class="count">9</td><td class="code"><code>        OutputFormat::Json =&gt; render_json(&amp;rows, opts.show_pct, display_offset),</code></td></tr>
+<tr id="L290" class="covered"><td class="number"><a href="#L290">290</a></td><td class="count">1</td><td class="code"><code>        OutputFormat::Jsonl =&gt; render_jsonl(&amp;rows, opts.show_pct, display_offset),</code></td></tr>
+<tr id="L291" class="plain"><td class="number"><a href="#L291">291</a></td><td class="count"></td><td class="code"><code>    }</code></td></tr>
+<tr id="L292" class="covered"><td class="number"><a href="#L292">292</a></td><td class="count">16</td><td class="code"><code>}</code></td></tr>
+<tr id="L293" class="plain"><td class="number"><a href="#L293">293</a></td><td class="count"></td><td class="code"><code></code></td></tr>
+<tr id="L294" class="plain"><td class="number"><a href="#L294">294</a></td><td class="count"></td><td class="code"><code>static INTERRUPTED: AtomicBool = AtomicBool::new(false);</code></td></tr>
+<tr id="L295" class="plain"><td class="number"><a href="#L295">295</a></td><td class="count"></td><td class="code"><code></code></td></tr>
+<tr id="L296" class="plain"><td class="number"><a href="#L296">296</a></td><td class="count"></td><td class="code"><code>#[cfg(unix)]</code></td></tr>
+<tr id="L297" class="missed"><td class="number"><a href="#L297">297</a></td><td class="count">0</td><td class="code"><code>extern &quot;C&quot; fn handle_sigint(_sig: i32) {</code></td></tr>
+<tr id="L298" class="missed"><td class="number"><a href="#L298">298</a></td><td class="count">0</td><td class="code"><code>    INTERRUPTED.store(true, Ordering::SeqCst);</code></td></tr>
+<tr id="L299" class="missed"><td class="number"><a href="#L299">299</a></td><td class="count">0</td><td class="code"><code>}</code></td></tr>
+<tr id="L300" class="plain"><td class="number"><a href="#L300">300</a></td><td class="count"></td><td class="code"><code></code></td></tr>
+<tr id="L301" class="plain"><td class="number"><a href="#L301">301</a></td><td class="count"></td><td class="code"><code>#[cfg(unix)]</code></td></tr>
+<tr id="L302" class="missed"><td class="number"><a href="#L302">302</a></td><td class="count">0</td><td class="code"><code>fn install_sigint_handler() {</code></td></tr>
+<tr id="L303" class="plain"><td class="number"><a href="#L303">303</a></td><td class="count"></td><td class="code"><code>    const SIGINT: i32 = 2;</code></td></tr>
+<tr id="L304" class="plain"><td class="number"><a href="#L304">304</a></td><td class="count"></td><td class="code"><code>    unsafe extern &quot;C&quot; {</code></td></tr>
+<tr id="L305" class="plain"><td class="number"><a href="#L305">305</a></td><td class="count"></td><td class="code"><code>        fn signal(sig: i32, handler: extern &quot;C&quot; fn(i32)) -&gt; usize;</code></td></tr>
+<tr id="L306" class="plain"><td class="number"><a href="#L306">306</a></td><td class="count"></td><td class="code"><code>    }</code></td></tr>
+<tr id="L307" class="plain"><td class="number"><a href="#L307">307</a></td><td class="count"></td><td class="code"><code>    // SAFETY: `handle_sigint` only performs an async-signal-safe atomic store.</code></td></tr>
+<tr id="L308" class="plain"><td class="number"><a href="#L308">308</a></td><td class="count"></td><td class="code"><code>    unsafe {</code></td></tr>
+<tr id="L309" class="missed"><td class="number"><a href="#L309">309</a></td><td class="count">0</td><td class="code"><code>        signal(SIGINT, handle_sigint);</code></td></tr>
+<tr id="L310" class="plain"><td class="number"><a href="#L310">310</a></td><td class="count"></td><td class="code"><code>    }</code></td></tr>
+<tr id="L311" class="missed"><td class="number"><a href="#L311">311</a></td><td class="count">0</td><td class="code"><code>}</code></td></tr>
+<tr id="L312" class="plain"><td class="number"><a href="#L312">312</a></td><td class="count"></td><td class="code"><code></code></td></tr>
+<tr id="L313" class="plain"><td class="number"><a href="#L313">313</a></td><td class="count"></td><td class="code"><code>#[cfg(not(unix))]</code></td></tr>
+<tr id="L314" class="plain"><td class="number"><a href="#L314">314</a></td><td class="count"></td><td class="code"><code>fn install_sigint_handler() {}</code></td></tr>
+<tr id="L315" class="plain"><td class="number"><a href="#L315">315</a></td><td class="count"></td><td class="code"><code></code></td></tr>
+<tr id="L316" class="missed"><td class="number"><a href="#L316">316</a></td><td class="count">0</td><td class="code"><code>fn wait_next_interval(interval_secs: u64) -&gt; bool {</code></td></tr>
+<tr id="L317" class="missed"><td class="number"><a href="#L317">317</a></td><td class="count">0</td><td class="code"><code>    let poll_step = Duration::from_millis(WATCH_POLL_MILLIS);</code></td></tr>
+<tr id="L318" class="missed"><td class="number"><a href="#L318">318</a></td><td class="count">0</td><td class="code"><code>    let deadline = Instant::now() + Duration::from_secs(interval_secs);</code></td></tr>
+<tr id="L319" class="missed"><td class="number"><a href="#L319">319</a></td><td class="count">0</td><td class="code"><code>    while !INTERRUPTED.load(Ordering::SeqCst) {</code></td></tr>
+<tr id="L320" class="missed"><td class="number"><a href="#L320">320</a></td><td class="count">0</td><td class="code"><code>        let remaining = deadline.saturating_duration_since(Instant::now());</code></td></tr>
+<tr id="L321" class="missed"><td class="number"><a href="#L321">321</a></td><td class="count">0</td><td class="code"><code>        if remaining.is_zero() {</code></td></tr>
+<tr id="L322" class="missed"><td class="number"><a href="#L322">322</a></td><td class="count">0</td><td class="code"><code>            return true;</code></td></tr>
+<tr id="L323" class="missed"><td class="number"><a href="#L323">323</a></td><td class="count">0</td><td class="code"><code>        }</code></td></tr>
+<tr id="L324" class="missed"><td class="number"><a href="#L324">324</a></td><td class="count">0</td><td class="code"><code>        std::thread::sleep(remaining.min(poll_step));</code></td></tr>
+<tr id="L325" class="plain"><td class="number"><a href="#L325">325</a></td><td class="count"></td><td class="code"><code>    }</code></td></tr>
+<tr id="L326" class="missed"><td class="number"><a href="#L326">326</a></td><td class="count">0</td><td class="code"><code>    false</code></td></tr>
+<tr id="L327" class="missed"><td class="number"><a href="#L327">327</a></td><td class="count">0</td><td class="code"><code>}</code></td></tr>
+<tr id="L328" class="plain"><td class="number"><a href="#L328">328</a></td><td class="count"></td><td class="code"><code></code></td></tr>
+<tr id="L329" class="covered"><td class="number"><a href="#L329">329</a></td><td class="count">16</td><td class="code"><code>fn write_output(output: &amp;str) -&gt; ExitCode {</code></td></tr>
+<tr id="L330" class="covered"><td class="number"><a href="#L330">330</a></td><td class="count">16</td><td class="code"><code>    match io::stdout().lock().write_all(output.as_bytes()) {</code></td></tr>
+<tr id="L331" class="covered"><td class="number"><a href="#L331">331</a></td><td class="count">15</td><td class="code"><code>        Ok(()) =&gt; ExitCode::SUCCESS,</code></td></tr>
+<tr id="L332" class="covered"><td class="number"><a href="#L332">332</a></td><td class="count">1</td><td class="code"><code>        Err(err) if err.kind() == io::ErrorKind::BrokenPipe =&gt; ExitCode::SUCCESS,</code></td></tr>
+<tr id="L333" class="plain"><td class="number"><a href="#L333">333</a></td><td class="count"></td><td class="code"><code>        Err(err) =&gt; {</code></td></tr>
+<tr id="L334" class="missed"><td class="number"><a href="#L334">334</a></td><td class="count">0</td><td class="code"><code>            let _ = writeln!(io::stderr().lock(), &quot;agburn: could not write output: {err}&quot;);</code></td></tr>
+<tr id="L335" class="missed"><td class="number"><a href="#L335">335</a></td><td class="count">0</td><td class="code"><code>            ExitCode::FAILURE</code></td></tr>
+<tr id="L336" class="plain"><td class="number"><a href="#L336">336</a></td><td class="count"></td><td class="code"><code>        }</code></td></tr>
+<tr id="L337" class="plain"><td class="number"><a href="#L337">337</a></td><td class="count"></td><td class="code"><code>    }</code></td></tr>
+<tr id="L338" class="covered"><td class="number"><a href="#L338">338</a></td><td class="count">16</td><td class="code"><code>}</code></td></tr>
+<tr id="L339" class="plain"><td class="number"><a href="#L339">339</a></td><td class="count"></td><td class="code"><code></code></td></tr>
+<tr id="L340" class="covered"><td class="number"><a href="#L340">340</a></td><td class="count">49</td><td class="code"><code>fn main() -&gt; ExitCode {</code></td></tr>
+<tr id="L341" class="covered"><td class="number"><a href="#L341">341</a></td><td class="count">49</td><td class="code"><code>    let arguments: Vec&lt;OsString&gt; = std::env::args_os().skip(1).collect();</code></td></tr>
+<tr id="L342" class="covered"><td class="number"><a href="#L342">342</a></td><td class="count">49</td><td class="code"><code>    let launched = Local::now();</code></td></tr>
+<tr id="L343" class="covered"><td class="number"><a href="#L343">343</a></td><td class="count">49</td><td class="code"><code>    let action = match parse_args(&amp;arguments, launched) {</code></td></tr>
+<tr id="L344" class="covered"><td class="number"><a href="#L344">344</a></td><td class="count">19</td><td class="code"><code>        Ok(action) =&gt; action,</code></td></tr>
+<tr id="L345" class="plain"><td class="number"><a href="#L345">345</a></td><td class="count"></td><td class="code"><code>        Err(CliError(code, msg)) =&gt; {</code></td></tr>
+<tr id="L346" class="covered"><td class="number"><a href="#L346">346</a></td><td class="count">30</td><td class="code"><code>            let _ = writeln!(io::stderr().lock(), &quot;agburn: {msg}&quot;);</code></td></tr>
+<tr id="L347" class="covered"><td class="number"><a href="#L347">347</a></td><td class="count">30</td><td class="code"><code>            return ExitCode::from(code);</code></td></tr>
+<tr id="L348" class="plain"><td class="number"><a href="#L348">348</a></td><td class="count"></td><td class="code"><code>        }</code></td></tr>
+<tr id="L349" class="plain"><td class="number"><a href="#L349">349</a></td><td class="count"></td><td class="code"><code>    };</code></td></tr>
+<tr id="L350" class="covered"><td class="number"><a href="#L350">350</a></td><td class="count">19</td><td class="code"><code>    match action {</code></td></tr>
+<tr id="L351" class="covered"><td class="number"><a href="#L351">351</a></td><td class="count">2</td><td class="code"><code>        CliAction::Help =&gt; write_output(HELP),</code></td></tr>
+<tr id="L352" class="covered"><td class="number"><a href="#L352">352</a></td><td class="count">1</td><td class="code"><code>        CliAction::Version =&gt; write_output(&amp;format!(&quot;agburn {}\n&quot;, env!(&quot;CARGO_PKG_VERSION&quot;))),</code></td></tr>
+<tr id="L353" class="covered"><td class="number"><a href="#L353">353</a></td><td class="count">16</td><td class="code"><code>        CliAction::Run(opts) if opts.watch =&gt; {</code></td></tr>
+<tr id="L354" class="missed"><td class="number"><a href="#L354">354</a></td><td class="count">0</td><td class="code"><code>            INTERRUPTED.store(false, Ordering::SeqCst);</code></td></tr>
+<tr id="L355" class="missed"><td class="number"><a href="#L355">355</a></td><td class="count">0</td><td class="code"><code>            install_sigint_handler();</code></td></tr>
+<tr id="L356" class="plain"><td class="number"><a href="#L356">356</a></td><td class="count"></td><td class="code"><code>            let config = WatchConfig {</code></td></tr>
+<tr id="L357" class="missed"><td class="number"><a href="#L357">357</a></td><td class="count">0</td><td class="code"><code>                format: opts.format,</code></td></tr>
+<tr id="L358" class="missed"><td class="number"><a href="#L358">358</a></td><td class="count">0</td><td class="code"><code>                show_pct: opts.show_pct,</code></td></tr>
+<tr id="L359" class="missed"><td class="number"><a href="#L359">359</a></td><td class="count">0</td><td class="code"><code>                interval_secs: opts.interval_secs,</code></td></tr>
+<tr id="L360" class="missed"><td class="number"><a href="#L360">360</a></td><td class="count">0</td><td class="code"><code>                is_tty: io::stdout().is_terminal(),</code></td></tr>
+<tr id="L361" class="missed"><td class="number"><a href="#L361">361</a></td><td class="count">0</td><td class="code"><code>                now_anchored: matches!(opts.window, WindowMode::Now(_)),</code></td></tr>
+<tr id="L362" class="missed"><td class="number"><a href="#L362">362</a></td><td class="count">0</td><td class="code"><code>                launched,</code></td></tr>
+<tr id="L363" class="plain"><td class="number"><a href="#L363">363</a></td><td class="count"></td><td class="code"><code>            };</code></td></tr>
+<tr id="L364" class="missed"><td class="number"><a href="#L364">364</a></td><td class="count">0</td><td class="code"><code>            let mut out = io::stdout().lock();</code></td></tr>
+<tr id="L365" class="missed"><td class="number"><a href="#L365">365</a></td><td class="count">0</td><td class="code"><code>            let mut err = io::stderr().lock();</code></td></tr>
+<tr id="L366" class="missed"><td class="number"><a href="#L366">366</a></td><td class="count">0</td><td class="code"><code>            match run_watch(</code></td></tr>
+<tr id="L367" class="missed"><td class="number"><a href="#L367">367</a></td><td class="count">0</td><td class="code"><code>                &amp;config,</code></td></tr>
+<tr id="L368" class="missed"><td class="number"><a href="#L368">368</a></td><td class="count">0</td><td class="code"><code>                Local::now,</code></td></tr>
+<tr id="L369" class="missed"><td class="number"><a href="#L369">369</a></td><td class="count">0</td><td class="code"><code>                |now, include_header| run_report(&amp;opts, now, include_header),</code></td></tr>
+<tr id="L370" class="missed"><td class="number"><a href="#L370">370</a></td><td class="count">0</td><td class="code"><code>                wait_next_interval,</code></td></tr>
+<tr id="L371" class="missed"><td class="number"><a href="#L371">371</a></td><td class="count">0</td><td class="code"><code>                &amp;mut out,</code></td></tr>
+<tr id="L372" class="missed"><td class="number"><a href="#L372">372</a></td><td class="count">0</td><td class="code"><code>                &amp;mut err,</code></td></tr>
+<tr id="L373" class="plain"><td class="number"><a href="#L373">373</a></td><td class="count"></td><td class="code"><code>            ) {</code></td></tr>
+<tr id="L374" class="missed"><td class="number"><a href="#L374">374</a></td><td class="count">0</td><td class="code"><code>                Ok(()) =&gt; ExitCode::SUCCESS,</code></td></tr>
+<tr id="L375" class="plain"><td class="number"><a href="#L375">375</a></td><td class="count"></td><td class="code"><code>                Err(e) =&gt; {</code></td></tr>
+<tr id="L376" class="missed"><td class="number"><a href="#L376">376</a></td><td class="count">0</td><td class="code"><code>                    let _ = writeln!(err, &quot;agburn: could not write output: {e}&quot;);</code></td></tr>
+<tr id="L377" class="missed"><td class="number"><a href="#L377">377</a></td><td class="count">0</td><td class="code"><code>                    ExitCode::FAILURE</code></td></tr>
+<tr id="L378" class="plain"><td class="number"><a href="#L378">378</a></td><td class="count"></td><td class="code"><code>                }</code></td></tr>
+<tr id="L379" class="plain"><td class="number"><a href="#L379">379</a></td><td class="count"></td><td class="code"><code>            }</code></td></tr>
+<tr id="L380" class="plain"><td class="number"><a href="#L380">380</a></td><td class="count"></td><td class="code"><code>        }</code></td></tr>
+<tr id="L381" class="covered"><td class="number"><a href="#L381">381</a></td><td class="count">16</td><td class="code"><code>        CliAction::Run(opts) =&gt; match run_report(&amp;opts, launched, true) {</code></td></tr>
+<tr id="L382" class="covered"><td class="number"><a href="#L382">382</a></td><td class="count">13</td><td class="code"><code>            Ok(output) =&gt; write_output(&amp;output),</code></td></tr>
+<tr id="L383" class="plain"><td class="number"><a href="#L383">383</a></td><td class="count"></td><td class="code"><code>            Err(msg) =&gt; {</code></td></tr>
+<tr id="L384" class="covered"><td class="number"><a href="#L384">384</a></td><td class="count">3</td><td class="code"><code>                let _ = writeln!(io::stderr().lock(), &quot;agburn: {msg}&quot;);</code></td></tr>
+<tr id="L385" class="covered"><td class="number"><a href="#L385">385</a></td><td class="count">3</td><td class="code"><code>                ExitCode::FAILURE</code></td></tr>
+<tr id="L386" class="plain"><td class="number"><a href="#L386">386</a></td><td class="count"></td><td class="code"><code>            }</code></td></tr>
+<tr id="L387" class="plain"><td class="number"><a href="#L387">387</a></td><td class="count"></td><td class="code"><code>        },</code></td></tr>
+<tr id="L388" class="plain"><td class="number"><a href="#L388">388</a></td><td class="count"></td><td class="code"><code>    }</code></td></tr>
+<tr id="L389" class="covered"><td class="number"><a href="#L389">389</a></td><td class="count">49</td><td class="code"><code>}</code></td></tr>
+</tbody>
+</table>
+</main>
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title></title>
+<link rel="stylesheet" href="">
+</head>
+<body class="">
+<header class="page-header">
+
+</header>
+<main>
+<nav class="minimap" aria-label="Missed lines"><a class="mark partly" href="#L89" style="top: 22.62%; height: 0.26%"></a><a class="mark missed" href="#L110" style="top: 28.02%; height: 0.26%"></a><a class="mark partly" href="#L163" style="top: 41.65%; height: 0.26%"></a><a class="mark partly" href="#L171" style="top: 43.70%; height: 0.26%"></a><a class="mark partly" href="#L186" style="top: 47.56%; height: 0.26%"></a><a class="mark partly" href="#L190" style="top: 48.59%; height: 0.26%"></a><a class="mark partly" href="#L192" style="top: 49.10%; height: 0.26%"></a><a class="mark partly" href="#L220" style="top: 56.30%; height: 0.26%"></a><a class="mark missed" href="#L232" style="top: 59.38%; height: 0.26%"></a><a class="mark missed" href="#L234" style="top: 59.90%; height: 0.26%"></a><a class="mark missed" href="#L239" style="top: 61.18%; height: 0.51%"></a><a class="mark partly" href="#L260" style="top: 66.58%; height: 0.26%"></a><a class="mark partly" href="#L263" style="top: 67.35%; height: 0.51%"></a><a class="mark partly" href="#L280" style="top: 71.72%; height: 0.26%"></a><a class="mark missed" href="#L297" style="top: 76.09%; height: 0.77%"></a><a class="mark missed" href="#L302" style="top: 77.38%; height: 0.26%"></a><a class="mark missed" href="#L309" style="top: 79.18%; height: 0.26%"></a><a class="mark missed" href="#L311" style="top: 79.69%; height: 0.26%"></a><a class="mark missed" href="#L316" style="top: 80.98%; height: 2.31%"></a><a class="mark missed" href="#L326" style="top: 83.55%; height: 0.51%"></a><a class="mark missed" href="#L334" style="top: 85.60%; height: 0.51%"></a><a class="mark missed" href="#L354" style="top: 90.75%; height: 0.51%"></a><a class="mark missed" href="#L357" style="top: 91.52%; height: 1.54%"></a><a class="mark missed" href="#L364" style="top: 93.32%; height: 2.31%"></a><a class="mark missed" href="#L374" style="top: 95.89%; height: 0.26%"></a><a class="mark missed" href="#L376" style="top: 96.40%; height: 0.51%"></a></nav>
+</main>
+</body>
+</html>
+
+<script>(() => {
+  const header = document.querySelector(".page-header");
+  const measureHeader = () =>
+    document.documentElement.style.setProperty("--header-height", header.offsetHeight + "px");
+  measureHeader();
+  addEventListener("resize", measureHeader);
+  if (location.hash) document.querySelector(location.hash)?.scrollIntoView();
+  const isMiss = row => row && (row.classList.contains("missed") || row.classList.contains("partly"));
+  const runs = [...document.querySelectorAll("tr.missed, tr.partly")]
+    .filter(row => !isMiss(row.previousElementSibling));
+  document.addEventListener("keydown", event => {
+    if (event.metaKey || event.ctrlKey || event.altKey || (event.key !== "n" && event.key !== "p")) return;
+    // Rows land a little below the sticky header, and "next" means below that spot,
+    // so pressing n again moves on instead of finding the same row.
+    const spot = header.getBoundingClientRect().bottom + 24;
+    const target = event.key === "n"
+      ? runs.find(row => row.getBoundingClientRect().top > spot + 2)
+      : runs.findLast(row => row.getBoundingClientRect().top < spot - 2);
+    if (!target) return;
+    event.preventDefault();
+    window.scrollBy(0, target.getBoundingClientRect().top - spot);
+    history.replaceState(null, "", "#" + target.id);
+  });
+})();</script>
+</body>
+</html>

@@ -45,7 +45,6 @@ a { color: var(--accent); }
 .percent.high { color: var(--hit); }
 .percent.medium { color: var(--partial); }
 .percent.low { color: var(--miss); }
-
 /* Wide lines scroll inside main, never the page; the right padding keeps code
    clear of the minimap. */
 .source-page main { overflow-x: auto; padding-right: 12px; }
@@ -67,8 +66,7 @@ a { color: var(--accent); }
 .source tr.missed td.code { background: var(--miss-soft); }
 .source tr:target td { background: var(--target); }
 .unrun {
-  background: var(--unrun-soft);
-  text-decoration: underline wavy var(--miss) 1px; text-underline-offset: 3px;
+  background: var(--unrun-soft); border-radius: 2px;
 }
 
 /* Above the sticky header, so every mark stays reachable. */
@@ -79,7 +77,6 @@ a { color: var(--accent); }
 .minimap .mark { position: absolute; left: 1px; right: 1px; min-height: 3px; }
 .minimap .mark.missed { background: var(--miss); }
 .minimap .mark.partly { background: var(--partial); }
-
 .index-page main { max-width: 1200px; margin: 0 auto; padding: 24px 16px 48px; }
 .coverage-trend { display: block; width: 100%; max-width: 40rem; }
 .card .coverage-trend { width: 7.5rem; margin-top: .5rem; }
@@ -170,7 +167,10 @@ a { color: var(--accent); }
 .history .commit { font-family: var(--mono); }
 .history .date { white-space: nowrap; color: var(--muted); }
 .history .subject { overflow-wrap: anywhere; }
-.history .lines, .history .regions, .history .branches, .history .conditions { white-space: nowrap; }
+.history .lines, .history .regions, .history .branches, .history .conditions, .history .tests { white-space: nowrap; }
+.history .tests .failed { color: var(--miss); }
+.history .tests a { text-decoration: none; }
+.history .tests a:hover { text-decoration: underline; }
 .history .unavailable { white-space: normal; }
 .history-chart { margin-bottom: 24px; }
 /* The height matches the chart's viewBox, so only its width ever stretches. Visible
@@ -328,27 +328,27 @@ a { color: var(--accent); }
   .tabs a { padding: 6px 8px; }
   .tests-page main { padding: 16px; }
   .cards, .cards.counts { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
-  .cards.counts > :last-child { grid-column: 1 / -1; }
+  .cards.counts > :last-child, .test-cards > :nth-child(odd):last-child { grid-column: 1 / -1; }
   .card { padding: 14px; }
   .card .value { font-size: 24px; }
   .row { grid-template-columns: minmax(0, 1fr) 64px; gap: 8px; padding: 8px; }
   .has-baseline .row { grid-template-columns: minmax(0, 1fr) 64px 48px; }
   .row .bar, .row .missed, .columns [data-sort="missed"], .row .branches, .row .conditions, .compact-toggle { display: none; }
   .index-page.has-regions .row {
-  grid-template-columns:
-    minmax(0, 1fr) var(--bar-column,) var(--share-column) var(--change-column,)
-    var(--regions-column,) var(--regions-change-column,)
-    var(--branches-column,) var(--conditions-column,);
-}
-.index-page.has-regions .row .missed, .index-page.has-regions .row .regions-missed,
-.index-page.has-regions .columns [data-sort="missed"], .index-page.has-regions .columns [data-sort="change"],
-.index-page.has-regions .columns [data-sort="regionChange"] { display: none; }
-.index-page.has-regions.has-baseline .columns [data-sort="percent"],
-.index-page.has-regions.has-baseline .columns [data-sort="regionPercent"] {
-  grid-column: span 2; justify-self: center;
-}
-/* Each change leans on its own share, away from the next metric's. */
-.index-page.has-regions .row .change, .index-page.has-regions .row .regions-change { text-align: left; }
+    grid-template-columns:
+      minmax(0, 1fr) var(--bar-column,) var(--share-column) var(--change-column,)
+      var(--regions-column,) var(--regions-change-column,)
+      var(--branches-column,) var(--conditions-column,);
+  }
+  .index-page.has-regions .row .missed, .index-page.has-regions .row .regions-missed,
+  .index-page.has-regions .columns [data-sort="missed"], .index-page.has-regions .columns [data-sort="change"],
+  .index-page.has-regions .columns [data-sort="regionChange"] { display: none; }
+  .index-page.has-regions.has-baseline .columns [data-sort="percent"],
+  .index-page.has-regions.has-baseline .columns [data-sort="regionPercent"] {
+    grid-column: span 2; justify-self: center;
+  }
+  /* Each change leans on its own share, away from the next metric's. */
+  .index-page.has-regions .row .change, .index-page.has-regions .row .regions-change { text-align: left; }
   .index-page.has-regions {
     --bar-column: initial; --share-column: 64px; --regions-column: 64px;
     --branches-column: initial; --conditions-column: initial;
@@ -358,7 +358,7 @@ a { color: var(--accent); }
     --share-column: 52px; --regions-column: 52px;
     --change-column: 44px; --regions-change-column: 44px;
   }
-  .history .date, .history .branches, .history .conditions { display: none; }
+  .history .date, .history .branches, .history .conditions, .history .tests { display: none; }
   .trend-plot { font-size: 10px; }
   .trend-dot { stroke-width: 3.5; }
 }
