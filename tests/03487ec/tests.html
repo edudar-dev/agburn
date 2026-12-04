@@ -1,0 +1,61 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Tests · agburn</title>
+<link rel="stylesheet" href="report.css">
+</head>
+<body class="tests-page">
+<header class="page-header">
+<div class="site-heading"><h1 class="site-title">agburn</h1><span class="run">03487ec · CI: label agburn source root and record unit/smoke JUnit results</span></div>
+<nav class="tabs" aria-label="Report"><a href="index.html">Coverage</a><a href="tests.html" aria-current="page">Tests</a><a href="../index.html">History</a></nav>
+</header>
+<main>
+<div class="cards test-cards"><section class="card"><h2>unit</h2><p class="value change up">1</p><p class="detail">1 passed · 0 failed · 0 skipped</p><p class="detail"><span class="change new">new</span> · <span class="duration">21.23 s</span></p></section><section class="card"><h2>smoke</h2><p class="value change up">2</p><p class="detail">2 passed · 0 failed · 0 skipped</p><p class="detail"><span class="change new">new</span> · <span class="duration">233 ms</span></p></section><section class="card"><h2>All groups</h2><p class="value change up">3</p><p class="detail">3 passed · 0 failed · 0 skipped</p><p class="detail"><span class="change new">new</span> · <span class="duration">21.47 s</span></p></section></div><div class="test-filters" hidden><button type="button" data-group-filter="all" aria-pressed="true">All</button><button type="button" data-group-filter="0" aria-pressed="false">unit</button><button type="button" data-group-filter="1" aria-pressed="false">smoke</button><label class="failed-only"><input type="checkbox" id="failed-only"> Failed only</label><input id="test-search" type="search" placeholder="Filter tests" aria-label="Filter tests"></div><section class="test-group" data-test-group="0"><h2>unit</h2><details class="suite"><summary>unit <span class="count">1</span></summary><ul><li class="passed">cargo test <span class="time">21.23 s</span></li></ul></details>
+</section>
+<section class="test-group" data-test-group="1"><h2>smoke</h2><details class="suite"><summary>smoke <span class="count">2</span></summary><ul><li class="passed">Prints help <span class="time">105 ms</span></li><li class="passed">Prints version <span class="time">128 ms</span></li></ul></details>
+</section>
+
+</main>
+<script>(() => {
+  const controls = document.querySelector('.test-filters');
+  controls.hidden = false;
+  const search = document.querySelector('#test-search');
+  const failed = document.querySelector('#failed-only');
+  const buttons = [...controls.querySelectorAll('[data-group-filter]')];
+  let selected = 'all';
+  const apply = () => {
+    const query = search.value.trim().toLocaleLowerCase();
+    const failuresOnly = failed.checked;
+    document.querySelectorAll('[data-test-group]').forEach(section => {
+      const groupMatches = selected === 'all' || section.dataset.testGroup === selected;
+      if (section.classList.contains('test-group')) {
+        section.querySelectorAll('.suite').forEach(suite => {
+          const suiteName = suite.querySelector('summary').textContent;
+          const cases = [...suite.querySelectorAll('li')];
+          cases.forEach(row => {
+            row.hidden = (failuresOnly && !row.classList.contains('failed')) ||
+              !(suiteName + ' ' + row.textContent).toLocaleLowerCase().includes(query);
+          });
+          suite.hidden = cases.every(row => row.hidden);
+          if (query || failuresOnly) suite.open = !suite.hidden;
+        });
+        section.hidden = !groupMatches || [...section.querySelectorAll('.suite')].every(suite => suite.hidden);
+      } else {
+        section.hidden = !groupMatches || !section.textContent.toLocaleLowerCase().includes(query);
+      }
+    });
+    const failures = document.querySelector('.failures');
+    if (failures) failures.hidden = [...failures.querySelectorAll('[data-test-group]')].every(row => row.hidden);
+  };
+  buttons.forEach(button => button.addEventListener('click', () => {
+    selected = button.dataset.groupFilter;
+    buttons.forEach(other => other.setAttribute('aria-pressed', String(other === button)));
+    apply();
+  }));
+  failed.addEventListener('change', apply);
+  search.addEventListener('input', apply);
+})();</script>
+</body>
+</html>

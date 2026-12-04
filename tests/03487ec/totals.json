@@ -1,0 +1,220 @@
+{
+  "commit" : "03487ec",
+  "date" : "2026-12-04T07:29:52Z",
+  "formatVersion" : 1,
+  "hasTestsPage" : true,
+  "lines" : {
+    "covered" : 1814,
+    "total" : 2002
+  },
+  "modules" : [
+    {
+      "files" : [
+        {
+          "lines" : {
+            "covered" : 121,
+            "total" : 121
+          },
+          "path" : "agburn/aggregate.rs",
+          "regions" : {
+            "covered" : 156,
+            "total" : 157
+          }
+        },
+        {
+          "lines" : {
+            "covered" : 213,
+            "total" : 257
+          },
+          "path" : "agburn/main.rs",
+          "regions" : {
+            "covered" : 293,
+            "total" : 364
+          }
+        },
+        {
+          "lines" : {
+            "covered" : 39,
+            "total" : 39
+          },
+          "path" : "agburn/metadata.rs",
+          "regions" : {
+            "covered" : 43,
+            "total" : 43
+          }
+        },
+        {
+          "lines" : {
+            "covered" : 82,
+            "total" : 82
+          },
+          "path" : "agburn/pricing.rs",
+          "regions" : {
+            "covered" : 91,
+            "total" : 91
+          }
+        },
+        {
+          "lines" : {
+            "covered" : 86,
+            "total" : 87
+          },
+          "path" : "agburn/pricing/command.rs",
+          "regions" : {
+            "covered" : 82,
+            "total" : 83
+          }
+        },
+        {
+          "lines" : {
+            "covered" : 98,
+            "total" : 116
+          },
+          "path" : "agburn/pricing/process.rs",
+          "regions" : {
+            "covered" : 96,
+            "total" : 134
+          }
+        },
+        {
+          "lines" : {
+            "covered" : 99,
+            "total" : 100
+          },
+          "path" : "agburn/pricing/session.rs",
+          "regions" : {
+            "covered" : 113,
+            "total" : 115
+          }
+        },
+        {
+          "lines" : {
+            "covered" : 26,
+            "total" : 44
+          },
+          "path" : "agburn/providers.rs",
+          "regions" : {
+            "covered" : 27,
+            "total" : 45
+          }
+        },
+        {
+          "lines" : {
+            "covered" : 338,
+            "total" : 401
+          },
+          "path" : "agburn/providers/antigravity.rs",
+          "regions" : {
+            "covered" : 376,
+            "total" : 453
+          }
+        },
+        {
+          "lines" : {
+            "covered" : 141,
+            "total" : 146
+          },
+          "path" : "agburn/providers/claude.rs",
+          "regions" : {
+            "covered" : 147,
+            "total" : 154
+          }
+        },
+        {
+          "lines" : {
+            "covered" : 155,
+            "total" : 174
+          },
+          "path" : "agburn/providers/codex.rs",
+          "regions" : {
+            "covered" : 177,
+            "total" : 212
+          }
+        },
+        {
+          "lines" : {
+            "covered" : 229,
+            "total" : 235
+          },
+          "path" : "agburn/render.rs",
+          "regions" : {
+            "covered" : 301,
+            "total" : 318
+          }
+        },
+        {
+          "lines" : {
+            "covered" : 73,
+            "total" : 74
+          },
+          "path" : "agburn/timestamps.rs",
+          "regions" : {
+            "covered" : 111,
+            "total" : 121
+          }
+        },
+        {
+          "lines" : {
+            "covered" : 76,
+            "total" : 86
+          },
+          "path" : "agburn/watch.rs",
+          "regions" : {
+            "covered" : 48,
+            "total" : 69
+          }
+        },
+        {
+          "lines" : {
+            "covered" : 38,
+            "total" : 40
+          },
+          "path" : "agburn/window.rs",
+          "regions" : {
+            "covered" : 41,
+            "total" : 47
+          }
+        }
+      ],
+      "lines" : {
+        "covered" : 1814,
+        "total" : 2002
+      },
+      "name" : "agburn",
+      "regions" : {
+        "covered" : 2102,
+        "total" : 2406
+      }
+    }
+  ],
+  "regions" : {
+    "covered" : 2102,
+    "total" : 2406
+  },
+  "subject" : "CI: label agburn source root and record unit/smoke JUnit results",
+  "testGroups" : [
+    {
+      "counts" : {
+        "failed" : 0,
+        "skipped" : 0,
+        "total" : 1
+      },
+      "label" : "unit",
+      "seconds" : 21.235
+    },
+    {
+      "counts" : {
+        "failed" : 0,
+        "skipped" : 0,
+        "total" : 2
+      },
+      "label" : "smoke",
+      "seconds" : 0.23299999999999998
+    }
+  ],
+  "tests" : {
+    "failed" : 0,
+    "skipped" : 0,
+    "total" : 3
+  }
+}
