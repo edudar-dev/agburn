@@ -48,7 +48,7 @@ jobs:
     runs-on: macos-latest
     steps:
       - uses: actions/checkout@v4
-      - uses: edudar/covane/setup@v0.4.2
+      - uses: edudar/covane/setup@v0.6.0
       - run: rustup toolchain install 1.100.1 --profile minimal --component llvm-tools-preview
       - uses: taiki-e/install-action@cargo-llvm-cov
       - run: cargo fetch --locked
@@ -77,7 +77,7 @@ jobs:
       group: gh-pages
     steps:
       - uses: actions/checkout@v4
-      - uses: edudar/covane/setup@v0.4.2
+      - uses: edudar/covane/setup@v0.6.0
       - uses: actions/download-artifact@v4
         with:
           name: coverage-report
