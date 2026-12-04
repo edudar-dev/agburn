@@ -57,7 +57,7 @@ jobs:
         run: |
           mkdir -p target/report/unit target/report/smoke
           cargo llvm-cov nextest --offline --locked --profile ci --json --output-path coverage.json
-          cp target/llvm-cov-target/nextest/ci/junit.xml target/report/unit/tests.xml
+          find target -name junit.xml -exec cp {} target/report/unit/tests.xml \;
       - name: Smoke tests
         run: |
           cargo build --offline --locked
