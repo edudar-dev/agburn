@@ -52,13 +52,27 @@ jobs:
       - run: rustup toolchain install 1.100.1 --profile minimal --component llvm-tools-preview
       - uses: taiki-e/install-action@cargo-llvm-cov
       - run: cargo fetch --locked
-      - run: cargo llvm-cov --offline --locked --json --output-path coverage.json
+      - name: Run tests with coverage
+        run: |
+          mkdir -p target/report/unit target/report/smoke
+          covane record --output target/report/unit/tests.xml \
+            --suite unit --name "cargo test" \
+            -- cargo llvm-cov --offline --locked --json --output-path coverage.json
+      - name: Smoke tests
+        run: |
+          cargo build --offline --locked
+          covane record --output target/report/smoke/help.xml \
+            --suite smoke --name "Prints help" -- target/debug/agburn --help
+          covane record --output target/report/smoke/version.xml \
+            --suite smoke --name "Prints version" -- target/debug/agburn --version
       - name: Generate coverage report
         run: |
           covane \
             --export coverage.json \
-            --sources src \
+            --sources agburn=src \
             --output coverage-html \
+            --junit unit=target/report/unit \
+            --junit smoke=target/report/smoke \
             --pages-branch gh-pages \
             --summary "$GITHUB_STEP_SUMMARY" \
             --title agburn
