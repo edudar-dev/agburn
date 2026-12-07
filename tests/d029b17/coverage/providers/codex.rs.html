@@ -1,0 +1,297 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>providers/codex.rs · agburn</title>
+<link rel="stylesheet" href="../../report.css">
+</head>
+<body class="source-page">
+<header class="page-header">
+<div class="site-heading"><h1 class="site-title">agburn</h1><span class="run">d029b17 · Publishing: Enable guarded registry release dispatch</span></div>
+<nav class="tabs" aria-label="Report"><a href="../../index.html" aria-current="page">Coverage</a><a href="../../tests.html">Tests</a><a href="../../../index.html">History</a></nav>
+<p class="path">providers/codex.rs</p>
+<p class="totals"><span class="percent medium">89.1%</span> 155 of 174 lines · 19 missed · 2 partly covered · <span class="percent medium">83.5%</span> 177 of 212 regions · 35 missed</p>
+</header>
+<main>
+<table class="source">
+<tbody>
+<tr id="L1" class="plain"><td class="number"><a href="#L1">1</a></td><td class="count"></td><td class="code"><code>use std::collections::HashSet;</code></td></tr>
+<tr id="L2" class="plain"><td class="number"><a href="#L2">2</a></td><td class="count"></td><td class="code"><code>use std::fs::{self, File};</code></td></tr>
+<tr id="L3" class="plain"><td class="number"><a href="#L3">3</a></td><td class="count"></td><td class="code"><code>use std::io::{BufRead, BufReader, ErrorKind, Read, Seek, SeekFrom};</code></td></tr>
+<tr id="L4" class="plain"><td class="number"><a href="#L4">4</a></td><td class="count"></td><td class="code"><code>use std::path::Path;</code></td></tr>
+<tr id="L5" class="plain"><td class="number"><a href="#L5">5</a></td><td class="count"></td><td class="code"><code></code></td></tr>
+<tr id="L6" class="plain"><td class="number"><a href="#L6">6</a></td><td class="count"></td><td class="code"><code>use serde_json::{Map, Value};</code></td></tr>
+<tr id="L7" class="plain"><td class="number"><a href="#L7">7</a></td><td class="count"></td><td class="code"><code></code></td></tr>
+<tr id="L8" class="plain"><td class="number"><a href="#L8">8</a></td><td class="count"></td><td class="code"><code>use crate::metadata::{Agent, Metadata, SessionKey, SessionMetadata};</code></td></tr>
+<tr id="L9" class="plain"><td class="number"><a href="#L9">9</a></td><td class="count"></td><td class="code"><code>use crate::providers::{collect_jsonl_files, stale};</code></td></tr>
+<tr id="L10" class="plain"><td class="number"><a href="#L10">10</a></td><td class="count"></td><td class="code"><code>use crate::timestamps::{Timestamp, parse_timestamp};</code></td></tr>
+<tr id="L11" class="plain"><td class="number"><a href="#L11">11</a></td><td class="count"></td><td class="code"><code></code></td></tr>
+<tr id="L12" class="plain"><td class="number"><a href="#L12">12</a></td><td class="count"></td><td class="code"><code>const TAIL_CHUNK_BYTES: u64 = 4096;</code></td></tr>
+<tr id="L13" class="plain"><td class="number"><a href="#L13">13</a></td><td class="count"></td><td class="code"><code></code></td></tr>
+<tr id="L14" class="plain"><td class="number"><a href="#L14">14</a></td><td class="count"></td><td class="code"><code>struct SessionHeader {</code></td></tr>
+<tr id="L15" class="plain"><td class="number"><a href="#L15">15</a></td><td class="count"></td><td class="code"><code>    key: SessionKey,</code></td></tr>
+<tr id="L16" class="plain"><td class="number"><a href="#L16">16</a></td><td class="count"></td><td class="code"><code>    parent_id: Option&lt;String&gt;,</code></td></tr>
+<tr id="L17" class="plain"><td class="number"><a href="#L17">17</a></td><td class="count"></td><td class="code"><code>    start: Option&lt;Timestamp&gt;,</code></td></tr>
+<tr id="L18" class="plain"><td class="number"><a href="#L18">18</a></td><td class="count"></td><td class="code"><code>}</code></td></tr>
+<tr id="L19" class="plain"><td class="number"><a href="#L19">19</a></td><td class="count"></td><td class="code"><code></code></td></tr>
+<tr id="L20" class="plain"><td class="number"><a href="#L20">20</a></td><td class="count"></td><td class="code"><code>/// Collect Codex CLI session metadata from `~/.codex/session_index.jsonl` and</code></td></tr>
+<tr id="L21" class="plain"><td class="number"><a href="#L21">21</a></td><td class="count"></td><td class="code"><code>/// `~/.codex/sessions/**/*.jsonl`, returning any degraded-metadata warnings.</code></td></tr>
+<tr id="L22" class="covered"><td class="number"><a href="#L22">22</a></td><td class="count">10</td><td class="code"><code>pub fn collect_codex(home: &amp;Path, since: Option&lt;Timestamp&gt;, meta: &amp;mut Metadata) -&gt; Vec&lt;String&gt; {</code></td></tr>
+<tr id="L23" class="covered"><td class="number"><a href="#L23">23</a></td><td class="count">10</td><td class="code"><code>    let mut warnings = Vec::new();</code></td></tr>
+<tr id="L24" class="covered"><td class="number"><a href="#L24">24</a></td><td class="count">10</td><td class="code"><code>    let index = home.join(&quot;.codex/session_index.jsonl&quot;);</code></td></tr>
+<tr id="L25" class="covered"><td class="number"><a href="#L25">25</a></td><td class="count">10</td><td class="code"><code>    match fs::metadata(&amp;index) {</code></td></tr>
+<tr id="L26" class="partly"><td class="number"><a href="#L26">26</a></td><td class="count">4</td><td class="code"><code>        Ok(stat) if stat.is_dir() =&gt; <span class="unrun">{}</span></code></td></tr>
+<tr id="L27" class="covered"><td class="number"><a href="#L27">27</a></td><td class="count">4</td><td class="code"><code>        Ok(_) =&gt; read_index(&amp;index, meta, &amp;mut warnings),</code></td></tr>
+<tr id="L28" class="covered"><td class="number"><a href="#L28">28</a></td><td class="count">6</td><td class="code"><code>        Err(err) if err.kind() == ErrorKind::NotFound =&gt; {</code></td></tr>
+<tr id="L29" class="covered"><td class="number"><a href="#L29">29</a></td><td class="count">6</td><td class="code"><code>            if fs::symlink_metadata(&amp;index).is_ok() {</code></td></tr>
+<tr id="L30" class="covered"><td class="number"><a href="#L30">30</a></td><td class="count">1</td><td class="code"><code>                warnings.push(format!(&quot;codex: failed to open {}: {err}&quot;, index.display()));</code></td></tr>
+<tr id="L31" class="covered"><td class="number"><a href="#L31">31</a></td><td class="count">5</td><td class="code"><code>            }</code></td></tr>
+<tr id="L32" class="plain"><td class="number"><a href="#L32">32</a></td><td class="count"></td><td class="code"><code>        }</code></td></tr>
+<tr id="L33" class="missed"><td class="number"><a href="#L33">33</a></td><td class="count">0</td><td class="code"><code>        Err(err) =&gt; warnings.push(format!(</code></td></tr>
+<tr id="L34" class="missed"><td class="number"><a href="#L34">34</a></td><td class="count">0</td><td class="code"><code>            &quot;codex: failed to inspect {}: {err}&quot;,</code></td></tr>
+<tr id="L35" class="missed"><td class="number"><a href="#L35">35</a></td><td class="count">0</td><td class="code"><code>            index.display()</code></td></tr>
+<tr id="L36" class="missed"><td class="number"><a href="#L36">36</a></td><td class="count">0</td><td class="code"><code>        )),</code></td></tr>
+<tr id="L37" class="plain"><td class="number"><a href="#L37">37</a></td><td class="count"></td><td class="code"><code>    }</code></td></tr>
+<tr id="L38" class="plain"><td class="number"><a href="#L38">38</a></td><td class="count"></td><td class="code"><code></code></td></tr>
+<tr id="L39" class="covered"><td class="number"><a href="#L39">39</a></td><td class="count">10</td><td class="code"><code>    let sessions_dir = home.join(&quot;.codex/sessions&quot;);</code></td></tr>
+<tr id="L40" class="covered"><td class="number"><a href="#L40">40</a></td><td class="count">10</td><td class="code"><code>    let mut paths = Vec::new();</code></td></tr>
+<tr id="L41" class="covered"><td class="number"><a href="#L41">41</a></td><td class="count">10</td><td class="code"><code>    if sessions_dir.is_dir() {</code></td></tr>
+<tr id="L42" class="covered"><td class="number"><a href="#L42">42</a></td><td class="count">7</td><td class="code"><code>        collect_jsonl_files(&quot;codex&quot;, &amp;sessions_dir, &amp;mut paths, &amp;mut warnings);</code></td></tr>
+<tr id="L43" class="covered"><td class="number"><a href="#L43">43</a></td><td class="count">3</td><td class="code"><code>    }</code></td></tr>
+<tr id="L44" class="plain"><td class="number"><a href="#L44">44</a></td><td class="count"></td><td class="code"><code></code></td></tr>
+<tr id="L45" class="covered"><td class="number"><a href="#L45">45</a></td><td class="count">10</td><td class="code"><code>    let mut headers = Vec::with_capacity(paths.len());</code></td></tr>
+<tr id="L46" class="covered"><td class="number"><a href="#L46">46</a></td><td class="count">10</td><td class="code"><code>    let mut active_keys = Vec::new();</code></td></tr>
+<tr id="L47" class="covered"><td class="number"><a href="#L47">47</a></td><td class="count">10</td><td class="code"><code>    for path in paths {</code></td></tr>
+<tr id="L48" class="covered"><td class="number"><a href="#L48">48</a></td><td class="count">22</td><td class="code"><code>        let Some(header) = read_header(&amp;path, &amp;mut warnings) else {</code></td></tr>
+<tr id="L49" class="covered"><td class="number"><a href="#L49">49</a></td><td class="count">3</td><td class="code"><code>            continue;</code></td></tr>
+<tr id="L50" class="plain"><td class="number"><a href="#L50">50</a></td><td class="count"></td><td class="code"><code>        };</code></td></tr>
+<tr id="L51" class="covered"><td class="number"><a href="#L51">51</a></td><td class="count">19</td><td class="code"><code>        if let Some(parent_id) = header.parent_id {</code></td></tr>
+<tr id="L52" class="covered"><td class="number"><a href="#L52">52</a></td><td class="count">8</td><td class="code"><code>            let record = SessionMetadata {</code></td></tr>
+<tr id="L53" class="covered"><td class="number"><a href="#L53">53</a></td><td class="count">8</td><td class="code"><code>                parent_id: Some(parent_id),</code></td></tr>
+<tr id="L54" class="covered"><td class="number"><a href="#L54">54</a></td><td class="count">8</td><td class="code"><code>                ..Default::default()</code></td></tr>
+<tr id="L55" class="covered"><td class="number"><a href="#L55">55</a></td><td class="count">8</td><td class="code"><code>            };</code></td></tr>
+<tr id="L56" class="covered"><td class="number"><a href="#L56">56</a></td><td class="count">8</td><td class="code"><code>            meta.record(header.key.clone(), record);</code></td></tr>
+<tr id="L57" class="covered"><td class="number"><a href="#L57">57</a></td><td class="count">11</td><td class="code"><code>        }</code></td></tr>
+<tr id="L58" class="covered"><td class="number"><a href="#L58">58</a></td><td class="count">19</td><td class="code"><code>        if !stale(&amp;path, since) {</code></td></tr>
+<tr id="L59" class="covered"><td class="number"><a href="#L59">59</a></td><td class="count">16</td><td class="code"><code>            active_keys.push(header.key.clone());</code></td></tr>
+<tr id="L60" class="covered"><td class="number"><a href="#L60">60</a></td><td class="count">3</td><td class="code"><code>        }</code></td></tr>
+<tr id="L61" class="covered"><td class="number"><a href="#L61">61</a></td><td class="count">19</td><td class="code"><code>        headers.push((path, header.key, header.start));</code></td></tr>
+<tr id="L62" class="plain"><td class="number"><a href="#L62">62</a></td><td class="count"></td><td class="code"><code>    }</code></td></tr>
+<tr id="L63" class="plain"><td class="number"><a href="#L63">63</a></td><td class="count"></td><td class="code"><code></code></td></tr>
+<tr id="L64" class="covered"><td class="number"><a href="#L64">64</a></td><td class="count">16</td><td class="code"><code>    let active_roots: HashSet&lt;SessionKey&gt; = active_keys.iter().map(|k| meta.root_of(k)).collect();</code></td></tr>
+<tr id="L65" class="covered"><td class="number"><a href="#L65">65</a></td><td class="count">10</td><td class="code"><code>    for (path, key, start) in headers {</code></td></tr>
+<tr id="L66" class="covered"><td class="number"><a href="#L66">66</a></td><td class="count">19</td><td class="code"><code>        if active_roots.contains(&amp;meta.root_of(&amp;key)) {</code></td></tr>
+<tr id="L67" class="covered"><td class="number"><a href="#L67">67</a></td><td class="count">18</td><td class="code"><code>            let end = read_tail_timestamp(&amp;path, &amp;mut warnings).or(start);</code></td></tr>
+<tr id="L68" class="covered"><td class="number"><a href="#L68">68</a></td><td class="count">18</td><td class="code"><code>            let record = SessionMetadata {</code></td></tr>
+<tr id="L69" class="covered"><td class="number"><a href="#L69">69</a></td><td class="count">18</td><td class="code"><code>                started: start,</code></td></tr>
+<tr id="L70" class="covered"><td class="number"><a href="#L70">70</a></td><td class="count">18</td><td class="code"><code>                updated: end,</code></td></tr>
+<tr id="L71" class="covered"><td class="number"><a href="#L71">71</a></td><td class="count">18</td><td class="code"><code>                ..Default::default()</code></td></tr>
+<tr id="L72" class="covered"><td class="number"><a href="#L72">72</a></td><td class="count">18</td><td class="code"><code>            };</code></td></tr>
+<tr id="L73" class="covered"><td class="number"><a href="#L73">73</a></td><td class="count">18</td><td class="code"><code>            meta.record(key, record);</code></td></tr>
+<tr id="L74" class="covered"><td class="number"><a href="#L74">74</a></td><td class="count">1</td><td class="code"><code>        }</code></td></tr>
+<tr id="L75" class="plain"><td class="number"><a href="#L75">75</a></td><td class="count"></td><td class="code"><code>    }</code></td></tr>
+<tr id="L76" class="covered"><td class="number"><a href="#L76">76</a></td><td class="count">10</td><td class="code"><code>    warnings</code></td></tr>
+<tr id="L77" class="covered"><td class="number"><a href="#L77">77</a></td><td class="count">10</td><td class="code"><code>}</code></td></tr>
+<tr id="L78" class="plain"><td class="number"><a href="#L78">78</a></td><td class="count"></td><td class="code"><code></code></td></tr>
+<tr id="L79" class="covered"><td class="number"><a href="#L79">79</a></td><td class="count">4</td><td class="code"><code>fn read_index(path: &amp;Path, meta: &amp;mut Metadata, warnings: &amp;mut Vec&lt;String&gt;) {</code></td></tr>
+<tr id="L80" class="covered"><td class="number"><a href="#L80">80</a></td><td class="count">4</td><td class="code"><code>    let Ok(file) = File::open(path)</code></td></tr>
+<tr id="L81" class="missed"><td class="number"><a href="#L81">81</a></td><td class="count">0</td><td class="code"><code>        .map_err(|e| warnings.push(format!(&quot;codex: failed to open {}: {e}&quot;, path.display())))</code></td></tr>
+<tr id="L82" class="plain"><td class="number"><a href="#L82">82</a></td><td class="count"></td><td class="code"><code>    else {</code></td></tr>
+<tr id="L83" class="missed"><td class="number"><a href="#L83">83</a></td><td class="count">0</td><td class="code"><code>        return;</code></td></tr>
+<tr id="L84" class="plain"><td class="number"><a href="#L84">84</a></td><td class="count"></td><td class="code"><code>    };</code></td></tr>
+<tr id="L85" class="covered"><td class="number"><a href="#L85">85</a></td><td class="count">4</td><td class="code"><code>    let mut reader = BufReader::new(file);</code></td></tr>
+<tr id="L86" class="covered"><td class="number"><a href="#L86">86</a></td><td class="count">4</td><td class="code"><code>    let mut buf = Vec::new();</code></td></tr>
+<tr id="L87" class="plain"><td class="number"><a href="#L87">87</a></td><td class="count"></td><td class="code"><code>    loop {</code></td></tr>
+<tr id="L88" class="covered"><td class="number"><a href="#L88">88</a></td><td class="count">20</td><td class="code"><code>        buf.clear();</code></td></tr>
+<tr id="L89" class="covered"><td class="number"><a href="#L89">89</a></td><td class="count">20</td><td class="code"><code>        match reader.read_until(b'\n', &amp;mut buf) {</code></td></tr>
+<tr id="L90" class="covered"><td class="number"><a href="#L90">90</a></td><td class="count">4</td><td class="code"><code>            Ok(0) =&gt; break,</code></td></tr>
+<tr id="L91" class="plain"><td class="number"><a href="#L91">91</a></td><td class="count"></td><td class="code"><code>            Ok(_) =&gt; {</code></td></tr>
+<tr id="L92" class="covered"><td class="number"><a href="#L92">92</a></td><td class="count">16</td><td class="code"><code>                let line = String::from_utf8_lossy(&amp;buf);</code></td></tr>
+<tr id="L93" class="covered"><td class="number"><a href="#L93">93</a></td><td class="count">16</td><td class="code"><code>                let Ok(Value::Object(obj)) = serde_json::from_str::&lt;Value&gt;(&amp;line) else {</code></td></tr>
+<tr id="L94" class="covered"><td class="number"><a href="#L94">94</a></td><td class="count">2</td><td class="code"><code>                    continue;</code></td></tr>
+<tr id="L95" class="plain"><td class="number"><a href="#L95">95</a></td><td class="count"></td><td class="code"><code>                };</code></td></tr>
+<tr id="L96" class="covered"><td class="number"><a href="#L96">96</a></td><td class="count">14</td><td class="code"><code>                let Some(id) = non_blank_str(obj.get(&quot;id&quot;)) else {</code></td></tr>
+<tr id="L97" class="covered"><td class="number"><a href="#L97">97</a></td><td class="count">4</td><td class="code"><code>                    continue;</code></td></tr>
+<tr id="L98" class="plain"><td class="number"><a href="#L98">98</a></td><td class="count"></td><td class="code"><code>                };</code></td></tr>
+<tr id="L99" class="covered"><td class="number"><a href="#L99">99</a></td><td class="count">10</td><td class="code"><code>                let Some(title) = obj.get(&quot;thread_name&quot;).and_then(Value::as_str) else {</code></td></tr>
+<tr id="L100" class="covered"><td class="number"><a href="#L100">100</a></td><td class="count">3</td><td class="code"><code>                    continue;</code></td></tr>
+<tr id="L101" class="plain"><td class="number"><a href="#L101">101</a></td><td class="count"></td><td class="code"><code>                };</code></td></tr>
+<tr id="L102" class="covered"><td class="number"><a href="#L102">102</a></td><td class="count">7</td><td class="code"><code>                let key = SessionKey {</code></td></tr>
+<tr id="L103" class="covered"><td class="number"><a href="#L103">103</a></td><td class="count">7</td><td class="code"><code>                    agent: Agent::Codex,</code></td></tr>
+<tr id="L104" class="covered"><td class="number"><a href="#L104">104</a></td><td class="count">7</td><td class="code"><code>                    id: id.to_string(),</code></td></tr>
+<tr id="L105" class="covered"><td class="number"><a href="#L105">105</a></td><td class="count">7</td><td class="code"><code>                };</code></td></tr>
+<tr id="L106" class="covered"><td class="number"><a href="#L106">106</a></td><td class="count">7</td><td class="code"><code>                let record = SessionMetadata {</code></td></tr>
+<tr id="L107" class="covered"><td class="number"><a href="#L107">107</a></td><td class="count">7</td><td class="code"><code>                    title: Some(title.to_string()),</code></td></tr>
+<tr id="L108" class="covered"><td class="number"><a href="#L108">108</a></td><td class="count">7</td><td class="code"><code>                    ..Default::default()</code></td></tr>
+<tr id="L109" class="covered"><td class="number"><a href="#L109">109</a></td><td class="count">7</td><td class="code"><code>                };</code></td></tr>
+<tr id="L110" class="covered"><td class="number"><a href="#L110">110</a></td><td class="count">7</td><td class="code"><code>                meta.record(key, record);</code></td></tr>
+<tr id="L111" class="plain"><td class="number"><a href="#L111">111</a></td><td class="count"></td><td class="code"><code>            }</code></td></tr>
+<tr id="L112" class="plain"><td class="number"><a href="#L112">112</a></td><td class="count"></td><td class="code"><code>            Err(err) =&gt; {</code></td></tr>
+<tr id="L113" class="missed"><td class="number"><a href="#L113">113</a></td><td class="count">0</td><td class="code"><code>                warnings.push(format!(&quot;codex: failed to read {}: {err}&quot;, path.display()));</code></td></tr>
+<tr id="L114" class="missed"><td class="number"><a href="#L114">114</a></td><td class="count">0</td><td class="code"><code>                break;</code></td></tr>
+<tr id="L115" class="plain"><td class="number"><a href="#L115">115</a></td><td class="count"></td><td class="code"><code>            }</code></td></tr>
+<tr id="L116" class="plain"><td class="number"><a href="#L116">116</a></td><td class="count"></td><td class="code"><code>        }</code></td></tr>
+<tr id="L117" class="plain"><td class="number"><a href="#L117">117</a></td><td class="count"></td><td class="code"><code>    }</code></td></tr>
+<tr id="L118" class="covered"><td class="number"><a href="#L118">118</a></td><td class="count">4</td><td class="code"><code>}</code></td></tr>
+<tr id="L119" class="plain"><td class="number"><a href="#L119">119</a></td><td class="count"></td><td class="code"><code></code></td></tr>
+<tr id="L120" class="covered"><td class="number"><a href="#L120">120</a></td><td class="count">22</td><td class="code"><code>fn read_header(path: &amp;Path, warnings: &amp;mut Vec&lt;String&gt;) -&gt; Option&lt;SessionHeader&gt; {</code></td></tr>
+<tr id="L121" class="covered"><td class="number"><a href="#L121">121</a></td><td class="count">22</td><td class="code"><code>    let file = File::open(path)</code></td></tr>
+<tr id="L122" class="covered"><td class="number"><a href="#L122">122</a></td><td class="count">2</td><td class="code"><code>        .map_err(|e| warnings.push(format!(&quot;codex: failed to open {}: {e}&quot;, path.display())))</code></td></tr>
+<tr id="L123" class="covered"><td class="number"><a href="#L123">123</a></td><td class="count">2</td><td class="code"><code>        .ok()?;</code></td></tr>
+<tr id="L124" class="covered"><td class="number"><a href="#L124">124</a></td><td class="count">20</td><td class="code"><code>    let mut buf = Vec::new();</code></td></tr>
+<tr id="L125" class="covered"><td class="number"><a href="#L125">125</a></td><td class="count">20</td><td class="code"><code>    if let Err(err) = BufReader::new(file).read_until(b'\n', &amp;mut buf) {</code></td></tr>
+<tr id="L126" class="missed"><td class="number"><a href="#L126">126</a></td><td class="count">0</td><td class="code"><code>        warnings.push(format!(&quot;codex: failed to read {}: {err}&quot;, path.display()));</code></td></tr>
+<tr id="L127" class="missed"><td class="number"><a href="#L127">127</a></td><td class="count">0</td><td class="code"><code>        return None;</code></td></tr>
+<tr id="L128" class="covered"><td class="number"><a href="#L128">128</a></td><td class="count">20</td><td class="code"><code>    }</code></td></tr>
+<tr id="L129" class="covered"><td class="number"><a href="#L129">129</a></td><td class="count">20</td><td class="code"><code>    let Ok(Value::Object(head)) = serde_json::from_str::&lt;Value&gt;(&amp;String::from_utf8_lossy(&amp;buf))</code></td></tr>
+<tr id="L130" class="plain"><td class="number"><a href="#L130">130</a></td><td class="count"></td><td class="code"><code>    else {</code></td></tr>
+<tr id="L131" class="missed"><td class="number"><a href="#L131">131</a></td><td class="count">0</td><td class="code"><code>        return None;</code></td></tr>
+<tr id="L132" class="plain"><td class="number"><a href="#L132">132</a></td><td class="count"></td><td class="code"><code>    };</code></td></tr>
+<tr id="L133" class="covered"><td class="number"><a href="#L133">133</a></td><td class="count">20</td><td class="code"><code>    let payload = head.get(&quot;payload&quot;).and_then(Value::as_object)?;</code></td></tr>
+<tr id="L134" class="partly"><td class="number"><a href="#L134">134</a></td><td class="count">19</td><td class="code"><code>    let id = non_blank_str(payload.get(&quot;id&quot;))<span class="unrun">?</span>;</code></td></tr>
+<tr id="L135" class="covered"><td class="number"><a href="#L135">135</a></td><td class="count">19</td><td class="code"><code>    let start = non_blank_str(payload.get(&quot;timestamp&quot;))</code></td></tr>
+<tr id="L136" class="covered"><td class="number"><a href="#L136">136</a></td><td class="count">19</td><td class="code"><code>        .and_then(parse_timestamp)</code></td></tr>
+<tr id="L137" class="covered"><td class="number"><a href="#L137">137</a></td><td class="count">6</td><td class="code"><code>        .or_else(|| non_blank_str(head.get(&quot;timestamp&quot;)).and_then(parse_timestamp));</code></td></tr>
+<tr id="L138" class="covered"><td class="number"><a href="#L138">138</a></td><td class="count">19</td><td class="code"><code>    Some(SessionHeader {</code></td></tr>
+<tr id="L139" class="covered"><td class="number"><a href="#L139">139</a></td><td class="count">19</td><td class="code"><code>        key: SessionKey {</code></td></tr>
+<tr id="L140" class="covered"><td class="number"><a href="#L140">140</a></td><td class="count">19</td><td class="code"><code>            agent: Agent::Codex,</code></td></tr>
+<tr id="L141" class="covered"><td class="number"><a href="#L141">141</a></td><td class="count">19</td><td class="code"><code>            id: id.to_string(),</code></td></tr>
+<tr id="L142" class="covered"><td class="number"><a href="#L142">142</a></td><td class="count">19</td><td class="code"><code>        },</code></td></tr>
+<tr id="L143" class="covered"><td class="number"><a href="#L143">143</a></td><td class="count">19</td><td class="code"><code>        parent_id: extract_parent_id(payload),</code></td></tr>
+<tr id="L144" class="covered"><td class="number"><a href="#L144">144</a></td><td class="count">19</td><td class="code"><code>        start,</code></td></tr>
+<tr id="L145" class="covered"><td class="number"><a href="#L145">145</a></td><td class="count">19</td><td class="code"><code>    })</code></td></tr>
+<tr id="L146" class="covered"><td class="number"><a href="#L146">146</a></td><td class="count">22</td><td class="code"><code>}</code></td></tr>
+<tr id="L147" class="plain"><td class="number"><a href="#L147">147</a></td><td class="count"></td><td class="code"><code></code></td></tr>
+<tr id="L148" class="covered"><td class="number"><a href="#L148">148</a></td><td class="count">19</td><td class="code"><code>fn extract_parent_id(payload: &amp;Map&lt;String, Value&gt;) -&gt; Option&lt;String&gt; {</code></td></tr>
+<tr id="L149" class="covered"><td class="number"><a href="#L149">149</a></td><td class="count">19</td><td class="code"><code>    non_blank_str(payload.get(&quot;parent_thread_id&quot;))</code></td></tr>
+<tr id="L150" class="covered"><td class="number"><a href="#L150">150</a></td><td class="count">16</td><td class="code"><code>        .or_else(|| non_blank_str(payload.get(&quot;parent_session_id&quot;)))</code></td></tr>
+<tr id="L151" class="covered"><td class="number"><a href="#L151">151</a></td><td class="count">14</td><td class="code"><code>        .or_else(|| {</code></td></tr>
+<tr id="L152" class="covered"><td class="number"><a href="#L152">152</a></td><td class="count">14</td><td class="code"><code>            payload</code></td></tr>
+<tr id="L153" class="covered"><td class="number"><a href="#L153">153</a></td><td class="count">14</td><td class="code"><code>                .get(&quot;source&quot;)</code></td></tr>
+<tr id="L154" class="covered"><td class="number"><a href="#L154">154</a></td><td class="count">14</td><td class="code"><code>                .and_then(Value::as_object)</code></td></tr>
+<tr id="L155" class="covered"><td class="number"><a href="#L155">155</a></td><td class="count">4</td><td class="code"><code>                .and_then(|s| s.get(&quot;subagent&quot;))</code></td></tr>
+<tr id="L156" class="covered"><td class="number"><a href="#L156">156</a></td><td class="count">14</td><td class="code"><code>                .and_then(Value::as_object)</code></td></tr>
+<tr id="L157" class="covered"><td class="number"><a href="#L157">157</a></td><td class="count">3</td><td class="code"><code>                .and_then(|sa| sa.get(&quot;thread_spawn&quot;))</code></td></tr>
+<tr id="L158" class="covered"><td class="number"><a href="#L158">158</a></td><td class="count">14</td><td class="code"><code>                .and_then(Value::as_object)</code></td></tr>
+<tr id="L159" class="covered"><td class="number"><a href="#L159">159</a></td><td class="count">3</td><td class="code"><code>                .and_then(|ts| non_blank_str(ts.get(&quot;parent_thread_id&quot;)))</code></td></tr>
+<tr id="L160" class="covered"><td class="number"><a href="#L160">160</a></td><td class="count">14</td><td class="code"><code>        })</code></td></tr>
+<tr id="L161" class="covered"><td class="number"><a href="#L161">161</a></td><td class="count">19</td><td class="code"><code>        .map(str::to_string)</code></td></tr>
+<tr id="L162" class="covered"><td class="number"><a href="#L162">162</a></td><td class="count">19</td><td class="code"><code>}</code></td></tr>
+<tr id="L163" class="plain"><td class="number"><a href="#L163">163</a></td><td class="count"></td><td class="code"><code></code></td></tr>
+<tr id="L164" class="covered"><td class="number"><a href="#L164">164</a></td><td class="count">18</td><td class="code"><code>fn read_tail_timestamp(path: &amp;Path, warnings: &amp;mut Vec&lt;String&gt;) -&gt; Option&lt;Timestamp&gt; {</code></td></tr>
+<tr id="L165" class="covered"><td class="number"><a href="#L165">165</a></td><td class="count">18</td><td class="code"><code>    let mut file = File::open(path)</code></td></tr>
+<tr id="L166" class="missed"><td class="number"><a href="#L166">166</a></td><td class="count">0</td><td class="code"><code>        .map_err(|e| warnings.push(format!(&quot;codex: failed to open {}: {e}&quot;, path.display())))</code></td></tr>
+<tr id="L167" class="missed"><td class="number"><a href="#L167">167</a></td><td class="count">0</td><td class="code"><code>        .ok()?;</code></td></tr>
+<tr id="L168" class="covered"><td class="number"><a href="#L168">168</a></td><td class="count">18</td><td class="code"><code>    let mut pos = file</code></td></tr>
+<tr id="L169" class="covered"><td class="number"><a href="#L169">169</a></td><td class="count">18</td><td class="code"><code>        .seek(SeekFrom::End(0))</code></td></tr>
+<tr id="L170" class="missed"><td class="number"><a href="#L170">170</a></td><td class="count">0</td><td class="code"><code>        .map_err(|e| warnings.push(format!(&quot;codex: failed to seek {}: {e}&quot;, path.display())))</code></td></tr>
+<tr id="L171" class="missed"><td class="number"><a href="#L171">171</a></td><td class="count">0</td><td class="code"><code>        .ok()?;</code></td></tr>
+<tr id="L172" class="covered"><td class="number"><a href="#L172">172</a></td><td class="count">18</td><td class="code"><code>    let mut carry = Vec::new();</code></td></tr>
+<tr id="L173" class="covered"><td class="number"><a href="#L173">173</a></td><td class="count">20</td><td class="code"><code>    while pos &gt; 0 {</code></td></tr>
+<tr id="L174" class="covered"><td class="number"><a href="#L174">174</a></td><td class="count">20</td><td class="code"><code>        let read_start = pos.saturating_sub(TAIL_CHUNK_BYTES);</code></td></tr>
+<tr id="L175" class="covered"><td class="number"><a href="#L175">175</a></td><td class="count">20</td><td class="code"><code>        let mut buf = vec![0u8; (pos - read_start) as usize];</code></td></tr>
+<tr id="L176" class="covered"><td class="number"><a href="#L176">176</a></td><td class="count">20</td><td class="code"><code>        if let Err(err) = file</code></td></tr>
+<tr id="L177" class="covered"><td class="number"><a href="#L177">177</a></td><td class="count">20</td><td class="code"><code>            .seek(SeekFrom::Start(read_start))</code></td></tr>
+<tr id="L178" class="covered"><td class="number"><a href="#L178">178</a></td><td class="count">20</td><td class="code"><code>            .and_then(|_| file.read_exact(&amp;mut buf))</code></td></tr>
+<tr id="L179" class="plain"><td class="number"><a href="#L179">179</a></td><td class="count"></td><td class="code"><code>        {</code></td></tr>
+<tr id="L180" class="missed"><td class="number"><a href="#L180">180</a></td><td class="count">0</td><td class="code"><code>            warnings.push(format!(&quot;codex: failed to read {}: {err}&quot;, path.display()));</code></td></tr>
+<tr id="L181" class="missed"><td class="number"><a href="#L181">181</a></td><td class="count">0</td><td class="code"><code>            return None;</code></td></tr>
+<tr id="L182" class="covered"><td class="number"><a href="#L182">182</a></td><td class="count">20</td><td class="code"><code>        }</code></td></tr>
+<tr id="L183" class="covered"><td class="number"><a href="#L183">183</a></td><td class="count">20</td><td class="code"><code>        buf.extend_from_slice(&amp;carry);</code></td></tr>
+<tr id="L184" class="covered"><td class="number"><a href="#L184">184</a></td><td class="count">20</td><td class="code"><code>        if read_start == 0 {</code></td></tr>
+<tr id="L185" class="covered"><td class="number"><a href="#L185">185</a></td><td class="count">18</td><td class="code"><code>            return scan_lines_rev(&amp;buf);</code></td></tr>
+<tr id="L186" class="covered"><td class="number"><a href="#L186">186</a></td><td class="count">2</td><td class="code"><code>        }</code></td></tr>
+<tr id="L187" class="covered"><td class="number"><a href="#L187">187</a></td><td class="count">8192</td><td class="code"><code>        if let Some(first_nl) = buf.iter().position(|&amp;b| b == b'\n') {</code></td></tr>
+<tr id="L188" class="covered"><td class="number"><a href="#L188">188</a></td><td class="count">1</td><td class="code"><code>            if let Some(ts) = scan_lines_rev(&amp;buf[first_nl + 1..]) {</code></td></tr>
+<tr id="L189" class="missed"><td class="number"><a href="#L189">189</a></td><td class="count">0</td><td class="code"><code>                return Some(ts);</code></td></tr>
+<tr id="L190" class="covered"><td class="number"><a href="#L190">190</a></td><td class="count">1</td><td class="code"><code>            }</code></td></tr>
+<tr id="L191" class="covered"><td class="number"><a href="#L191">191</a></td><td class="count">1</td><td class="code"><code>            carry = buf[..first_nl].to_vec();</code></td></tr>
+<tr id="L192" class="plain"><td class="number"><a href="#L192">192</a></td><td class="count"></td><td class="code"><code>        } else {</code></td></tr>
+<tr id="L193" class="covered"><td class="number"><a href="#L193">193</a></td><td class="count">1</td><td class="code"><code>            carry = buf;</code></td></tr>
+<tr id="L194" class="plain"><td class="number"><a href="#L194">194</a></td><td class="count"></td><td class="code"><code>        }</code></td></tr>
+<tr id="L195" class="covered"><td class="number"><a href="#L195">195</a></td><td class="count">2</td><td class="code"><code>        pos = read_start;</code></td></tr>
+<tr id="L196" class="plain"><td class="number"><a href="#L196">196</a></td><td class="count"></td><td class="code"><code>    }</code></td></tr>
+<tr id="L197" class="missed"><td class="number"><a href="#L197">197</a></td><td class="count">0</td><td class="code"><code>    None</code></td></tr>
+<tr id="L198" class="covered"><td class="number"><a href="#L198">198</a></td><td class="count">18</td><td class="code"><code>}</code></td></tr>
+<tr id="L199" class="plain"><td class="number"><a href="#L199">199</a></td><td class="count"></td><td class="code"><code></code></td></tr>
+<tr id="L200" class="covered"><td class="number"><a href="#L200">200</a></td><td class="count">19</td><td class="code"><code>fn scan_lines_rev(slice: &amp;[u8]) -&gt; Option&lt;Timestamp&gt; {</code></td></tr>
+<tr id="L201" class="covered"><td class="number"><a href="#L201">201</a></td><td class="count">11.5k</td><td class="code"><code>    for line_bytes in slice.rsplit(|&amp;b| b == b'\n') {</code></td></tr>
+<tr id="L202" class="covered"><td class="number"><a href="#L202">202</a></td><td class="count">39</td><td class="code"><code>        if line_bytes.iter().all(u8::is_ascii_whitespace) {</code></td></tr>
+<tr id="L203" class="covered"><td class="number"><a href="#L203">203</a></td><td class="count">17</td><td class="code"><code>            continue;</code></td></tr>
+<tr id="L204" class="covered"><td class="number"><a href="#L204">204</a></td><td class="count">22</td><td class="code"><code>        }</code></td></tr>
+<tr id="L205" class="plain"><td class="number"><a href="#L205">205</a></td><td class="count"></td><td class="code"><code>        let Ok(Value::Object(obj)) =</code></td></tr>
+<tr id="L206" class="covered"><td class="number"><a href="#L206">206</a></td><td class="count">22</td><td class="code"><code>            serde_json::from_str::&lt;Value&gt;(&amp;String::from_utf8_lossy(line_bytes))</code></td></tr>
+<tr id="L207" class="plain"><td class="number"><a href="#L207">207</a></td><td class="count"></td><td class="code"><code>        else {</code></td></tr>
+<tr id="L208" class="covered"><td class="number"><a href="#L208">208</a></td><td class="count">2</td><td class="code"><code>            continue;</code></td></tr>
+<tr id="L209" class="plain"><td class="number"><a href="#L209">209</a></td><td class="count"></td><td class="code"><code>        };</code></td></tr>
+<tr id="L210" class="covered"><td class="number"><a href="#L210">210</a></td><td class="count">20</td><td class="code"><code>        if let Some(ts) = extract_tail_timestamp(&amp;obj) {</code></td></tr>
+<tr id="L211" class="covered"><td class="number"><a href="#L211">211</a></td><td class="count">13</td><td class="code"><code>            return Some(ts);</code></td></tr>
+<tr id="L212" class="covered"><td class="number"><a href="#L212">212</a></td><td class="count">7</td><td class="code"><code>        }</code></td></tr>
+<tr id="L213" class="plain"><td class="number"><a href="#L213">213</a></td><td class="count"></td><td class="code"><code>    }</code></td></tr>
+<tr id="L214" class="covered"><td class="number"><a href="#L214">214</a></td><td class="count">6</td><td class="code"><code>    None</code></td></tr>
+<tr id="L215" class="covered"><td class="number"><a href="#L215">215</a></td><td class="count">19</td><td class="code"><code>}</code></td></tr>
+<tr id="L216" class="plain"><td class="number"><a href="#L216">216</a></td><td class="count"></td><td class="code"><code></code></td></tr>
+<tr id="L217" class="covered"><td class="number"><a href="#L217">217</a></td><td class="count">20</td><td class="code"><code>fn extract_tail_timestamp(obj: &amp;Map&lt;String, Value&gt;) -&gt; Option&lt;Timestamp&gt; {</code></td></tr>
+<tr id="L218" class="covered"><td class="number"><a href="#L218">218</a></td><td class="count">20</td><td class="code"><code>    non_blank_str(obj.get(&quot;timestamp&quot;))</code></td></tr>
+<tr id="L219" class="covered"><td class="number"><a href="#L219">219</a></td><td class="count">20</td><td class="code"><code>        .and_then(parse_timestamp)</code></td></tr>
+<tr id="L220" class="covered"><td class="number"><a href="#L220">220</a></td><td class="count">11</td><td class="code"><code>        .or_else(|| {</code></td></tr>
+<tr id="L221" class="covered"><td class="number"><a href="#L221">221</a></td><td class="count">11</td><td class="code"><code>            obj.get(&quot;payload&quot;)</code></td></tr>
+<tr id="L222" class="covered"><td class="number"><a href="#L222">222</a></td><td class="count">11</td><td class="code"><code>                .and_then(Value::as_object)</code></td></tr>
+<tr id="L223" class="covered"><td class="number"><a href="#L223">223</a></td><td class="count">10</td><td class="code"><code>                .and_then(|p| non_blank_str(p.get(&quot;timestamp&quot;)))</code></td></tr>
+<tr id="L224" class="covered"><td class="number"><a href="#L224">224</a></td><td class="count">11</td><td class="code"><code>                .and_then(parse_timestamp)</code></td></tr>
+<tr id="L225" class="covered"><td class="number"><a href="#L225">225</a></td><td class="count">11</td><td class="code"><code>        })</code></td></tr>
+<tr id="L226" class="covered"><td class="number"><a href="#L226">226</a></td><td class="count">20</td><td class="code"><code>}</code></td></tr>
+<tr id="L227" class="plain"><td class="number"><a href="#L227">227</a></td><td class="count"></td><td class="code"><code></code></td></tr>
+<tr id="L228" class="covered"><td class="number"><a href="#L228">228</a></td><td class="count">126</td><td class="code"><code>fn non_blank_str(value: Option&lt;&amp;Value&gt;) -&gt; Option&lt;&amp;str&gt; {</code></td></tr>
+<tr id="L229" class="covered"><td class="number"><a href="#L229">229</a></td><td class="count">126</td><td class="code"><code>    value</code></td></tr>
+<tr id="L230" class="covered"><td class="number"><a href="#L230">230</a></td><td class="count">126</td><td class="code"><code>        .and_then(Value::as_str)</code></td></tr>
+<tr id="L231" class="covered"><td class="number"><a href="#L231">231</a></td><td class="count">67</td><td class="code"><code>        .filter(|s| !s.trim().is_empty())</code></td></tr>
+<tr id="L232" class="covered"><td class="number"><a href="#L232">232</a></td><td class="count">126</td><td class="code"><code>}</code></td></tr>
+</tbody>
+</table>
+</main>
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title></title>
+<link rel="stylesheet" href="">
+</head>
+<body class="">
+<header class="page-header">
+
+</header>
+<main>
+<nav class="minimap" aria-label="Missed lines"><a class="mark partly" href="#L26" style="top: 10.78%; height: 0.43%"></a><a class="mark missed" href="#L33" style="top: 13.79%; height: 1.72%"></a><a class="mark missed" href="#L81" style="top: 34.48%; height: 0.43%"></a><a class="mark missed" href="#L83" style="top: 35.34%; height: 0.43%"></a><a class="mark missed" href="#L113" style="top: 48.28%; height: 0.86%"></a><a class="mark missed" href="#L126" style="top: 53.88%; height: 0.86%"></a><a class="mark missed" href="#L131" style="top: 56.03%; height: 0.43%"></a><a class="mark partly" href="#L134" style="top: 57.33%; height: 0.43%"></a><a class="mark missed" href="#L166" style="top: 71.12%; height: 0.86%"></a><a class="mark missed" href="#L170" style="top: 72.84%; height: 0.86%"></a><a class="mark missed" href="#L180" style="top: 77.16%; height: 0.86%"></a><a class="mark missed" href="#L189" style="top: 81.03%; height: 0.43%"></a><a class="mark missed" href="#L197" style="top: 84.48%; height: 0.43%"></a></nav>
+</main>
+</body>
+</html>
+
+<script>(() => {
+  const header = document.querySelector(".page-header");
+  const measureHeader = () =>
+    document.documentElement.style.setProperty("--header-height", header.offsetHeight + "px");
+  measureHeader();
+  addEventListener("resize", measureHeader);
+  if (location.hash) document.querySelector(location.hash)?.scrollIntoView();
+  const isMiss = row => row && (row.classList.contains("missed") || row.classList.contains("partly"));
+  const runs = [...document.querySelectorAll("tr.missed, tr.partly")]
+    .filter(row => !isMiss(row.previousElementSibling));
+  document.addEventListener("keydown", event => {
+    if (event.metaKey || event.ctrlKey || event.altKey || (event.key !== "n" && event.key !== "p")) return;
+    // Rows land a little below the sticky header, and "next" means below that spot,
+    // so pressing n again moves on instead of finding the same row.
+    const spot = header.getBoundingClientRect().bottom + 24;
+    const target = event.key === "n"
+      ? runs.find(row => row.getBoundingClientRect().top > spot + 2)
+      : runs.findLast(row => row.getBoundingClientRect().top < spot - 2);
+    if (!target) return;
+    event.preventDefault();
+    window.scrollBy(0, target.getBoundingClientRect().top - spot);
+    history.replaceState(null, "", "#" + target.id);
+  });
+})();</script>
+</body>
+</html>
