@@ -7,7 +7,7 @@ license = "MIT"
 publish = false
 description = "Per-session cost and token usage for AI coding agents"
 homepage = "https://agburn.edudar.dev"
-repository = "https://github.com/edudar/agburn"
+repository = "https://github.com/edudar-dev/agburn"
 
 [dependencies]
 chrono = { version = "=0.4.45", default-features = false, features = ["std", "clock"] }

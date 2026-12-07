@@ -2,7 +2,7 @@ schema = 1
 
 [package]
 name = "agburn"
-repo = "edudar/agburn"
+repo = "edudar-dev/agburn"
 description = "Per-session cost and token usage for AI coding agents"
 homepage = "https://agburn.edudar.dev"
 license = "MIT"
@@ -18,7 +18,7 @@ name = "agburn"
 requires_python = ">=3.9"
 
 [homebrew]
-tap = "edudar/homebrew-agburn"
+tap = "edudar-dev/homebrew-agburn"
 test_help_match = "Usage: agburn"
 
 [install]

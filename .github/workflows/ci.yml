@@ -33,13 +33,15 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: "3.12"
+      - run: python3 -m pip install PyYAML==6.0.3
+      - run: python3 packaging/test-release.py
       - run: rustup toolchain install 1.100.1 --profile minimal
       - run: cargo build --locked
       - name: Create dummy ccusage sidecar for smoke test
         run: |
           printf '#!/usr/bin/env sh\necho "ccusage smoke"\n' > target/debug/ccusage
           chmod +x target/debug/ccusage
-      - uses: edudar/cli-pack/actions/smoke-test@v1.1.0
+      - uses: edudar-dev/cli-pack/actions/smoke-test@v1.1.0
         with:
           binary: target/debug/agburn
           extra-binaries: ccusage=target/debug/ccusage

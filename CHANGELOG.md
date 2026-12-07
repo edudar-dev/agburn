@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased
+
+- Publishing: automate npm, PyPI, and Homebrew releases and add guarded existing-release dispatch.
+
 ## 0.2.0 — 2026-12-01
 
 - Providers: fold Antigravity subagents into their parent sessions.

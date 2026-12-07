@@ -61,7 +61,7 @@ irm https://agburn.edudar.dev/install.ps1 | iex
 **Homebrew (macOS / Linux):**
 
 ```bash
-brew install edudar/agburn/agburn
+brew install edudar-dev/agburn/agburn
 ```
 
 **From source:**
@@ -180,18 +180,35 @@ variant on `Agent` in `src/metadata.rs`, wire its pricing source in
 
 ### Publishing a release
 
-Tagging `v*` triggers `.github/workflows/release.yml` to build all 5 targets, generate
-`SHA256SUMS.txt`, and create the GitHub Release. From a published release tag, you can
-publish to npm (`@edudar.dev/agburn`), PyPI (`agburn`), and Homebrew (`edudar/homebrew-agburn`)
-with one command (supports `--only`, `--skip-*`, and `--dry-run`):
+Tagging `v*` builds all five targets, generates `SHA256SUMS.txt`, creates the GitHub
+Release, then publishes npm (`@edudar.dev/agburn`), PyPI (`agburn`), and Homebrew
+(`edudar-dev/homebrew-agburn`). Only published stable releases can reach registries.
 
-```bash
-uvx --from git+https://github.com/edudar/cli-pack@v1 cli-pack publish --from-release v0.2.0
-```
+In Actions, dispatch `release.yml` on the current default branch with `release_tag`
+(e.g. `v0.2.0`), `channel` (`all`, `npm`, `pypi`, `homebrew`), and `dry_run` (defaults to
+true). An empty tag builds and smoke-tests only. Backfills use existing archives and
+verified checksums, with current packaging configuration and documentation; no old
+assets are rebuilt or replaced. Disable `dry_run` to upload. Runs are serialized.
+For older npm versions, set `npm_tag=backfill` to preserve `latest`. Older Homebrew
+versions can be rendered in a dry run but cannot replace the current formula.
 
-In GitHub Actions, `publish-npm`, `publish-pypi` (both via OIDC Trusted Publishing), and
-`publish-homebrew` (using the `HOMEBREW_TAP_TOKEN` secret) run automatically when the
-repository variables `PUBLISH_NPM`, `PUBLISH_PYPI`, and `PUBLISH_HOMEBREW` are set to `true`.
+Before enabling uploads, confirm registry ownership and publishing authorization:
+
+- Configure npm Trusted Publishing for all six packages: `@edudar.dev/agburn` and
+  its `-darwin-arm64`, `-darwin-x64`, `-linux-arm64`, `-linux-x64`, `-win32-x64` packages.
+  npm requires existing packages; bootstrap missing ones through an authenticated
+  maintainer session or a temporary publishing credential, then configure trust.
+- Configure PyPI's `agburn` publisher (a pending publisher supports a new project).
+  Both registries must trust owner `edudar-dev`, repository `agburn`, workflow
+  `release.yml`; any configured environment must match the workflow.
+- Set Actions secret `HOMEBREW_TAP_TOKEN` with contents-write access to
+  `edudar-dev/homebrew-agburn`. The source repository's token cannot write to the tap.
+
+Trust and credentials still require confirmation. Check registry state before each
+upload: cli-pack v1.1.0 does not skip existing npm versions or PyPI files. Use channel
+selection for completed channels; stop for separately scoped retry support on partial
+uploads. Before uploading older Homebrew releases without `release-meta.json`, verify
+actual binary compatibility against the rendered formula's requirements.
 
 ## License
 
