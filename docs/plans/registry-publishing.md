@@ -1,7 +1,7 @@
 # npm, PyPI, and Homebrew publishing
 
 Status: item 1 committed and pushed as `d029b177`. Item 2 is complete; item 3 is
-partially complete and remains open pending PyPI and Homebrew.
+partially complete; npm and PyPI are complete, and Homebrew remains open.
 
 ## Context
 
@@ -95,17 +95,17 @@ The existing tap is `edudar-dev/homebrew-agburn`. Its `Formula/agburn.rb` alread
 
 ## Approved prerequisites
 
-The maintainer approved both prerequisites. The PyPI fix is reviewed and independently
-verified but uncommitted; it still needs push and real workflow validation. Homebrew's
-first increment is implemented and independently verified; its second remains pending.
+The maintainer approved both prerequisites. The PyPI fix and Homebrew increment A are
+committed and pushed. Increment B is independently verified, committed and pushed as
+`75ca2c4`; its CI is pending. cli-pack has not been released; the agburn action pin is unchanged.
 
 - P1: Move the official PyPI uploader to a top-level agburn workflow step, retaining
   OIDC, dry-run, and build-only behavior, and add a regression check.
 - P1, A: Enforce known Linux glibc minimums in cli-pack Homebrew formulas. Implemented
-  and independently verified; the cli-pack changes are not committed or released.
+  and independently verified, committed and pushed as `725db61`; not yet released.
 - P1, B: Fix cli-pack Homebrew fallback binary compatibility discovery and verify both
-  historical formulas. After the reviewed fix is released, separately update agburn's
-  action pin, which remains unchanged.
+  historical formulas. Independently verified, committed and pushed as `75ca2c4`; CI is
+  pending. After release, separately update agburn's unchanged action pin.
 
 ## Verification
 
@@ -116,8 +116,9 @@ first increment is implemented and independently verified; its second remains pe
   build and GitHub Release jobs are intentionally skipped during a backfill.
 - Verify cli-pack stages both `agburn` and `ccusage` for every platform and derives
   compatibility requirements from the existing binaries without overstating support.
-  Older releases lack `release-meta.json`; cli-pack's Homebrew fallback does not inspect
-  binaries. Check actual compatibility before publishing the generated formula.
+  Older releases lack `release-meta.json`; the implemented Homebrew fallback now
+  verifies archive checksums and inspects all configured binaries. Check actual
+  compatibility before publishing the generated formula.
 - Run `cargo fmt --check`,
   `cargo clippy --offline --locked --all-targets -- -D warnings`, and
   `cargo test --offline --locked` after the code change.
@@ -130,8 +131,10 @@ first increment is implemented and independently verified; its second remains pe
 
 ## Current constraints
 
-The local `gh` command reaches GitHub with escalated network access. npm OIDC publishing
-succeeded; PyPI OIDC uploads and the tap credential’s write access remain untested.
+The local `gh` command reaches GitHub with escalated network access. npm and PyPI OIDC
+publishing succeeded. Homebrew requires the cli-pack release and agburn pin update,
+then publication and installation verification; the tap credential’s write access
+remains untested.
 
 References: [npm Trusted Publishing](https://docs.npmjs.com/trusted-publishers/),
 [npm trust prerequisites](https://docs.npmjs.com/cli/commands/npm-trust/), and
@@ -161,21 +164,38 @@ References: [npm Trusted Publishing](https://docs.npmjs.com/trusted-publishers/)
 - The PyPI uploader fix passed independent verification: `cargo fmt --check`,
   `cargo clippy --offline --locked --all-targets -- -D warnings`,
   `cargo test --offline --locked`, `python3 packaging/test-release.py` (four tests), and
-  `git diff --check`. `actionlint` is unavailable. A real workflow dry run and PyPI upload
-  require the reviewed change to be committed and pushed; real agent-data reporting is
-  unnecessary because runtime behavior did not change.
+  `git diff --check`. `actionlint` is unavailable. The fix was committed and pushed as
+  `1ecd5ad`; [agburn CI](https://github.com/edudar-dev/agburn/actions/runs/47985601266)
+  passed. The [PyPI dry run](https://github.com/edudar-dev/agburn/actions/runs/47985801618)
+  passed with the upload skipped; subsequent PyPI OIDC publishing succeeded.
+  Real agent-data reporting is unnecessary because runtime behavior did not change.
 - Homebrew increment A passed independent verification: Ruff lint and formatting checks,
   113 Python tests including permanent generated-formula Ruby behavior tests, and
-  `git diff --check`. CI is configured with Ruby 3.3; cross-platform CI has not run.
+  `git diff --check`. CI is configured with Ruby 3.3.
   Both historical formulas were independently rendered from verified release checksums
   with explicitly supplied inspected compatibility: macOS 14 and Linux glibc 2.39.
-  Legacy archive discovery remains pending; real Homebrew publishing and installation
-  remain untested.
-- The [PyPI v0.1.0 run](https://github.com/edudar-dev/agburn/actions/runs/47961795425)
-  built five wheels but failed before authentication or upload: the nested publishing
-  action attempted to pull a cli-pack image instead of its own publisher image. No
-  PyPI files were uploaded. Homebrew was not changed because its generated formula
-  omits the required macOS and Linux compatibility constraints. Item 3 remains open.
+  The change was committed and pushed as `725db61`;
+  [cli-pack CI](https://github.com/edudar/cli-pack/actions/runs/47985625780) passed
+  for this commit; it does not cover increment B.
+- Homebrew increment B passed independent verification: `ruff check --no-cache .`,
+  `ruff format --check --no-cache .`, `PYTHONDONTWRITEBYTECODE=1 python3 -m unittest
+  discover -s tests -q` (116 tests), and `git diff --check`. Independent dry runs for
+  both historical releases used a local `gh` stub backed by the existing verified release
+  assets. Each generated Sonoma, two glibc 2.39 guards, and four correct URLs and
+  checksums. Real Homebrew publication and installation were not run. The change was
+  committed and pushed as `75ca2c4`; CI is pending. cli-pack is not released and
+  agburn's action pin remains unchanged.
+- The [PyPI v0.1.0](https://github.com/edudar-dev/agburn/actions/runs/47986499854) and
+  [v0.2.0](https://github.com/edudar-dev/agburn/actions/runs/47986699140) publishing
+  runs succeeded. All ten public wheels passed SHA-256 checks and their two binaries
+  matched the checksum-verified original release archives. Isolated macOS arm64 installs
+  of both pinned versions and the default passed version, help, and bundled ccusage
+  version checks; the default resolved to `0.2.0`. The orchestrator independently
+  repeated the wheel and install checks.
+- The earlier [PyPI v0.1.0 run](https://github.com/edudar-dev/agburn/actions/runs/47961795425)
+  failed before authentication or upload because the nested action selected the wrong
+  container image; the fix in `1ecd5ad` resolved this. Homebrew remains unchanged
+  pending the release and pin of the compatibility fixes. Item 3 remains open.
 
 Both all-channel existing-release dry runs succeeded: [v0.1.0](https://github.com/edudar-dev/agburn/actions/runs/47956105090)
 and [v0.2.0](https://github.com/edudar-dev/agburn/actions/runs/47956130950). Each ran
@@ -195,8 +215,8 @@ downgrades, cancellation, and registry/API failures. cli-pack v1.1.0 configurati
 local npm/PyPI/install.sh packaging smoke checks passed with a synthetic ccusage sidecar.
 The checks were independently repeated by the orchestrator.
 
-`actionlint` was unavailable. PyPI and Homebrew installation checks remain pending.
+`actionlint` was unavailable. Homebrew publication and installation checks remain pending.
 Before the item 1 progress update, the implementation changed 314 lines and the plan
 contained 149 lines, totaling 463.
 After being informed of the size, the maintainer approved the item 1 exception by
-authorizing commit and push. This plan remains open for items 2 and 3.
+authorizing commit and push. This plan remains open for item 3.
