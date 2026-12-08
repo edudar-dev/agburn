@@ -1,0 +1,173 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>pricing.rs · agburn</title>
+<link rel="stylesheet" href="../report.css">
+</head>
+<body class="source-page">
+<header class="page-header">
+<div class="site-heading"><h1 class="site-title">agburn</h1><span class="run">99ceea3 · Docs: Record Homebrew verification and credential blocker</span></div>
+<nav class="tabs" aria-label="Report"><a href="../index.html" aria-current="page">Coverage</a><a href="../tests.html">Tests</a><a href="../../index.html">History</a></nav>
+<p class="path">pricing.rs</p>
+<p class="totals"><span class="percent high">100.0%</span> 82 of 82 lines · 0 missed · 0 partly covered · <span class="percent high">100.0%</span> 91 of 91 regions · 0 missed</p>
+</header>
+<main>
+<table class="source">
+<tbody>
+<tr id="L1" class="plain"><td class="number"><a href="#L1">1</a></td><td class="count"></td><td class="code"><code>pub mod command;</code></td></tr>
+<tr id="L2" class="plain"><td class="number"><a href="#L2">2</a></td><td class="count"></td><td class="code"><code>pub mod process;</code></td></tr>
+<tr id="L3" class="plain"><td class="number"><a href="#L3">3</a></td><td class="count"></td><td class="code"><code>pub mod session;</code></td></tr>
+<tr id="L4" class="plain"><td class="number"><a href="#L4">4</a></td><td class="count"></td><td class="code"><code></code></td></tr>
+<tr id="L5" class="plain"><td class="number"><a href="#L5">5</a></td><td class="count"></td><td class="code"><code>use serde_json::{Map, Value};</code></td></tr>
+<tr id="L6" class="plain"><td class="number"><a href="#L6">6</a></td><td class="count"></td><td class="code"><code></code></td></tr>
+<tr id="L7" class="plain"><td class="number"><a href="#L7">7</a></td><td class="count"></td><td class="code"><code>/// Extract session objects without normalizing their fields.</code></td></tr>
+<tr id="L8" class="plain"><td class="number"><a href="#L8">8</a></td><td class="count"></td><td class="code"><code>///</code></td></tr>
+<tr id="L9" class="plain"><td class="number"><a href="#L9">9</a></td><td class="count"></td><td class="code"><code>/// Accept a raw array or exactly one of `session`, `sessions`, or `data` in an</code></td></tr>
+<tr id="L10" class="plain"><td class="number"><a href="#L10">10</a></td><td class="count"></td><td class="code"><code>/// object; other envelope fields are ignored. Multiple supported keys are errors,</code></td></tr>
+<tr id="L11" class="plain"><td class="number"><a href="#L11">11</a></td><td class="count"></td><td class="code"><code>/// even when their values agree, so no envelope silently takes precedence.</code></td></tr>
+<tr id="L12" class="plain"><td class="number"><a href="#L12">12</a></td><td class="count"></td><td class="code"><code>/// Leading blank lines and complete INFO/WARN/DEBUG/TRACE bracketed log lines</code></td></tr>
+<tr id="L13" class="plain"><td class="number"><a href="#L13">13</a></td><td class="count"></td><td class="code"><code>/// are allowed. Embedded JSON in arbitrary text and trailing output are errors.</code></td></tr>
+<tr id="L14" class="plain"><td class="number"><a href="#L14">14</a></td><td class="count"></td><td class="code"><code>/// Present cost fields must be finite numbers or finite numeric strings. Present</code></td></tr>
+<tr id="L15" class="plain"><td class="number"><a href="#L15">15</a></td><td class="count"></td><td class="code"><code>/// token fields must be nonnegative JSON integers or digit-only decimal strings</code></td></tr>
+<tr id="L16" class="plain"><td class="number"><a href="#L16">16</a></td><td class="count"></td><td class="code"><code>/// within u64; decimal-point and exponent forms (including `1.0`) are rejected.</code></td></tr>
+<tr id="L17" class="plain"><td class="number"><a href="#L17">17</a></td><td class="count"></td><td class="code"><code>/// Missing and unknown fields are preserved without defaults or normalization.</code></td></tr>
+<tr id="L18" class="plain"><td class="number"><a href="#L18">18</a></td><td class="count"></td><td class="code"><code>/// Invalid recognized fields return an error naming the field and session index.</code></td></tr>
+<tr id="L19" class="covered"><td class="number"><a href="#L19">19</a></td><td class="count">322</td><td class="code"><code>pub fn parse_sessions(output: &amp;str) -&gt; Result&lt;Vec&lt;Map&lt;String, Value&gt;&gt;, String&gt; {</code></td></tr>
+<tr id="L20" class="covered"><td class="number"><a href="#L20">20</a></td><td class="count">322</td><td class="code"><code>    let json = without_leading_logs(output);</code></td></tr>
+<tr id="L21" class="plain"><td class="number"><a href="#L21">21</a></td><td class="count"></td><td class="code"><code>    let value: Value =</code></td></tr>
+<tr id="L22" class="covered"><td class="number"><a href="#L22">22</a></td><td class="count">322</td><td class="code"><code>        serde_json::from_str(json).map_err(|error| format!(&quot;invalid pricing JSON: {error}&quot;))?;</code></td></tr>
+<tr id="L23" class="covered"><td class="number"><a href="#L23">23</a></td><td class="count">304</td><td class="code"><code>    let sessions = match value {</code></td></tr>
+<tr id="L24" class="covered"><td class="number"><a href="#L24">24</a></td><td class="count">271</td><td class="code"><code>        Value::Array(sessions) =&gt; sessions,</code></td></tr>
+<tr id="L25" class="plain"><td class="number"><a href="#L25">25</a></td><td class="count"></td><td class="code"><code>        Value::Object(mut envelope) =&gt; {</code></td></tr>
+<tr id="L26" class="covered"><td class="number"><a href="#L26">26</a></td><td class="count">29</td><td class="code"><code>            let keys: Vec&lt;_&gt; = [&quot;session&quot;, &quot;sessions&quot;, &quot;data&quot;]</code></td></tr>
+<tr id="L27" class="covered"><td class="number"><a href="#L27">27</a></td><td class="count">29</td><td class="code"><code>                .into_iter()</code></td></tr>
+<tr id="L28" class="covered"><td class="number"><a href="#L28">28</a></td><td class="count">87</td><td class="code"><code>                .filter(|key| envelope.contains_key(*key))</code></td></tr>
+<tr id="L29" class="plain"><td class="number"><a href="#L29">29</a></td><td class="count"></td><td class="code"><code>                .collect();</code></td></tr>
+<tr id="L30" class="covered"><td class="number"><a href="#L30">30</a></td><td class="count">29</td><td class="code"><code>            let key = match keys.as_slice() {</code></td></tr>
+<tr id="L31" class="covered"><td class="number"><a href="#L31">31</a></td><td class="count">24</td><td class="code"><code>                [key] =&gt; *key,</code></td></tr>
+<tr id="L32" class="covered"><td class="number"><a href="#L32">32</a></td><td class="count">2</td><td class="code"><code>                [] =&gt; return Err(&quot;invalid pricing envelope: missing session list&quot;.to_owned()),</code></td></tr>
+<tr id="L33" class="covered"><td class="number"><a href="#L33">33</a></td><td class="count">3</td><td class="code"><code>                _ =&gt; return Err(&quot;invalid pricing envelope: multiple session lists&quot;.to_owned()),</code></td></tr>
+<tr id="L34" class="plain"><td class="number"><a href="#L34">34</a></td><td class="count"></td><td class="code"><code>            };</code></td></tr>
+<tr id="L35" class="covered"><td class="number"><a href="#L35">35</a></td><td class="count">24</td><td class="code"><code>            match envelope.remove(key) {</code></td></tr>
+<tr id="L36" class="covered"><td class="number"><a href="#L36">36</a></td><td class="count">20</td><td class="code"><code>                Some(Value::Array(sessions)) =&gt; sessions,</code></td></tr>
+<tr id="L37" class="covered"><td class="number"><a href="#L37">37</a></td><td class="count">4</td><td class="code"><code>                _ =&gt; return Err(format!(&quot;invalid pricing envelope: {key} must be an array&quot;)),</code></td></tr>
+<tr id="L38" class="plain"><td class="number"><a href="#L38">38</a></td><td class="count"></td><td class="code"><code>            }</code></td></tr>
+<tr id="L39" class="plain"><td class="number"><a href="#L39">39</a></td><td class="count"></td><td class="code"><code>        }</code></td></tr>
+<tr id="L40" class="covered"><td class="number"><a href="#L40">40</a></td><td class="count">4</td><td class="code"><code>        _ =&gt; return Err(&quot;invalid pricing envelope: expected an array or object&quot;.to_owned()),</code></td></tr>
+<tr id="L41" class="plain"><td class="number"><a href="#L41">41</a></td><td class="count"></td><td class="code"><code>    };</code></td></tr>
+<tr id="L42" class="covered"><td class="number"><a href="#L42">42</a></td><td class="count">291</td><td class="code"><code>    sessions</code></td></tr>
+<tr id="L43" class="covered"><td class="number"><a href="#L43">43</a></td><td class="count">291</td><td class="code"><code>        .into_iter()</code></td></tr>
+<tr id="L44" class="covered"><td class="number"><a href="#L44">44</a></td><td class="count">291</td><td class="code"><code>        .enumerate()</code></td></tr>
+<tr id="L45" class="covered"><td class="number"><a href="#L45">45</a></td><td class="count">2552</td><td class="code"><code>        .map(|(index, session)| match session {</code></td></tr>
+<tr id="L46" class="plain"><td class="number"><a href="#L46">46</a></td><td class="count"></td><td class="code"><code>            Value::Object(session) =&gt; {</code></td></tr>
+<tr id="L47" class="covered"><td class="number"><a href="#L47">47</a></td><td class="count">2542</td><td class="code"><code>                validate_numbers(&amp;session, index)?;</code></td></tr>
+<tr id="L48" class="covered"><td class="number"><a href="#L48">48</a></td><td class="count">2383</td><td class="code"><code>                Ok(session)</code></td></tr>
+<tr id="L49" class="plain"><td class="number"><a href="#L49">49</a></td><td class="count"></td><td class="code"><code>            }</code></td></tr>
+<tr id="L50" class="covered"><td class="number"><a href="#L50">50</a></td><td class="count">10</td><td class="code"><code>            _ =&gt; Err(format!(</code></td></tr>
+<tr id="L51" class="covered"><td class="number"><a href="#L51">51</a></td><td class="count">10</td><td class="code"><code>                &quot;invalid pricing session at index {index}: expected an object&quot;</code></td></tr>
+<tr id="L52" class="covered"><td class="number"><a href="#L52">52</a></td><td class="count">10</td><td class="code"><code>            )),</code></td></tr>
+<tr id="L53" class="covered"><td class="number"><a href="#L53">53</a></td><td class="count">2552</td><td class="code"><code>        })</code></td></tr>
+<tr id="L54" class="plain"><td class="number"><a href="#L54">54</a></td><td class="count"></td><td class="code"><code>        .collect()</code></td></tr>
+<tr id="L55" class="covered"><td class="number"><a href="#L55">55</a></td><td class="count">322</td><td class="code"><code>}</code></td></tr>
+<tr id="L56" class="plain"><td class="number"><a href="#L56">56</a></td><td class="count"></td><td class="code"><code></code></td></tr>
+<tr id="L57" class="covered"><td class="number"><a href="#L57">57</a></td><td class="count">4665</td><td class="code"><code>fn validate_numbers(session: &amp;Map&lt;String, Value&gt;, index: usize) -&gt; Result&lt;(), String&gt; {</code></td></tr>
+<tr id="L58" class="covered"><td class="number"><a href="#L58">58</a></td><td class="count">4665</td><td class="code"><code>    for field in [&quot;totalCost&quot;, &quot;costUSD&quot;, &quot;cost&quot;] {</code></td></tr>
+<tr id="L59" class="covered"><td class="number"><a href="#L59">59</a></td><td class="count">14.0k</td><td class="code"><code>        if let Some(value) = session.get(field)</code></td></tr>
+<tr id="L60" class="covered"><td class="number"><a href="#L60">60</a></td><td class="count">4261</td><td class="code"><code>            &amp;&amp; cost_value(value).is_none()</code></td></tr>
+<tr id="L61" class="plain"><td class="number"><a href="#L61">61</a></td><td class="count"></td><td class="code"><code>        {</code></td></tr>
+<tr id="L62" class="covered"><td class="number"><a href="#L62">62</a></td><td class="count">33</td><td class="code"><code>            return Err(format!(</code></td></tr>
+<tr id="L63" class="covered"><td class="number"><a href="#L63">63</a></td><td class="count">33</td><td class="code"><code>                &quot;invalid pricing session at index {index}: {field} must be a finite number or numeric string&quot;</code></td></tr>
+<tr id="L64" class="covered"><td class="number"><a href="#L64">64</a></td><td class="count">33</td><td class="code"><code>            ));</code></td></tr>
+<tr id="L65" class="covered"><td class="number"><a href="#L65">65</a></td><td class="count">13.9k</td><td class="code"><code>        }</code></td></tr>
+<tr id="L66" class="plain"><td class="number"><a href="#L66">66</a></td><td class="count"></td><td class="code"><code>    }</code></td></tr>
+<tr id="L67" class="covered"><td class="number"><a href="#L67">67</a></td><td class="count">4632</td><td class="code"><code>    for field in [</code></td></tr>
+<tr id="L68" class="covered"><td class="number"><a href="#L68">68</a></td><td class="count">4632</td><td class="code"><code>        &quot;inputTokens&quot;,</code></td></tr>
+<tr id="L69" class="covered"><td class="number"><a href="#L69">69</a></td><td class="count">4632</td><td class="code"><code>        &quot;cacheCreationTokens&quot;,</code></td></tr>
+<tr id="L70" class="covered"><td class="number"><a href="#L70">70</a></td><td class="count">4632</td><td class="code"><code>        &quot;cacheReadTokens&quot;,</code></td></tr>
+<tr id="L71" class="covered"><td class="number"><a href="#L71">71</a></td><td class="count">4632</td><td class="code"><code>        &quot;cachedInputTokens&quot;,</code></td></tr>
+<tr id="L72" class="covered"><td class="number"><a href="#L72">72</a></td><td class="count">4632</td><td class="code"><code>        &quot;outputTokens&quot;,</code></td></tr>
+<tr id="L73" class="covered"><td class="number"><a href="#L73">73</a></td><td class="count">4632</td><td class="code"><code>        &quot;reasoningOutputTokens&quot;,</code></td></tr>
+<tr id="L74" class="covered"><td class="number"><a href="#L74">74</a></td><td class="count">4632</td><td class="code"><code>        &quot;totalTokens&quot;,</code></td></tr>
+<tr id="L75" class="covered"><td class="number"><a href="#L75">75</a></td><td class="count">4632</td><td class="code"><code>    ] {</code></td></tr>
+<tr id="L76" class="covered"><td class="number"><a href="#L76">76</a></td><td class="count">32.0k</td><td class="code"><code>        if let Some(value) = session.get(field)</code></td></tr>
+<tr id="L77" class="covered"><td class="number"><a href="#L77">77</a></td><td class="count">8667</td><td class="code"><code>            &amp;&amp; count_value(value).is_none()</code></td></tr>
+<tr id="L78" class="plain"><td class="number"><a href="#L78">78</a></td><td class="count"></td><td class="code"><code>        {</code></td></tr>
+<tr id="L79" class="covered"><td class="number"><a href="#L79">79</a></td><td class="count">128</td><td class="code"><code>            return Err(format!(</code></td></tr>
+<tr id="L80" class="covered"><td class="number"><a href="#L80">80</a></td><td class="count">128</td><td class="code"><code>                &quot;invalid pricing session at index {index}: {field} must be a nonnegative integer within u64&quot;</code></td></tr>
+<tr id="L81" class="covered"><td class="number"><a href="#L81">81</a></td><td class="count">128</td><td class="code"><code>            ));</code></td></tr>
+<tr id="L82" class="covered"><td class="number"><a href="#L82">82</a></td><td class="count">31.9k</td><td class="code"><code>        }</code></td></tr>
+<tr id="L83" class="plain"><td class="number"><a href="#L83">83</a></td><td class="count"></td><td class="code"><code>    }</code></td></tr>
+<tr id="L84" class="covered"><td class="number"><a href="#L84">84</a></td><td class="count">4504</td><td class="code"><code>    Ok(())</code></td></tr>
+<tr id="L85" class="covered"><td class="number"><a href="#L85">85</a></td><td class="count">4665</td><td class="code"><code>}</code></td></tr>
+<tr id="L86" class="plain"><td class="number"><a href="#L86">86</a></td><td class="count"></td><td class="code"><code></code></td></tr>
+<tr id="L87" class="covered"><td class="number"><a href="#L87">87</a></td><td class="count">6360</td><td class="code"><code>fn cost_value(value: &amp;Value) -&gt; Option&lt;f64&gt; {</code></td></tr>
+<tr id="L88" class="covered"><td class="number"><a href="#L88">88</a></td><td class="count">6360</td><td class="code"><code>    match value {</code></td></tr>
+<tr id="L89" class="covered"><td class="number"><a href="#L89">89</a></td><td class="count">6309</td><td class="code"><code>        Value::Number(number) =&gt; number.as_f64(),</code></td></tr>
+<tr id="L90" class="covered"><td class="number"><a href="#L90">90</a></td><td class="count">39</td><td class="code"><code>        Value::String(number) =&gt; number.parse().ok(),</code></td></tr>
+<tr id="L91" class="covered"><td class="number"><a href="#L91">91</a></td><td class="count">12</td><td class="code"><code>        _ =&gt; None,</code></td></tr>
+<tr id="L92" class="plain"><td class="number"><a href="#L92">92</a></td><td class="count"></td><td class="code"><code>    }</code></td></tr>
+<tr id="L93" class="covered"><td class="number"><a href="#L93">93</a></td><td class="count">6341</td><td class="code"><code>    .filter(|cost| cost.is_finite())</code></td></tr>
+<tr id="L94" class="covered"><td class="number"><a href="#L94">94</a></td><td class="count">6360</td><td class="code"><code>}</code></td></tr>
+<tr id="L95" class="plain"><td class="number"><a href="#L95">95</a></td><td class="count"></td><td class="code"><code></code></td></tr>
+<tr id="L96" class="covered"><td class="number"><a href="#L96">96</a></td><td class="count">12.9k</td><td class="code"><code>fn count_value(value: &amp;Value) -&gt; Option&lt;u64&gt; {</code></td></tr>
+<tr id="L97" class="covered"><td class="number"><a href="#L97">97</a></td><td class="count">12.9k</td><td class="code"><code>    match value {</code></td></tr>
+<tr id="L98" class="covered"><td class="number"><a href="#L98">98</a></td><td class="count">12.8k</td><td class="code"><code>        Value::Number(number) =&gt; number.as_u64(),</code></td></tr>
+<tr id="L99" class="plain"><td class="number"><a href="#L99">99</a></td><td class="count"></td><td class="code"><code>        Value::String(number)</code></td></tr>
+<tr id="L100" class="covered"><td class="number"><a href="#L100">100</a></td><td class="count">553</td><td class="code"><code>            if !number.is_empty() &amp;&amp; number.bytes().all(|byte| byte.is_ascii_digit()) =&gt;</code></td></tr>
+<tr id="L101" class="plain"><td class="number"><a href="#L101">101</a></td><td class="count"></td><td class="code"><code>        {</code></td></tr>
+<tr id="L102" class="covered"><td class="number"><a href="#L102">102</a></td><td class="count">47</td><td class="code"><code>            number.parse().ok()</code></td></tr>
+<tr id="L103" class="plain"><td class="number"><a href="#L103">103</a></td><td class="count"></td><td class="code"><code>        }</code></td></tr>
+<tr id="L104" class="covered"><td class="number"><a href="#L104">104</a></td><td class="count">86</td><td class="code"><code>        _ =&gt; None,</code></td></tr>
+<tr id="L105" class="plain"><td class="number"><a href="#L105">105</a></td><td class="count"></td><td class="code"><code>    }</code></td></tr>
+<tr id="L106" class="covered"><td class="number"><a href="#L106">106</a></td><td class="count">12.9k</td><td class="code"><code>}</code></td></tr>
+<tr id="L107" class="plain"><td class="number"><a href="#L107">107</a></td><td class="count"></td><td class="code"><code></code></td></tr>
+<tr id="L108" class="covered"><td class="number"><a href="#L108">108</a></td><td class="count">322</td><td class="code"><code>fn without_leading_logs(mut output: &amp;str) -&gt; &amp;str {</code></td></tr>
+<tr id="L109" class="plain"><td class="number"><a href="#L109">109</a></td><td class="count"></td><td class="code"><code>    loop {</code></td></tr>
+<tr id="L110" class="covered"><td class="number"><a href="#L110">110</a></td><td class="count">327</td><td class="code"><code>        output = output.trim_start_matches([' ', '\t', '\r', '\n']);</code></td></tr>
+<tr id="L111" class="covered"><td class="number"><a href="#L111">111</a></td><td class="count">327</td><td class="code"><code>        let Some((line, remaining)) = output.split_once('\n') else {</code></td></tr>
+<tr id="L112" class="covered"><td class="number"><a href="#L112">112</a></td><td class="count">307</td><td class="code"><code>            return output;</code></td></tr>
+<tr id="L113" class="plain"><td class="number"><a href="#L113">113</a></td><td class="count"></td><td class="code"><code>        };</code></td></tr>
+<tr id="L114" class="covered"><td class="number"><a href="#L114">114</a></td><td class="count">20</td><td class="code"><code>        let is_log = [&quot;[INFO]&quot;, &quot;[WARN]&quot;, &quot;[DEBUG]&quot;, &quot;[TRACE]&quot;]</code></td></tr>
+<tr id="L115" class="covered"><td class="number"><a href="#L115">115</a></td><td class="count">20</td><td class="code"><code>            .iter()</code></td></tr>
+<tr id="L116" class="covered"><td class="number"><a href="#L116">116</a></td><td class="count">71</td><td class="code"><code>            .any(|prefix| {</code></td></tr>
+<tr id="L117" class="covered"><td class="number"><a href="#L117">117</a></td><td class="count">71</td><td class="code"><code>                line.strip_prefix(prefix).is_some_and(|message| {</code></td></tr>
+<tr id="L118" class="covered"><td class="number"><a href="#L118">118</a></td><td class="count">5</td><td class="code"><code>                    message.is_empty() || message.starts_with([' ', '\t', '\r'])</code></td></tr>
+<tr id="L119" class="covered"><td class="number"><a href="#L119">119</a></td><td class="count">5</td><td class="code"><code>                })</code></td></tr>
+<tr id="L120" class="covered"><td class="number"><a href="#L120">120</a></td><td class="count">71</td><td class="code"><code>            });</code></td></tr>
+<tr id="L121" class="covered"><td class="number"><a href="#L121">121</a></td><td class="count">20</td><td class="code"><code>        if !is_log {</code></td></tr>
+<tr id="L122" class="covered"><td class="number"><a href="#L122">122</a></td><td class="count">15</td><td class="code"><code>            return output;</code></td></tr>
+<tr id="L123" class="covered"><td class="number"><a href="#L123">123</a></td><td class="count">5</td><td class="code"><code>        }</code></td></tr>
+<tr id="L124" class="covered"><td class="number"><a href="#L124">124</a></td><td class="count">5</td><td class="code"><code>        output = remaining;</code></td></tr>
+<tr id="L125" class="plain"><td class="number"><a href="#L125">125</a></td><td class="count"></td><td class="code"><code>    }</code></td></tr>
+<tr id="L126" class="covered"><td class="number"><a href="#L126">126</a></td><td class="count">322</td><td class="code"><code>}</code></td></tr>
+</tbody>
+</table>
+</main>
+<script>(() => {
+  const header = document.querySelector(".page-header");
+  const measureHeader = () =>
+    document.documentElement.style.setProperty("--header-height", header.offsetHeight + "px");
+  measureHeader();
+  addEventListener("resize", measureHeader);
+  if (location.hash) document.querySelector(location.hash)?.scrollIntoView();
+  const isMiss = row => row && (row.classList.contains("missed") || row.classList.contains("partly"));
+  const runs = [...document.querySelectorAll("tr.missed, tr.partly")]
+    .filter(row => !isMiss(row.previousElementSibling));
+  document.addEventListener("keydown", event => {
+    if (event.metaKey || event.ctrlKey || event.altKey || (event.key !== "n" && event.key !== "p")) return;
+    // Rows land a little below the sticky header, and "next" means below that spot,
+    // so pressing n again moves on instead of finding the same row.
+    const spot = header.getBoundingClientRect().bottom + 24;
+    const target = event.key === "n"
+      ? runs.find(row => row.getBoundingClientRect().top > spot + 2)
+      : runs.findLast(row => row.getBoundingClientRect().top < spot - 2);
+    if (!target) return;
+    event.preventDefault();
+    window.scrollBy(0, target.getBoundingClientRect().top - spot);
+    history.replaceState(null, "", "#" + target.id);
+  });
+})();</script>
+</body>
+</html>
