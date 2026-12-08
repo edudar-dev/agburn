@@ -1,7 +1,6 @@
 # npm, PyPI, and Homebrew publishing
 
-Status: item 1 committed and pushed as `d029b177`. Item 2 is complete; item 3 is
-partially complete; npm and PyPI are complete, and Homebrew remains open.
+Status: complete. All three items and the npm, PyPI, and Homebrew channels are complete.
 
 ## Context
 
@@ -133,9 +132,8 @@ action pins were updated, independently verified, committed and pushed as `f4f70
 ## Current constraints
 
 The local `gh` command reaches GitHub with escalated network access. npm and PyPI OIDC
-publishing succeeded. Homebrew remains open pending correction of the tap token, a
-successful live tap write, and verification of the published formula and installation.
-The existing token failed to write to the tap.
+publishing succeeded. The corrected Homebrew token successfully wrote to the tap, and
+the published formula and installation were verified on macOS arm64.
 
 References: [npm Trusted Publishing](https://docs.npmjs.com/trusted-publishers/),
 [npm trust prerequisites](https://docs.npmjs.com/cli/commands/npm-trust/), and
@@ -155,7 +153,7 @@ References: [npm Trusted Publishing](https://docs.npmjs.com/trusted-publishers/)
   the source repository's `HOMEBREW_TAP_TOKEN` Actions secret was independently verified
   present, but its value and permissions cannot be read back. Dry runs do not prove
   authenticated OIDC uploads or tap writes.
-- Item 3: partial. The [npm v0.2.0 run](https://github.com/edudar-dev/agburn/actions/runs/47961950080)
+- Item 3: complete. The [npm v0.2.0 run](https://github.com/edudar-dev/agburn/actions/runs/47961950080)
   succeeded. All six packages expose both versions and have `latest` at `0.2.0`.
   All twelve published archives passed registry integrity and manifest checks; their
   platform binaries matched checksum-verified GitHub release archives. On macOS arm64,
@@ -200,16 +198,20 @@ References: [npm Trusted Publishing](https://docs.npmjs.com/trusted-publishers/)
   guards, and four URLs and checksums matching the existing archive sums. The subsequent
   [live run](https://github.com/edudar-dev/agburn/actions/runs/48012169956) failed on
   git push with HTTP 403 permission denied for `edudar` to `edudar-dev/homebrew-agburn`;
-  the tap remains at `d602d19fe259a04928cf149a95c5c9bdf65e4a5c` and token write access
-  is unproven. Token correction is pending.
+  the tap remained at `d602d19fe259a04928cf149a95c5c9bdf65e4a5c` at that point.
+  The maintainer corrected the token repository selection; the second attempt succeeded,
+  proving tap write access. The tap advanced to `d5d448c8de96133a850afcef4d0733fb25831969`.
 - In an isolated Homebrew prefix, the orchestrator staged the exact dry-run formula over
   a cloned tap. Installation and `brew test edudar-dev/agburn/agburn` passed; `agburn
   --version` reported 0.2.0 and bundled `ccusage --version` reported 20.1.2. An initial
   attempt failed Homebrew’s writable installation check; making the copied Homebrew
   executable read-only allowed the retry to pass. Both installed binaries matched the
   original macOS arm64 release archive. This verifies the generated formula, not the
-  published tap. After a successful tap write, inspect the actual formula and
-  verify the installation against it. Source and runtime are unchanged.
+  published tap. After the successful tap write, a fresh public tap clone confirmed the
+  published formula was byte-identical to the dry-run formula, with version 0.2.0, four
+  correct URLs and checksums, Sonoma, and two glibc 2.39 guards. An isolated macOS arm64
+  reinstall and `brew test edudar-dev/agburn/agburn` passed using that published formula;
+  the binaries reported agburn 0.2.0 and ccusage 20.1.2. Source and runtime are unchanged.
 - The [PyPI v0.1.0](https://github.com/edudar-dev/agburn/actions/runs/47986499854) and
   [v0.2.0](https://github.com/edudar-dev/agburn/actions/runs/47986699140) publishing
   runs succeeded. All ten public wheels passed SHA-256 checks and their two binaries
@@ -219,15 +221,14 @@ References: [npm Trusted Publishing](https://docs.npmjs.com/trusted-publishers/)
   repeated the wheel and install checks.
 - The earlier [PyPI v0.1.0 run](https://github.com/edudar-dev/agburn/actions/runs/47961795425)
   failed before authentication or upload because the nested action selected the wrong
-  container image; the fix in `1ecd5ad` resolved this. Homebrew remains unchanged
-  pending publication of the compatibility fixes. Item 3 remains open.
+  container image; the fix in `1ecd5ad` resolved this.
 
 Both all-channel existing-release dry runs succeeded: [v0.1.0](https://github.com/edudar-dev/agburn/actions/runs/47956105090)
 and [v0.2.0](https://github.com/edudar-dev/agburn/actions/runs/47956130950). Each ran
 all three publishing jobs without uploading and skipped build and GitHub Release jobs.
 All five archives for each release passed their published SHA-256 checksums and contain
 both binaries. Binary inspection found macOS 14 and glibc 2.39 minimums; the formula
-generated by cli-pack v1.1.0 omits those constraints, which must be resolved before the
+generated by cli-pack v1.1.0 omitted those constraints; v1.1.1 resolved this before the
 tap write.
 
 Item 1 checks passed: `cargo fmt --check`,
@@ -240,8 +241,8 @@ downgrades, cancellation, and registry/API failures. cli-pack v1.1.0 configurati
 local npm/PyPI/install.sh packaging smoke checks passed with a synthetic ccusage sidecar.
 The checks were independently repeated by the orchestrator.
 
-`actionlint` was unavailable. Homebrew publication and installation checks remain pending.
+`actionlint` was unavailable. Homebrew publication and installation checks passed as recorded above.
 Before the item 1 progress update, the implementation changed 314 lines and the plan
 contained 149 lines, totaling 463.
 After being informed of the size, the maintainer approved the item 1 exception by
-authorizing commit and push. This plan remains open for item 3.
+authorizing commit and push. This completed plan is frozen.
