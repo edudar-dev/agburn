@@ -174,7 +174,7 @@ jobs:
         run: |
           printf '#!/usr/bin/env sh\necho "ccusage smoke"\n' > target/debug/ccusage
           chmod +x target/debug/ccusage
-      - uses: edudar-dev/cli-pack/actions/smoke-test@v1.1.0
+      - uses: edudar-dev/cli-pack/actions/smoke-test@v1.1.1
         with:
           binary: target/debug/agburn
           extra-binaries: ccusage=target/debug/ccusage
@@ -199,7 +199,7 @@ jobs:
           merge-multiple: true
 
       - name: Prepare checksums and installers
-        uses: edudar-dev/cli-pack/actions/prepare-release@v1.1.0
+        uses: edudar-dev/cli-pack/actions/prepare-release@v1.1.1
         with:
           assets-dir: release-assets
           version: ${{ github.ref_name }}
@@ -253,7 +253,7 @@ jobs:
           python-version: "3.12"
       - run: npm install --global npm@11.6.4
 
-      - uses: edudar-dev/cli-pack/actions/publish-npm@v1.1.0
+      - uses: edudar-dev/cli-pack/actions/publish-npm@v1.1.1
         env:
           GH_TOKEN: ${{ github.token }}
         with:
@@ -275,7 +275,7 @@ jobs:
         with:
           python-version: "3.12"
 
-      - uses: edudar-dev/cli-pack/actions/publish-pypi@v1.1.0
+      - uses: edudar-dev/cli-pack/actions/publish-pypi@v1.1.1
         env:
           GH_TOKEN: ${{ github.token }}
         with:
@@ -300,7 +300,7 @@ jobs:
         with:
           python-version: "3.12"
 
-      - uses: edudar-dev/cli-pack/actions/publish-homebrew@v1.1.0
+      - uses: edudar-dev/cli-pack/actions/publish-homebrew@v1.1.1
         env:
           GH_TOKEN: ${{ github.token }}
           HOMEBREW_TAP_TOKEN: ${{ secrets.HOMEBREW_TAP_TOKEN }}

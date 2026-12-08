@@ -95,17 +95,18 @@ The existing tap is `edudar-dev/homebrew-agburn`. Its `Formula/agburn.rb` alread
 
 ## Approved prerequisites
 
-The maintainer approved both prerequisites. The PyPI fix and Homebrew increment A are
-committed and pushed. Increment B is independently verified, committed and pushed as
-`75ca2c4`; its CI is pending. cli-pack has not been released; the agburn action pin is unchanged.
+The maintainer approved both prerequisites. The PyPI fix and both Homebrew increments
+are committed and pushed. cli-pack [v1.1.1](https://github.com/edudar-dev/cli-pack/releases/tag/v1.1.1)
+releases both Homebrew fixes at `75ca2c4310f8b0a3449afae047cb627b2c619d3e`. The agburn
+action pins are updated and independently verified; commit and push remain pending.
 
 - P1: Move the official PyPI uploader to a top-level agburn workflow step, retaining
   OIDC, dry-run, and build-only behavior, and add a regression check.
 - P1, A: Enforce known Linux glibc minimums in cli-pack Homebrew formulas. Implemented
-  and independently verified, committed and pushed as `725db61`; not yet released.
+  and independently verified, committed and pushed as `725db61`; released in v1.1.1.
 - P1, B: Fix cli-pack Homebrew fallback binary compatibility discovery and verify both
-  historical formulas. Independently verified, committed and pushed as `75ca2c4`; CI is
-  pending. After release, separately update agburn's unchanged action pin.
+  historical formulas. Independently verified, committed and pushed as `75ca2c4`; released
+  in v1.1.1. The agburn action pins are updated and independently verified.
 
 ## Verification
 
@@ -132,9 +133,9 @@ committed and pushed. Increment B is independently verified, committed and pushe
 ## Current constraints
 
 The local `gh` command reaches GitHub with escalated network access. npm and PyPI OIDC
-publishing succeeded. Homebrew requires the cli-pack release and agburn pin update,
-then publication and installation verification; the tap credential’s write access
-remains untested.
+publishing succeeded. The agburn pin update awaits commit, push, CI, and a dry run.
+Homebrew publication and installation verification remain open; the tap credential’s
+write access remains untested.
 
 References: [npm Trusted Publishing](https://docs.npmjs.com/trusted-publishers/),
 [npm trust prerequisites](https://docs.npmjs.com/cli/commands/npm-trust/), and
@@ -183,8 +184,15 @@ References: [npm Trusted Publishing](https://docs.npmjs.com/trusted-publishers/)
   both historical releases used a local `gh` stub backed by the existing verified release
   assets. Each generated Sonoma, two glibc 2.39 guards, and four correct URLs and
   checksums. Real Homebrew publication and installation were not run. The change was
-  committed and pushed as `75ca2c4`; CI is pending. cli-pack is not released and
-  agburn's action pin remains unchanged.
+  committed and pushed as `75ca2c4`; its CI later passed and cli-pack v1.1.1 was
+  released.
+- cli-pack [CI](https://github.com/edudar-dev/cli-pack/actions/runs/48010831833) and
+  [CodeQL](https://github.com/edudar-dev/cli-pack/actions/runs/48010831606) passed for
+  `75ca2c4310f8b0a3449afae047cb627b2c619d3e`, released as v1.1.1. The agburn action pins
+  were updated to v1.1.1; the orchestrator independently verified all six pins,
+  `cargo fmt --check`, `cargo clippy --offline --locked --all-targets -- -D warnings`,
+  `cargo test --offline --locked`, `python3 packaging/test-release.py` (four tests), and
+  `git diff --check`. The pin update awaits commit and push.
 - The [PyPI v0.1.0](https://github.com/edudar-dev/agburn/actions/runs/47986499854) and
   [v0.2.0](https://github.com/edudar-dev/agburn/actions/runs/47986699140) publishing
   runs succeeded. All ten public wheels passed SHA-256 checks and their two binaries
@@ -195,7 +203,7 @@ References: [npm Trusted Publishing](https://docs.npmjs.com/trusted-publishers/)
 - The earlier [PyPI v0.1.0 run](https://github.com/edudar-dev/agburn/actions/runs/47961795425)
   failed before authentication or upload because the nested action selected the wrong
   container image; the fix in `1ecd5ad` resolved this. Homebrew remains unchanged
-  pending the release and pin of the compatibility fixes. Item 3 remains open.
+  pending publication of the compatibility fixes. Item 3 remains open.
 
 Both all-channel existing-release dry runs succeeded: [v0.1.0](https://github.com/edudar-dev/agburn/actions/runs/47956105090)
 and [v0.2.0](https://github.com/edudar-dev/agburn/actions/runs/47956130950). Each ran

@@ -41,7 +41,7 @@ jobs:
         run: |
           printf '#!/usr/bin/env sh\necho "ccusage smoke"\n' > target/debug/ccusage
           chmod +x target/debug/ccusage
-      - uses: edudar-dev/cli-pack/actions/smoke-test@v1.1.0
+      - uses: edudar-dev/cli-pack/actions/smoke-test@v1.1.1
         with:
           binary: target/debug/agburn
           extra-binaries: ccusage=target/debug/ccusage
