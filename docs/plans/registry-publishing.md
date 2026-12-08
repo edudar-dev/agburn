@@ -98,7 +98,7 @@ The existing tap is `edudar-dev/homebrew-agburn`. Its `Formula/agburn.rb` alread
 The maintainer approved both prerequisites. The PyPI fix and both Homebrew increments
 are committed and pushed. cli-pack [v1.1.1](https://github.com/edudar-dev/cli-pack/releases/tag/v1.1.1)
 releases both Homebrew fixes at `75ca2c4310f8b0a3449afae047cb627b2c619d3e`. The agburn
-action pins are updated and independently verified; commit and push remain pending.
+action pins were updated, independently verified, committed and pushed as `f4f7062`.
 
 - P1: Move the official PyPI uploader to a top-level agburn workflow step, retaining
   OIDC, dry-run, and build-only behavior, and add a regression check.
@@ -133,9 +133,9 @@ action pins are updated and independently verified; commit and push remain pendi
 ## Current constraints
 
 The local `gh` command reaches GitHub with escalated network access. npm and PyPI OIDC
-publishing succeeded. The agburn pin update awaits commit, push, CI, and a dry run.
-Homebrew publication and installation verification remain open; the tap credential’s
-write access remains untested.
+publishing succeeded. Homebrew remains open pending correction of the tap token, a
+successful live tap write, and verification of the published formula and installation.
+The existing token failed to write to the tap.
 
 References: [npm Trusted Publishing](https://docs.npmjs.com/trusted-publishers/),
 [npm trust prerequisites](https://docs.npmjs.com/cli/commands/npm-trust/), and
@@ -192,7 +192,24 @@ References: [npm Trusted Publishing](https://docs.npmjs.com/trusted-publishers/)
   were updated to v1.1.1; the orchestrator independently verified all six pins,
   `cargo fmt --check`, `cargo clippy --offline --locked --all-targets -- -D warnings`,
   `cargo test --offline --locked`, `python3 packaging/test-release.py` (four tests), and
-  `git diff --check`. The pin update awaits commit and push.
+  `git diff --check`. The pin update was committed and pushed as
+  `f4f7062b7242ce1a731595322b1c79e4402db887`; [CI](https://github.com/edudar-dev/agburn/actions/runs/48011891502)
+  and [CodeQL](https://github.com/edudar-dev/agburn/actions/runs/48011891366) passed.
+- The [Homebrew v0.2.0 dry run](https://github.com/edudar-dev/agburn/actions/runs/48011891057)
+  passed. The orchestrator independently checked its formula: Sonoma, two glibc 2.39
+  guards, and four URLs and checksums matching the existing archive sums. The subsequent
+  [live run](https://github.com/edudar-dev/agburn/actions/runs/48012169956) failed on
+  git push with HTTP 403 permission denied for `edudar` to `edudar-dev/homebrew-agburn`;
+  the tap remains at `d602d19fe259a04928cf149a95c5c9bdf65e4a5c` and token write access
+  is unproven. Token correction is pending.
+- In an isolated Homebrew prefix, the orchestrator staged the exact dry-run formula over
+  a cloned tap. Installation and `brew test edudar-dev/agburn/agburn` passed; `agburn
+  --version` reported 0.2.0 and bundled `ccusage --version` reported 20.1.2. An initial
+  attempt failed Homebrew’s writable installation check; making the copied Homebrew
+  executable read-only allowed the retry to pass. Both installed binaries matched the
+  original macOS arm64 release archive. This verifies the generated formula, not the
+  published tap. After a successful tap write, inspect the actual formula and
+  verify the installation against it. Source and runtime are unchanged.
 - The [PyPI v0.1.0](https://github.com/edudar-dev/agburn/actions/runs/47986499854) and
   [v0.2.0](https://github.com/edudar-dev/agburn/actions/runs/47986699140) publishing
   runs succeeded. All ten public wheels passed SHA-256 checks and their two binaries
