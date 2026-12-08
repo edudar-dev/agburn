@@ -280,7 +280,12 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         with:
           version: ${{ needs.registry.outputs.version }}
-          dry-run: ${{ inputs.dry_run || false }}
+          dry-run: true
+
+      - uses: pypa/gh-action-pypi-publish@release/v1
+        if: github.event_name == 'push' || !inputs.dry_run
+        with:
+          packages-dir: ${{ runner.temp }}/cli-pack-wheels
 
   publish-homebrew:
     needs: registry

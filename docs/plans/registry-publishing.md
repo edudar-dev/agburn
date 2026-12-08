@@ -1,7 +1,7 @@
 # npm, PyPI, and Homebrew publishing
 
-Status: item 1 reviewed and independently verified; commit and push authorized.
-Items 2 and 3 remain pending.
+Status: item 1 committed and pushed as `d029b177`. Item 2 is complete; item 3 is
+partially complete and remains open pending PyPI and Homebrew.
 
 ## Context
 
@@ -93,6 +93,20 @@ The existing tap is `edudar-dev/homebrew-agburn`. Its `Formula/agburn.rb` alread
    platform URLs/checksums, and run an isolated Homebrew install and `brew test agburn`
    on a supported host. Record outcomes here and freeze the completed plan.
 
+## Approved prerequisites
+
+The maintainer approved both prerequisites. The PyPI fix is reviewed and independently
+verified but uncommitted; it still needs push and real workflow validation. Homebrew's
+first increment is implemented and independently verified; its second remains pending.
+
+- P1: Move the official PyPI uploader to a top-level agburn workflow step, retaining
+  OIDC, dry-run, and build-only behavior, and add a regression check.
+- P1, A: Enforce known Linux glibc minimums in cli-pack Homebrew formulas. Implemented
+  and independently verified; the cli-pack changes are not committed or released.
+- P1, B: Fix cli-pack Homebrew fallback binary compatibility discovery and verify both
+  historical formulas. After the reviewed fix is released, separately update agburn's
+  action pin, which remains unchanged.
+
 ## Verification
 
 - Before implementation, demonstrate the missing backfill behavior with the smallest
@@ -116,10 +130,8 @@ The existing tap is `edudar-dev/homebrew-agburn`. Its `Formula/agburn.rb` alread
 
 ## Current constraints
 
-The local `gh` command cannot reach `api.github.com` in this sandbox. The connected
-GitHub tool can read release metadata, but does not expose repository variable or
-publisher configuration management. External setup and dispatch availability must be
-confirmed before execution. No workflow or registry state has been changed yet.
+The local `gh` command reaches GitHub with escalated network access. npm OIDC publishing
+succeeded; PyPI OIDC uploads and the tap credential’s write access remain untested.
 
 References: [npm Trusted Publishing](https://docs.npmjs.com/trusted-publishers/),
 [npm trust prerequisites](https://docs.npmjs.com/cli/commands/npm-trust/), and
@@ -127,9 +139,51 @@ References: [npm Trusted Publishing](https://docs.npmjs.com/trusted-publishers/)
 
 ## Execution log
 
-- Item 1: reviewed and independently verified; commit and push authorized, not yet performed.
-- Item 2: pending item 1 commit and push and external publishing authentication setup.
-- Item 3: pending item 2, registry-state inspection, and publishing authorization.
+- Item 1: reviewed, independently verified, committed and pushed as `d029b177`.
+- Item 2: setup and dry runs complete. At setup completion, all six npm packages had
+  `0.1.0` published with `latest` at `0.1.0`; the wrapper depends on the five platform
+  packages at that version. All six
+  npm Trusted Publishers were created and independently inspected: GitHub repository
+  `edudar-dev/agburn`, workflow `release.yml`, and direct publish permission. The
+  maintainer confirmed that the PyPI pending publisher for `agburn`, repository
+  `edudar-dev/agburn`, workflow `release.yml`, and no environment is listed; the saved
+  entry was not independently inspected. The maintainer created a dedicated tap token;
+  the source repository's `HOMEBREW_TAP_TOKEN` Actions secret was independently verified
+  present, but its value and permissions cannot be read back. Dry runs do not prove
+  authenticated OIDC uploads or tap writes.
+- Item 3: partial. The [npm v0.2.0 run](https://github.com/edudar-dev/agburn/actions/runs/47961950080)
+  succeeded. All six packages expose both versions and have `latest` at `0.2.0`.
+  All twelve published archives passed registry integrity and manifest checks; their
+  platform binaries matched checksum-verified GitHub release archives. On macOS arm64,
+  isolated npm installs of `0.1.0`, `0.2.0`, and the default passed version, help, and
+  bundled ccusage version checks; the orchestrator independently repeated these checks.
+  The npm portion is complete; Windows runtime installation was not tested.
+- The PyPI uploader fix passed independent verification: `cargo fmt --check`,
+  `cargo clippy --offline --locked --all-targets -- -D warnings`,
+  `cargo test --offline --locked`, `python3 packaging/test-release.py` (four tests), and
+  `git diff --check`. `actionlint` is unavailable. A real workflow dry run and PyPI upload
+  require the reviewed change to be committed and pushed; real agent-data reporting is
+  unnecessary because runtime behavior did not change.
+- Homebrew increment A passed independent verification: Ruff lint and formatting checks,
+  113 Python tests including permanent generated-formula Ruby behavior tests, and
+  `git diff --check`. CI is configured with Ruby 3.3; cross-platform CI has not run.
+  Both historical formulas were independently rendered from verified release checksums
+  with explicitly supplied inspected compatibility: macOS 14 and Linux glibc 2.39.
+  Legacy archive discovery remains pending; real Homebrew publishing and installation
+  remain untested.
+- The [PyPI v0.1.0 run](https://github.com/edudar-dev/agburn/actions/runs/47961795425)
+  built five wheels but failed before authentication or upload: the nested publishing
+  action attempted to pull a cli-pack image instead of its own publisher image. No
+  PyPI files were uploaded. Homebrew was not changed because its generated formula
+  omits the required macOS and Linux compatibility constraints. Item 3 remains open.
+
+Both all-channel existing-release dry runs succeeded: [v0.1.0](https://github.com/edudar-dev/agburn/actions/runs/47956105090)
+and [v0.2.0](https://github.com/edudar-dev/agburn/actions/runs/47956130950). Each ran
+all three publishing jobs without uploading and skipped build and GitHub Release jobs.
+All five archives for each release passed their published SHA-256 checksums and contain
+both binaries. Binary inspection found macOS 14 and glibc 2.39 minimums; the formula
+generated by cli-pack v1.1.0 omits those constraints, which must be resolved before the
+tap write.
 
 Item 1 checks passed: `cargo fmt --check`,
 `cargo clippy --offline --locked --all-targets -- -D warnings`,
@@ -141,10 +195,8 @@ downgrades, cancellation, and registry/API failures. cli-pack v1.1.0 configurati
 local npm/PyPI/install.sh packaging smoke checks passed with a synthetic ccusage sidecar.
 The checks were independently repeated by the orchestrator.
 
-`actionlint` was unavailable. Real-release dry runs, older-binary compatibility checks,
-registry publication, and registry/Homebrew installation checks were not run: GitHub API
-network access is blocked locally, and publishing credentials/trust remain unconfirmed.
-No commits, pushes, remote writes, or publication occurred. Before this progress update,
-the implementation changed 314 lines and the plan contained 149 lines, totaling 463.
+`actionlint` was unavailable. PyPI and Homebrew installation checks remain pending.
+Before the item 1 progress update, the implementation changed 314 lines and the plan
+contained 149 lines, totaling 463.
 After being informed of the size, the maintainer approved the item 1 exception by
 authorizing commit and push. This plan remains open for items 2 and 3.

@@ -62,6 +62,30 @@ class ReleaseTests(unittest.TestCase):
                 request.assert_not_called()
                 self.assertFalse(output.exists())
 
+    def test_pypi_upload_runs_at_top_level_only_for_real_uploads(self):
+        job = workflow["jobs"]["publish-pypi"]
+        steps = job["steps"]
+        builders = [step for step in steps if step.get("uses", "").startswith(
+            "edudar-dev/cli-pack/actions/publish-pypi@")]
+        uploaders = [step for step in steps if step.get("uses") ==
+                     "pypa/gh-action-pypi-publish@release/v1"]
+        self.assertEqual(len(builders), 1)
+        self.assertEqual(len(uploaders), 1)
+        builder, uploader = builders[0], uploaders[0]
+        self.assertLess(steps.index(builder), steps.index(uploader))
+        self.assertEqual(job["permissions"]["id-token"], "write")
+        self.assertEqual(builder["with"]["dry-run"], True)
+        self.assertEqual(builder["with"]["version"], "${{ needs.registry.outputs.version }}")
+        self.assertEqual(uploader["with"]["packages-dir"], "${{ runner.temp }}/cli-pack-wheels")
+        for event, dry_run, expected in [("push", False, True),
+                                         ("workflow_dispatch", True, False),
+                                         ("workflow_dispatch", False, True)]:
+            expression = uploader["if"].replace("github.event_name", repr(event))
+            expression = expression.replace("inputs.dry_run", str(dry_run))
+            expression = expression.replace("!", " not ")
+            expression = expression.replace("&&", " and ").replace("||", " or ")
+            self.assertEqual(eval(expression, {"__builtins__": {}}), expected)
+
     def test_workflow_routes(self):
         jobs = workflow["jobs"]
         self.assertEqual(jobs["publish"]["needs"], ["build", "test-packaging"])
@@ -94,9 +118,10 @@ class ReleaseTests(unittest.TestCase):
                     for blocked in ("failure", "skipped", "cancelled"):
                         self.assertFalse(evaluate(job["if"], event, tag, channel, blocked))
                     self.assertFalse(evaluate(job["if"], event, tag, channel, "success", cancelled=True))
-                    action = job["steps"][-1]["with"]
-                    self.assertEqual(action["dry-run"], "${{ inputs.dry_run || false }}")
-                    self.assertEqual(action["version"], "${{ needs.registry.outputs.version }}")
+                    if target != "pypi":
+                        action = job["steps"][-1]["with"]
+                        self.assertEqual(action["dry-run"], "${{ inputs.dry_run || false }}")
+                        self.assertEqual(action["version"], "${{ needs.registry.outputs.version }}")
 
 
 if __name__ == "__main__":

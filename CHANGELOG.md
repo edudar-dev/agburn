@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Publishing: fix PyPI uploads by running the publisher as a top-level workflow step.
+
 - Publishing: automate npm, PyPI, and Homebrew releases and add guarded existing-release dispatch.
 
 ## 0.2.0 — 2026-12-01
