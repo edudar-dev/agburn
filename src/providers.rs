@@ -65,7 +65,7 @@ pub(crate) fn stale(path: &Path, since: Option<Timestamp>) -> bool {
     let Some(cutoff) = since else {
         return false;
     };
-    let Ok(meta) = std::fs::metadata(path) else {
+    let Ok(meta) = fs::metadata(path) else {
         return false;
     };
     let Ok(mtime) = meta.modified() else {

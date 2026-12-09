@@ -100,7 +100,7 @@ fn start_capture(
     let (sender, receiver) = mpsc::channel();
     thread::Builder::new()
         .spawn(move || {
-            // After timeout the receiver is gone; the pipe still closes on return.
+            // After timeout, the receiver is gone; the pipe still closes on return.
             let _ = sender.send(read(&mut pipe));
         })
         .map_err(|error| format!("cannot start output capture: {error}"))?;

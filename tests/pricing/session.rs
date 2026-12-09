@@ -148,7 +148,7 @@ fn manually_constructed_invalid_numeric_maps_return_errors_without_panicking() {
 #[test]
 fn portable_fixture_preserves_individual_costs_and_duplicate_records() {
     let fixture: Value =
-        serde_json::from_str(include_str!("fixtures/migration_compatibility.json")).unwrap();
+        serde_json::from_str(include_str!("../fixtures/migration_compatibility.json")).unwrap();
     let rows = normalize(fixture["pricing_sessions"].clone());
     assert_eq!(
         rows.iter().map(|row| row.cost).collect::<Vec<_>>(),

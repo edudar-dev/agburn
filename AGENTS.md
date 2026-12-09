@@ -25,7 +25,7 @@ this file, then the patterns in existing code.
   `src/providers/<agent>.rs` (one reader per agent), `tests/*.rs` (unit and process-level
   integration tests).
 - `ai_usage.sh` is the original single-file script the package was ported from. Don't
-  change it; new behaviour goes into the Rust crate.
+  change it; new behavior goes into the Rust crate.
 
 ## Task modes and scope
 
@@ -40,17 +40,17 @@ this file, then the patterns in existing code.
   refactor nearby code; note pre-existing issues in your summary instead. Ask before
   adding any runtime dependency, raising the minimum Rust version (MSRV), making agburn
   contact the network itself, reading files outside the documented data sources, or
-  changing user-visible behaviour (flags, columns, output formats) the task didn't ask
+  changing user-visible behavior (flags, columns, output formats) the task didn't ask
   for.
 - **Ambiguity:** stop and ask when instructions conflict, scope is unclear, or a change
-  alters user-visible behaviour that hasn't been agreed. For minor implementation
+  alters user-visible behavior that hasn't been agreed. For minor implementation
   choices, pick the plain option and state the assumption in your handoff.
 
 ## How to write code
 
 1. **Interface first, then tests, then implementation.** Define the functions, types and
    signatures with docstrings and minimal stub bodies that import and run. Write fully
-   functional tests that assert the intended behaviour, and watch those assertions fail
+   functional tests that assert the intended behavior, and watch those assertions fail
    because the implementation is missing. Never use `raise NotImplementedError`, an
    unconditional failure, or a placeholder assertion to manufacture a failing test. Then
    implement until the tests pass. This is the order of work, not of commits: never
@@ -66,12 +66,12 @@ this file, then the patterns in existing code.
      exercise each increment from the command line. Don't leave a feature unreachable
      until its final step; unit tests don't replace trying it.
    - A multi-part plan is saved as `docs/plans/<topic>.md`: context, decisions,
-     behaviour, the commit sequence and how it's verified.
+     behavior, the commit sequence and how it's verified.
    - A review's fix list is saved as `docs/reviews/<topic>.md`: the findings, their
      severity (P0–P3, defined in "Code review" below), and the commit sequence that
      fixes them.
    - Keep the file true while the work is in progress (status line, changed steps).
-     Once the work is done the file is frozen. The one later edit allowed is adding a
+     Once the work is done, the file is frozen. The one later edit allowed is adding a
      link to a review that fixes something the plan delivered.
 4. **Prove it on real data.** A feature isn't done because unit tests pass: run the CLI
    against your real local agent files and check the output makes sense (see
@@ -122,20 +122,20 @@ argument-parsing patterns).
    as a clear message and a non-zero exit code.
 8. **Small, honest interfaces.** Keep things as private as possible (module-private by
    default, `pub(crate)` where needed). Few parameters (group related ones into a struct
-   past about three); no Boolean flag that switches a function between two behaviours:
+   past about three); no Boolean flag that switches a function between two behaviors:
    write two functions.
-9. **Tests are code too.** Each test checks one behaviour, has a name that states it, and
+9. **Tests are code too.** Each test checks one behavior, has a name that states it, and
    is fast, independent and repeatable. A unit test asserts one specific operation (or a
    closely related chain) and its result. Split scenarios that exercise independent
-   operations so a failure identifies the broken behaviour immediately; keep broader
-   scenarios in CLI-level tests. Test through public behaviour, not private details
+   operations so a failure identifies the broken behavior immediately; keep broader
+   scenarios in CLI-level tests. Test through public behavior, not private details
    (see also "Verifying").
 10. **Every comment has a reason to exist.** A comment that restates what the code
     already says is noise: it costs reading time and goes stale when the code changes.
     Delete it, or improve the names until it isn't needed.
     - Keep a comment only when it says something the code can't: why it's done this
       way, a constraint or invariant, a trade-off or rejected alternative, a workaround
-      and what it works around (for example a reverse-engineered file format), or a
+      and what it works around (for example, a reverse-engineered file format), or a
       reference (a plan, an issue, a spec).
     - Public functions whose contract isn't obvious from the signature get a doc comment
       stating it: what it promises, what it expects, what it returns or errors on.
@@ -146,7 +146,7 @@ argument-parsing patterns).
 11. **Meaningful numbers have names.** Don't scatter magic numbers through source or test
     files. Express meaningful values as module-level constants named for what they
     represent (limits, widths, durations, defaults). Keep constants close to the
-    behaviour they govern; share them when they represent the same contract. Ordinary
+    behavior they govern; share them when they represent the same contract. Ordinary
     counting and indexing literals need no extra names.
 
 Before handing back a change, check its diff against this list and fix what it breaks,
@@ -155,7 +155,7 @@ or say why you didn't.
 ## Runtime constraints
 
 - **Rust dependencies.** Add minimal, maintained crates only when an implemented path needs
-  them and approval permits them; commit `Cargo.lock` and keep the toolchain/MSRV pinned
+  them, and approval permits them; commit `Cargo.lock` and keep the toolchain/MSRV pinned
   in sync. Record native build/link requirements and license notices for added
   dependencies.
 - **macOS, Linux, and Windows.** Build paths with `std::path`; don't assume one
@@ -177,7 +177,7 @@ Judge changes against "Code design", "Runtime constraints", and test coverage.
 - **Severity scale** (also used in `docs/reviews/<topic>.md` and fix plans):
   - **P0 (Critical):** wrong costs or totals, data leaving the machine, crash on
     ordinary input, or writing to the user's agent files. Blocks commit/merge.
-  - **P1 (High):** broken behaviour, an agent's rows silently missing, unhandled error
+  - **P1 (High):** broken behavior, an agent's rows silently missing, unhandled error
     on a real path, or a platform / MSRV incompatibility. Blocks commit/merge.
   - **P2 (Medium):** edge-case bug, missing test for non-trivial logic, or clear
     design-rule violation in new code. Fix before closing the work.
@@ -261,7 +261,7 @@ caused only by a denied service is reported, not changed to pass in the worker.
   `cargo test --offline --locked`. Aim for **at most 250 changed lines**, counting tests
   and docs; going over is fine only to keep one logical change together, and **350 is the
   hard limit**. Split larger work into a sequence of commits.
-- Never commit failing, skipped or disabled tests.
+- Never commit failing, skipped, or disabled tests.
 - **Commit messages:** short imperative subject, optionally `<Area>: <subject>` (for
   example `CLI:`, `Providers:`, `Render:`, `Tests:`, `Docs:`, `CI:`), plain text
   without emoji, then a body saying what changed and why.
