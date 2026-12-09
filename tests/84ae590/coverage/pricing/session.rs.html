@@ -1,0 +1,219 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>pricing/session.rs · agburn</title>
+<link rel="stylesheet" href="../../report.css">
+</head>
+<body class="source-page">
+<header class="page-header">
+<div class="site-heading"><h1 class="site-title">agburn</h1><span class="run">84ae590 · Organize integration tests by module</span></div>
+<nav class="tabs" aria-label="Report"><a href="../../index.html" aria-current="page">Coverage</a><a href="../../tests.html">Tests</a><a href="../../../index.html">History</a></nav>
+<p class="path">pricing/session.rs</p>
+<p class="totals"><span class="percent high">95.0%</span> 95 of 100 lines · 5 missed · 5 partly covered · <span class="percent medium">84.3%</span> 97 of 115 regions · 18 missed</p>
+</header>
+<main>
+<table class="source">
+<tbody>
+<tr id="L1" class="plain"><td class="number"><a href="#L1">1</a></td><td class="count"></td><td class="code"><code>use super::{cost_value, count_value, validate_numbers};</code></td></tr>
+<tr id="L2" class="plain"><td class="number"><a href="#L2">2</a></td><td class="count"></td><td class="code"><code>use crate::metadata::{Agent, SessionKey};</code></td></tr>
+<tr id="L3" class="plain"><td class="number"><a href="#L3">3</a></td><td class="count"></td><td class="code"><code>use crate::timestamps::{Timestamp, parse_timestamp};</code></td></tr>
+<tr id="L4" class="plain"><td class="number"><a href="#L4">4</a></td><td class="count"></td><td class="code"><code>use serde_json::{Map, Value};</code></td></tr>
+<tr id="L5" class="plain"><td class="number"><a href="#L5">5</a></td><td class="count"></td><td class="code"><code>use std::path::Path;</code></td></tr>
+<tr id="L6" class="plain"><td class="number"><a href="#L6">6</a></td><td class="count"></td><td class="code"><code></code></td></tr>
+<tr id="L7" class="plain"><td class="number"><a href="#L7">7</a></td><td class="count"></td><td class="code"><code>#[derive(Clone, Debug, PartialEq)]</code></td></tr>
+<tr id="L8" class="plain"><td class="number"><a href="#L8">8</a></td><td class="count"></td><td class="code"><code>pub struct PricedSession {</code></td></tr>
+<tr id="L9" class="plain"><td class="number"><a href="#L9">9</a></td><td class="count"></td><td class="code"><code>    pub key: SessionKey,</code></td></tr>
+<tr id="L10" class="plain"><td class="number"><a href="#L10">10</a></td><td class="count"></td><td class="code"><code>    pub cost: f64,</code></td></tr>
+<tr id="L11" class="plain"><td class="number"><a href="#L11">11</a></td><td class="count"></td><td class="code"><code>    pub input_tokens: u64,</code></td></tr>
+<tr id="L12" class="plain"><td class="number"><a href="#L12">12</a></td><td class="count"></td><td class="code"><code>    pub cache_tokens: u64,</code></td></tr>
+<tr id="L13" class="plain"><td class="number"><a href="#L13">13</a></td><td class="count"></td><td class="code"><code>    pub output_tokens: u64,</code></td></tr>
+<tr id="L14" class="plain"><td class="number"><a href="#L14">14</a></td><td class="count"></td><td class="code"><code>    pub started: Option&lt;Timestamp&gt;,</code></td></tr>
+<tr id="L15" class="plain"><td class="number"><a href="#L15">15</a></td><td class="count"></td><td class="code"><code>    pub updated: Option&lt;Timestamp&gt;,</code></td></tr>
+<tr id="L16" class="plain"><td class="number"><a href="#L16">16</a></td><td class="count"></td><td class="code"><code>}</code></td></tr>
+<tr id="L17" class="plain"><td class="number"><a href="#L17">17</a></td><td class="count"></td><td class="code"><code></code></td></tr>
+<tr id="L18" class="plain"><td class="number"><a href="#L18">18</a></td><td class="count"></td><td class="code"><code>/// Normalize the default unified ccusage schema, normally after `parse_sessions`.</code></td></tr>
+<tr id="L19" class="plain"><td class="number"><a href="#L19">19</a></td><td class="count"></td><td class="code"><code>/// Revalidate numeric fields for manually constructed maps; return indexed errors.</code></td></tr>
+<tr id="L20" class="plain"><td class="number"><a href="#L20">20</a></td><td class="count"></td><td class="code"><code>/// Missing agent means Claude; unsupported string agents are deliberately excluded.</code></td></tr>
+<tr id="L21" class="plain"><td class="number"><a href="#L21">21</a></td><td class="count"></td><td class="code"><code>/// IDs use first-present period/sessionId/id, extracting embedded UUID/agent-* IDs</code></td></tr>
+<tr id="L22" class="plain"><td class="number"><a href="#L22">22</a></td><td class="count"></td><td class="code"><code>/// or the path stem. Missing/blank/non-string IDs and non-string agents are errors.</code></td></tr>
+<tr id="L23" class="plain"><td class="number"><a href="#L23">23</a></td><td class="count"></td><td class="code"><code>/// Cost uses first-present totalCost/costUSD/cost; cache uses first-present</code></td></tr>
+<tr id="L24" class="plain"><td class="number"><a href="#L24">24</a></td><td class="count"></td><td class="code"><code>/// cacheReadTokens/cachedInputTokens. Zero wins over later aliases. Missing numbers</code></td></tr>
+<tr id="L25" class="plain"><td class="number"><a href="#L25">25</a></td><td class="count"></td><td class="code"><code>/// default to zero. Input includes cacheCreationTokens (checked u64 addition), cache</code></td></tr>
+<tr id="L26" class="plain"><td class="number"><a href="#L26">26</a></td><td class="count"></td><td class="code"><code>/// reads stay separate, and outputTokens already includes reasoning. Costs remain</code></td></tr>
+<tr id="L27" class="plain"><td class="number"><a href="#L27">27</a></td><td class="count"></td><td class="code"><code>/// unrounded. Activity timestamps extract `started` (top-level `firstActivity`, then</code></td></tr>
+<tr id="L28" class="plain"><td class="number"><a href="#L28">28</a></td><td class="count"></td><td class="code"><code>/// `metadata.firstActivity`) and `updated` (`metadata.lastActivity`, then top-level</code></td></tr>
+<tr id="L29" class="plain"><td class="number"><a href="#L29">29</a></td><td class="count"></td><td class="code"><code>/// `lastActivity`), returning `None` when absent, non-string or unparseable.</code></td></tr>
+<tr id="L30" class="plain"><td class="number"><a href="#L30">30</a></td><td class="count"></td><td class="code"><code>/// Preserve duplicate records and order for subsequent aggregation.</code></td></tr>
+<tr id="L31" class="covered"><td class="number"><a href="#L31">31</a></td><td class="count">5</td><td class="code"><code>pub fn normalize_unified_sessions(</code></td></tr>
+<tr id="L32" class="covered"><td class="number"><a href="#L32">32</a></td><td class="count">5</td><td class="code"><code>    sessions: &amp;[Map&lt;String, Value&gt;],</code></td></tr>
+<tr id="L33" class="covered"><td class="number"><a href="#L33">33</a></td><td class="count">5</td><td class="code"><code>) -&gt; Result&lt;Vec&lt;PricedSession&gt;, String&gt; {</code></td></tr>
+<tr id="L34" class="covered"><td class="number"><a href="#L34">34</a></td><td class="count">5</td><td class="code"><code>    normalize_sessions(sessions, None)</code></td></tr>
+<tr id="L35" class="covered"><td class="number"><a href="#L35">35</a></td><td class="count">5</td><td class="code"><code>}</code></td></tr>
+<tr id="L36" class="plain"><td class="number"><a href="#L36">36</a></td><td class="count"></td><td class="code"><code></code></td></tr>
+<tr id="L37" class="plain"><td class="number"><a href="#L37">37</a></td><td class="count"></td><td class="code"><code>/// Normalize a focused single-agent ccusage report (`ccusage &lt;agent&gt; session --json`).</code></td></tr>
+<tr id="L38" class="plain"><td class="number"><a href="#L38">38</a></td><td class="count"></td><td class="code"><code>///</code></td></tr>
+<tr id="L39" class="plain"><td class="number"><a href="#L39">39</a></td><td class="count"></td><td class="code"><code>/// Missing `agent` defaults to `agent` rather than `Agent::Claude`; rows with a</code></td></tr>
+<tr id="L40" class="plain"><td class="number"><a href="#L40">40</a></td><td class="count"></td><td class="code"><code>/// string `agent` for another agent are skipped, and non-string `agent` values</code></td></tr>
+<tr id="L41" class="plain"><td class="number"><a href="#L41">41</a></td><td class="count"></td><td class="code"><code>/// return an indexed error. All other field extraction matches `normalize_unified_sessions`.</code></td></tr>
+<tr id="L42" class="covered"><td class="number"><a href="#L42">42</a></td><td class="count">11</td><td class="code"><code>pub fn normalize_focused_sessions(</code></td></tr>
+<tr id="L43" class="covered"><td class="number"><a href="#L43">43</a></td><td class="count">11</td><td class="code"><code>    sessions: &amp;[Map&lt;String, Value&gt;],</code></td></tr>
+<tr id="L44" class="covered"><td class="number"><a href="#L44">44</a></td><td class="count">11</td><td class="code"><code>    agent: Agent,</code></td></tr>
+<tr id="L45" class="covered"><td class="number"><a href="#L45">45</a></td><td class="count">11</td><td class="code"><code>) -&gt; Result&lt;Vec&lt;PricedSession&gt;, String&gt; {</code></td></tr>
+<tr id="L46" class="covered"><td class="number"><a href="#L46">46</a></td><td class="count">11</td><td class="code"><code>    normalize_sessions(sessions, Some(agent))</code></td></tr>
+<tr id="L47" class="covered"><td class="number"><a href="#L47">47</a></td><td class="count">11</td><td class="code"><code>}</code></td></tr>
+<tr id="L48" class="plain"><td class="number"><a href="#L48">48</a></td><td class="count"></td><td class="code"><code></code></td></tr>
+<tr id="L49" class="covered"><td class="number"><a href="#L49">49</a></td><td class="count">2087</td><td class="code"><code>fn parse_agent(raw: &amp;str) -&gt; Option&lt;Agent&gt; {</code></td></tr>
+<tr id="L50" class="covered"><td class="number"><a href="#L50">50</a></td><td class="count">2087</td><td class="code"><code>    match raw.to_ascii_lowercase().as_str() {</code></td></tr>
+<tr id="L51" class="covered"><td class="number"><a href="#L51">51</a></td><td class="count">2062</td><td class="code"><code>        &quot;claude&quot; =&gt; Some(Agent::Claude),</code></td></tr>
+<tr id="L52" class="covered"><td class="number"><a href="#L52">52</a></td><td class="count">15</td><td class="code"><code>        &quot;codex&quot; =&gt; Some(Agent::Codex),</code></td></tr>
+<tr id="L53" class="covered"><td class="number"><a href="#L53">53</a></td><td class="count">7</td><td class="code"><code>        &quot;antigravity&quot; =&gt; Some(Agent::Antigravity),</code></td></tr>
+<tr id="L54" class="covered"><td class="number"><a href="#L54">54</a></td><td class="count">3</td><td class="code"><code>        _ =&gt; None,</code></td></tr>
+<tr id="L55" class="plain"><td class="number"><a href="#L55">55</a></td><td class="count"></td><td class="code"><code>    }</code></td></tr>
+<tr id="L56" class="covered"><td class="number"><a href="#L56">56</a></td><td class="count">2087</td><td class="code"><code>}</code></td></tr>
+<tr id="L57" class="plain"><td class="number"><a href="#L57">57</a></td><td class="count"></td><td class="code"><code></code></td></tr>
+<tr id="L58" class="covered"><td class="number"><a href="#L58">58</a></td><td class="count">16</td><td class="code"><code>fn normalize_sessions(</code></td></tr>
+<tr id="L59" class="covered"><td class="number"><a href="#L59">59</a></td><td class="count">16</td><td class="code"><code>    sessions: &amp;[Map&lt;String, Value&gt;],</code></td></tr>
+<tr id="L60" class="covered"><td class="number"><a href="#L60">60</a></td><td class="count">16</td><td class="code"><code>    focused_agent: Option&lt;Agent&gt;,</code></td></tr>
+<tr id="L61" class="covered"><td class="number"><a href="#L61">61</a></td><td class="count">16</td><td class="code"><code>) -&gt; Result&lt;Vec&lt;PricedSession&gt;, String&gt; {</code></td></tr>
+<tr id="L62" class="covered"><td class="number"><a href="#L62">62</a></td><td class="count">16</td><td class="code"><code>    let mut normalized = Vec::new();</code></td></tr>
+<tr id="L63" class="covered"><td class="number"><a href="#L63">63</a></td><td class="count">16</td><td class="code"><code>    for (index, session) in sessions.iter().enumerate() {</code></td></tr>
+<tr id="L64" class="missed"><td class="number"><a href="#L64">64</a></td><td class="count">0</td><td class="code"><code>        let error = |message| format!(&quot;invalid pricing session at index {index}: {message}&quot;);</code></td></tr>
+<tr id="L65" class="covered"><td class="number"><a href="#L65">65</a></td><td class="count">2094</td><td class="code"><code>        let agent = match session.get(&quot;agent&quot;) {</code></td></tr>
+<tr id="L66" class="covered"><td class="number"><a href="#L66">66</a></td><td class="count">7</td><td class="code"><code>            None =&gt; focused_agent.unwrap_or(Agent::Claude),</code></td></tr>
+<tr id="L67" class="covered"><td class="number"><a href="#L67">67</a></td><td class="count">2087</td><td class="code"><code>            Some(Value::String(raw)) =&gt; match parse_agent(raw) {</code></td></tr>
+<tr id="L68" class="covered"><td class="number"><a href="#L68">68</a></td><td class="count">2084</td><td class="code"><code>                Some(parsed) if focused_agent.is_none_or(|target| parsed == target) =&gt; parsed,</code></td></tr>
+<tr id="L69" class="covered"><td class="number"><a href="#L69">69</a></td><td class="count">7</td><td class="code"><code>                _ =&gt; continue,</code></td></tr>
+<tr id="L70" class="plain"><td class="number"><a href="#L70">70</a></td><td class="count"></td><td class="code"><code>            },</code></td></tr>
+<tr id="L71" class="missed"><td class="number"><a href="#L71">71</a></td><td class="count">0</td><td class="code"><code>            Some(_) =&gt; return Err(error(&quot;agent must be a string&quot;)),</code></td></tr>
+<tr id="L72" class="plain"><td class="number"><a href="#L72">72</a></td><td class="count"></td><td class="code"><code>        };</code></td></tr>
+<tr id="L73" class="covered"><td class="number"><a href="#L73">73</a></td><td class="count">2087</td><td class="code"><code>        let id = [&quot;period&quot;, &quot;sessionId&quot;, &quot;id&quot;]</code></td></tr>
+<tr id="L74" class="covered"><td class="number"><a href="#L74">74</a></td><td class="count">2087</td><td class="code"><code>            .iter()</code></td></tr>
+<tr id="L75" class="covered"><td class="number"><a href="#L75">75</a></td><td class="count">4174</td><td class="code"><code>            .find_map(|field| session.get(*field))</code></td></tr>
+<tr id="L76" class="covered"><td class="number"><a href="#L76">76</a></td><td class="count">2087</td><td class="code"><code>            .and_then(Value::as_str)</code></td></tr>
+<tr id="L77" class="covered"><td class="number"><a href="#L77">77</a></td><td class="count">2087</td><td class="code"><code>            .and_then(session_id)</code></td></tr>
+<tr id="L78" class="missed"><td class="number"><a href="#L78">78</a></td><td class="count">0</td><td class="code"><code>            .ok_or_else(|| error(&quot;session ID (period/sessionId/id) must be a nonblank string&quot;))?;</code></td></tr>
+<tr id="L79" class="partly"><td class="number"><a href="#L79">79</a></td><td class="count">2087</td><td class="code"><code>        validate_numbers(session, index)<span class="unrun">?</span>;</code></td></tr>
+<tr id="L80" class="covered"><td class="number"><a href="#L80">80</a></td><td class="count">6261</td><td class="code"><code>        let count = |field| session.get(field).and_then(count_value).unwrap_or(0);</code></td></tr>
+<tr id="L81" class="covered"><td class="number"><a href="#L81">81</a></td><td class="count">2087</td><td class="code"><code>        let input_tokens = count(&quot;inputTokens&quot;)</code></td></tr>
+<tr id="L82" class="covered"><td class="number"><a href="#L82">82</a></td><td class="count">2087</td><td class="code"><code>            .checked_add(count(&quot;cacheCreationTokens&quot;))</code></td></tr>
+<tr id="L83" class="missed"><td class="number"><a href="#L83">83</a></td><td class="count">0</td><td class="code"><code>            .ok_or_else(|| error(&quot;inputTokens + cacheCreationTokens exceeds u64&quot;))?;</code></td></tr>
+<tr id="L84" class="covered"><td class="number"><a href="#L84">84</a></td><td class="count">2087</td><td class="code"><code>        let extra = session.get(&quot;metadata&quot;).and_then(Value::as_object);</code></td></tr>
+<tr id="L85" class="covered"><td class="number"><a href="#L85">85</a></td><td class="count">2087</td><td class="code"><code>        let started = extract_timestamp(</code></td></tr>
+<tr id="L86" class="covered"><td class="number"><a href="#L86">86</a></td><td class="count">2087</td><td class="code"><code>            session.get(&quot;firstActivity&quot;),</code></td></tr>
+<tr id="L87" class="partly"><td class="number"><a href="#L87">87</a></td><td class="count">2087</td><td class="code"><code>            extra.and_then(|map| <span class="unrun">map</span>.get(<span class="unrun">&quot;firstActivity&quot;</span>)),</code></td></tr>
+<tr id="L88" class="plain"><td class="number"><a href="#L88">88</a></td><td class="count"></td><td class="code"><code>        );</code></td></tr>
+<tr id="L89" class="covered"><td class="number"><a href="#L89">89</a></td><td class="count">2087</td><td class="code"><code>        let updated = extract_timestamp(</code></td></tr>
+<tr id="L90" class="partly"><td class="number"><a href="#L90">90</a></td><td class="count">2087</td><td class="code"><code>            extra.and_then(|map| <span class="unrun">map</span>.get(<span class="unrun">&quot;lastActivity&quot;</span>)),</code></td></tr>
+<tr id="L91" class="covered"><td class="number"><a href="#L91">91</a></td><td class="count">2087</td><td class="code"><code>            session.get(&quot;lastActivity&quot;),</code></td></tr>
+<tr id="L92" class="plain"><td class="number"><a href="#L92">92</a></td><td class="count"></td><td class="code"><code>        );</code></td></tr>
+<tr id="L93" class="covered"><td class="number"><a href="#L93">93</a></td><td class="count">2087</td><td class="code"><code>        normalized.push(PricedSession {</code></td></tr>
+<tr id="L94" class="covered"><td class="number"><a href="#L94">94</a></td><td class="count">2087</td><td class="code"><code>            key: SessionKey { agent, id },</code></td></tr>
+<tr id="L95" class="covered"><td class="number"><a href="#L95">95</a></td><td class="count">2087</td><td class="code"><code>            cost: [&quot;totalCost&quot;, &quot;costUSD&quot;, &quot;cost&quot;]</code></td></tr>
+<tr id="L96" class="covered"><td class="number"><a href="#L96">96</a></td><td class="count">2087</td><td class="code"><code>                .iter()</code></td></tr>
+<tr id="L97" class="covered"><td class="number"><a href="#L97">97</a></td><td class="count">2103</td><td class="code"><code>                .find_map(|field| session.get(*field))</code></td></tr>
+<tr id="L98" class="covered"><td class="number"><a href="#L98">98</a></td><td class="count">2087</td><td class="code"><code>                .and_then(cost_value)</code></td></tr>
+<tr id="L99" class="covered"><td class="number"><a href="#L99">99</a></td><td class="count">2087</td><td class="code"><code>                .unwrap_or(0.0),</code></td></tr>
+<tr id="L100" class="covered"><td class="number"><a href="#L100">100</a></td><td class="count">2087</td><td class="code"><code>            input_tokens,</code></td></tr>
+<tr id="L101" class="covered"><td class="number"><a href="#L101">101</a></td><td class="count">2087</td><td class="code"><code>            cache_tokens: [&quot;cacheReadTokens&quot;, &quot;cachedInputTokens&quot;]</code></td></tr>
+<tr id="L102" class="covered"><td class="number"><a href="#L102">102</a></td><td class="count">2087</td><td class="code"><code>                .iter()</code></td></tr>
+<tr id="L103" class="covered"><td class="number"><a href="#L103">103</a></td><td class="count">4157</td><td class="code"><code>                .find_map(|field| session.get(*field))</code></td></tr>
+<tr id="L104" class="covered"><td class="number"><a href="#L104">104</a></td><td class="count">2087</td><td class="code"><code>                .and_then(count_value)</code></td></tr>
+<tr id="L105" class="covered"><td class="number"><a href="#L105">105</a></td><td class="count">2087</td><td class="code"><code>                .unwrap_or(0),</code></td></tr>
+<tr id="L106" class="covered"><td class="number"><a href="#L106">106</a></td><td class="count">2087</td><td class="code"><code>            output_tokens: count(&quot;outputTokens&quot;),</code></td></tr>
+<tr id="L107" class="covered"><td class="number"><a href="#L107">107</a></td><td class="count">2087</td><td class="code"><code>            started,</code></td></tr>
+<tr id="L108" class="covered"><td class="number"><a href="#L108">108</a></td><td class="count">2087</td><td class="code"><code>            updated,</code></td></tr>
+<tr id="L109" class="plain"><td class="number"><a href="#L109">109</a></td><td class="count"></td><td class="code"><code>        });</code></td></tr>
+<tr id="L110" class="plain"><td class="number"><a href="#L110">110</a></td><td class="count"></td><td class="code"><code>    }</code></td></tr>
+<tr id="L111" class="covered"><td class="number"><a href="#L111">111</a></td><td class="count">16</td><td class="code"><code>    Ok(normalized)</code></td></tr>
+<tr id="L112" class="covered"><td class="number"><a href="#L112">112</a></td><td class="count">16</td><td class="code"><code>}</code></td></tr>
+<tr id="L113" class="plain"><td class="number"><a href="#L113">113</a></td><td class="count"></td><td class="code"><code></code></td></tr>
+<tr id="L114" class="covered"><td class="number"><a href="#L114">114</a></td><td class="count">4174</td><td class="code"><code>fn extract_timestamp(primary: Option&lt;&amp;Value&gt;, fallback: Option&lt;&amp;Value&gt;) -&gt; Option&lt;Timestamp&gt; {</code></td></tr>
+<tr id="L115" class="covered"><td class="number"><a href="#L115">115</a></td><td class="count">4174</td><td class="code"><code>    [primary, fallback]</code></td></tr>
+<tr id="L116" class="covered"><td class="number"><a href="#L116">116</a></td><td class="count">4174</td><td class="code"><code>        .into_iter()</code></td></tr>
+<tr id="L117" class="covered"><td class="number"><a href="#L117">117</a></td><td class="count">4174</td><td class="code"><code>        .flatten()</code></td></tr>
+<tr id="L118" class="covered"><td class="number"><a href="#L118">118</a></td><td class="count">4174</td><td class="code"><code>        .filter_map(Value::as_str)</code></td></tr>
+<tr id="L119" class="covered"><td class="number"><a href="#L119">119</a></td><td class="count">4174</td><td class="code"><code>        .find_map(parse_timestamp)</code></td></tr>
+<tr id="L120" class="covered"><td class="number"><a href="#L120">120</a></td><td class="count">4174</td><td class="code"><code>}</code></td></tr>
+<tr id="L121" class="plain"><td class="number"><a href="#L121">121</a></td><td class="count"></td><td class="code"><code></code></td></tr>
+<tr id="L122" class="covered"><td class="number"><a href="#L122">122</a></td><td class="count">2087</td><td class="code"><code>fn session_id(raw: &amp;str) -&gt; Option&lt;String&gt; {</code></td></tr>
+<tr id="L123" class="plain"><td class="number"><a href="#L123">123</a></td><td class="count"></td><td class="code"><code>    const UUID_LENGTH: usize = 36;</code></td></tr>
+<tr id="L124" class="covered"><td class="number"><a href="#L124">124</a></td><td class="count">2087</td><td class="code"><code>    let raw = raw.trim();</code></td></tr>
+<tr id="L125" class="covered"><td class="number"><a href="#L125">125</a></td><td class="count">2087</td><td class="code"><code>    for (offset, _) in raw.char_indices() {</code></td></tr>
+<tr id="L126" class="covered"><td class="number"><a href="#L126">126</a></td><td class="count">9229</td><td class="code"><code>        let tail = &amp;raw[offset..];</code></td></tr>
+<tr id="L127" class="covered"><td class="number"><a href="#L127">127</a></td><td class="count">9229</td><td class="code"><code>        if let Some(uuid) = tail.get(..UUID_LENGTH)</code></td></tr>
+<tr id="L128" class="covered"><td class="number"><a href="#L128">128</a></td><td class="count">612</td><td class="code"><code>            &amp;&amp; uuid.bytes().enumerate().all(|(index, byte)| {</code></td></tr>
+<tr id="L129" class="covered"><td class="number"><a href="#L129">129</a></td><td class="count">612</td><td class="code"><code>                if [8, 13, 18, 23].contains(&amp;index) {</code></td></tr>
+<tr id="L130" class="covered"><td class="number"><a href="#L130">130</a></td><td class="count">68</td><td class="code"><code>                    byte == b'-'</code></td></tr>
+<tr id="L131" class="plain"><td class="number"><a href="#L131">131</a></td><td class="count"></td><td class="code"><code>                } else {</code></td></tr>
+<tr id="L132" class="covered"><td class="number"><a href="#L132">132</a></td><td class="count">544</td><td class="code"><code>                    byte.is_ascii_digit() || (b'a'..=b'f').contains(&amp;byte)</code></td></tr>
+<tr id="L133" class="plain"><td class="number"><a href="#L133">133</a></td><td class="count"></td><td class="code"><code>                }</code></td></tr>
+<tr id="L134" class="covered"><td class="number"><a href="#L134">134</a></td><td class="count">612</td><td class="code"><code>            })</code></td></tr>
+<tr id="L135" class="plain"><td class="number"><a href="#L135">135</a></td><td class="count"></td><td class="code"><code>        {</code></td></tr>
+<tr id="L136" class="covered"><td class="number"><a href="#L136">136</a></td><td class="count">17</td><td class="code"><code>            return Some(uuid.to_owned());</code></td></tr>
+<tr id="L137" class="covered"><td class="number"><a href="#L137">137</a></td><td class="count">9212</td><td class="code"><code>        }</code></td></tr>
+<tr id="L138" class="covered"><td class="number"><a href="#L138">138</a></td><td class="count">9212</td><td class="code"><code>        if let Some(suffix) = tail.strip_prefix(&quot;agent-&quot;) {</code></td></tr>
+<tr id="L139" class="covered"><td class="number"><a href="#L139">139</a></td><td class="count">4</td><td class="code"><code>            let length = suffix</code></td></tr>
+<tr id="L140" class="covered"><td class="number"><a href="#L140">140</a></td><td class="count">4</td><td class="code"><code>                .bytes()</code></td></tr>
+<tr id="L141" class="covered"><td class="number"><a href="#L141">141</a></td><td class="count">25</td><td class="code"><code>                .take_while(|byte| byte.is_ascii_alphanumeric() || b&quot;_-&quot;.contains(byte))</code></td></tr>
+<tr id="L142" class="plain"><td class="number"><a href="#L142">142</a></td><td class="count"></td><td class="code"><code>                .count();</code></td></tr>
+<tr id="L143" class="covered"><td class="number"><a href="#L143">143</a></td><td class="count">4</td><td class="code"><code>            if length &gt; 0 {</code></td></tr>
+<tr id="L144" class="covered"><td class="number"><a href="#L144">144</a></td><td class="count">4</td><td class="code"><code>                return Some(tail[..&quot;agent-&quot;.len() + length].to_owned());</code></td></tr>
+<tr id="L145" class="missed"><td class="number"><a href="#L145">145</a></td><td class="count">0</td><td class="code"><code>            }</code></td></tr>
+<tr id="L146" class="covered"><td class="number"><a href="#L146">146</a></td><td class="count">9208</td><td class="code"><code>        }</code></td></tr>
+<tr id="L147" class="plain"><td class="number"><a href="#L147">147</a></td><td class="count"></td><td class="code"><code>    }</code></td></tr>
+<tr id="L148" class="partly"><td class="number"><a href="#L148">148</a></td><td class="count">2066</td><td class="code"><code>    let basename = raw.rsplit(['/', '\\']).next()<span class="unrun">?</span>;</code></td></tr>
+<tr id="L149" class="covered"><td class="number"><a href="#L149">149</a></td><td class="count">2066</td><td class="code"><code>    Path::new(basename)</code></td></tr>
+<tr id="L150" class="partly"><td class="number"><a href="#L150">150</a></td><td class="count">2066</td><td class="code"><code>        .file_stem()<span class="unrun">?</span></code></td></tr>
+<tr id="L151" class="plain"><td class="number"><a href="#L151">151</a></td><td class="count"></td><td class="code"><code>        .to_str()</code></td></tr>
+<tr id="L152" class="covered"><td class="number"><a href="#L152">152</a></td><td class="count">2066</td><td class="code"><code>        .filter(|id| !id.trim().is_empty())</code></td></tr>
+<tr id="L153" class="covered"><td class="number"><a href="#L153">153</a></td><td class="count">2066</td><td class="code"><code>        .map(str::to_owned)</code></td></tr>
+<tr id="L154" class="covered"><td class="number"><a href="#L154">154</a></td><td class="count">2087</td><td class="code"><code>}</code></td></tr>
+</tbody>
+</table>
+</main>
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title></title>
+<link rel="stylesheet" href="">
+</head>
+<body class="">
+<header class="page-header">
+
+</header>
+<main>
+<nav class="minimap" aria-label="Missed lines"><a class="mark missed" href="#L64" style="top: 40.91%; height: 0.65%"></a><a class="mark missed" href="#L71" style="top: 45.45%; height: 0.65%"></a><a class="mark missed" href="#L78" style="top: 50.00%; height: 1.30%"></a><a class="mark missed" href="#L83" style="top: 53.25%; height: 0.65%"></a><a class="mark partly" href="#L87" style="top: 55.84%; height: 0.65%"></a><a class="mark partly" href="#L90" style="top: 57.79%; height: 0.65%"></a><a class="mark missed" href="#L145" style="top: 93.51%; height: 0.65%"></a><a class="mark partly" href="#L148" style="top: 95.45%; height: 0.65%"></a><a class="mark partly" href="#L150" style="top: 96.75%; height: 0.65%"></a></nav>
+</main>
+</body>
+</html>
+
+<script>(() => {
+  const header = document.querySelector(".page-header");
+  const measureHeader = () =>
+    document.documentElement.style.setProperty("--header-height", header.offsetHeight + "px");
+  measureHeader();
+  addEventListener("resize", measureHeader);
+  if (location.hash) document.querySelector(location.hash)?.scrollIntoView();
+  const isMiss = row => row && (row.classList.contains("missed") || row.classList.contains("partly"));
+  const runs = [...document.querySelectorAll("tr.missed, tr.partly")]
+    .filter(row => !isMiss(row.previousElementSibling));
+  document.addEventListener("keydown", event => {
+    if (event.metaKey || event.ctrlKey || event.altKey || (event.key !== "n" && event.key !== "p")) return;
+    // Rows land a little below the sticky header, and "next" means below that spot,
+    // so pressing n again moves on instead of finding the same row.
+    const spot = header.getBoundingClientRect().bottom + 24;
+    const target = event.key === "n"
+      ? runs.find(row => row.getBoundingClientRect().top > spot + 2)
+      : runs.findLast(row => row.getBoundingClientRect().top < spot - 2);
+    if (!target) return;
+    event.preventDefault();
+    window.scrollBy(0, target.getBoundingClientRect().top - spot);
+    history.replaceState(null, "", "#" + target.id);
+  });
+})();</script>
+</body>
+</html>
