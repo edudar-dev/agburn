@@ -1,0 +1,162 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>timestamps.rs · agburn</title>
+<link rel="stylesheet" href="../report.css">
+</head>
+<body class="source-page">
+<header class="page-header">
+<div class="site-heading"><h1 class="site-title">agburn</h1><span class="run">45f4247 · Organize integration tests by module</span></div>
+<nav class="tabs" aria-label="Report"><a href="../index.html" aria-current="page">Coverage</a><a href="../tests.html">Tests</a><a href="../../index.html">History</a></nav>
+<p class="path">timestamps.rs</p>
+<p class="totals"><span class="percent high">98.6%</span> 73 of 74 lines · 1 missed · 7 partly covered · <span class="percent high">91.7%</span> 111 of 121 regions · 10 missed</p>
+</header>
+<main>
+<table class="source">
+<tbody>
+<tr id="L1" class="plain"><td class="number"><a href="#L1">1</a></td><td class="count"></td><td class="code"><code>use chrono::{DateTime, FixedOffset, NaiveDate, NaiveTime, TimeZone, Timelike};</code></td></tr>
+<tr id="L2" class="plain"><td class="number"><a href="#L2">2</a></td><td class="count"></td><td class="code"><code></code></td></tr>
+<tr id="L3" class="plain"><td class="number"><a href="#L3">3</a></td><td class="count"></td><td class="code"><code>pub type Timestamp = DateTime&lt;FixedOffset&gt;;</code></td></tr>
+<tr id="L4" class="plain"><td class="number"><a href="#L4">4</a></td><td class="count"></td><td class="code"><code></code></td></tr>
+<tr id="L5" class="plain"><td class="number"><a href="#L5">5</a></td><td class="count"></td><td class="code"><code>const MICROSECOND_DIGITS: usize = 6;</code></td></tr>
+<tr id="L6" class="plain"><td class="number"><a href="#L6">6</a></td><td class="count"></td><td class="code"><code>const FIRST_CALENDAR_YEAR: i32 = 1;</code></td></tr>
+<tr id="L7" class="plain"><td class="number"><a href="#L7">7</a></td><td class="count"></td><td class="code"><code>const CALENDAR_DATE_LENGTH: usize = 10;</code></td></tr>
+<tr id="L8" class="plain"><td class="number"><a href="#L8">8</a></td><td class="count"></td><td class="code"><code></code></td></tr>
+<tr id="L9" class="plain"><td class="number"><a href="#L9">9</a></td><td class="count"></td><td class="code"><code>/// Parse provider ISO calendar timestamps, preserving explicit offsets or using UTC.</code></td></tr>
+<tr id="L10" class="plain"><td class="number"><a href="#L10">10</a></td><td class="count"></td><td class="code"><code>///</code></td></tr>
+<tr id="L11" class="plain"><td class="number"><a href="#L11">11</a></td><td class="count"></td><td class="code"><code>/// Accepts date-only values and hour, minute or second precision with `T` or space</code></td></tr>
+<tr id="L12" class="plain"><td class="number"><a href="#L12">12</a></td><td class="count"></td><td class="code"><code>/// separators. Fractions are truncated/padded to microseconds. Invalid values return</code></td></tr>
+<tr id="L13" class="plain"><td class="number"><a href="#L13">13</a></td><td class="count"></td><td class="code"><code>/// `None`; callers handle absent values and non-string records before parsing.</code></td></tr>
+<tr id="L14" class="plain"><td class="number"><a href="#L14">14</a></td><td class="count"></td><td class="code"><code>/// Numeric offsets use `+/-HH:MM[:SS]`; fractional offsets are unsupported.</code></td></tr>
+<tr id="L15" class="covered"><td class="number"><a href="#L15">15</a></td><td class="count">208</td><td class="code"><code>pub fn parse_timestamp(value: &amp;str) -&gt; Option&lt;DateTime&lt;FixedOffset&gt;&gt; {</code></td></tr>
+<tr id="L16" class="covered"><td class="number"><a href="#L16">16</a></td><td class="count">208</td><td class="code"><code>    let value = value.trim();</code></td></tr>
+<tr id="L17" class="covered"><td class="number"><a href="#L17">17</a></td><td class="count">208</td><td class="code"><code>    if !value.is_ascii() || value.len() &lt; CALENDAR_DATE_LENGTH {</code></td></tr>
+<tr id="L18" class="covered"><td class="number"><a href="#L18">18</a></td><td class="count">9</td><td class="code"><code>        return None;</code></td></tr>
+<tr id="L19" class="covered"><td class="number"><a href="#L19">19</a></td><td class="count">199</td><td class="code"><code>    }</code></td></tr>
+<tr id="L20" class="covered"><td class="number"><a href="#L20">20</a></td><td class="count">199</td><td class="code"><code>    let date = parse_date(&amp;value[..CALENDAR_DATE_LENGTH])?;</code></td></tr>
+<tr id="L21" class="covered"><td class="number"><a href="#L21">21</a></td><td class="count">192</td><td class="code"><code>    let midnight = NaiveTime::MIN;</code></td></tr>
+<tr id="L22" class="partly"><td class="number"><a href="#L22">22</a></td><td class="count">192</td><td class="code"><code>    let utc = FixedOffset::east_opt(0)<span class="unrun">?</span>;</code></td></tr>
+<tr id="L23" class="covered"><td class="number"><a href="#L23">23</a></td><td class="count">192</td><td class="code"><code>    if value.len() == CALENDAR_DATE_LENGTH {</code></td></tr>
+<tr id="L24" class="covered"><td class="number"><a href="#L24">24</a></td><td class="count">3</td><td class="code"><code>        return utc.from_local_datetime(&amp;date.and_time(midnight)).single();</code></td></tr>
+<tr id="L25" class="covered"><td class="number"><a href="#L25">25</a></td><td class="count">189</td><td class="code"><code>    }</code></td></tr>
+<tr id="L26" class="covered"><td class="number"><a href="#L26">26</a></td><td class="count">189</td><td class="code"><code>    if !matches!(value.as_bytes()[CALENDAR_DATE_LENGTH], b'T' | b' ') {</code></td></tr>
+<tr id="L27" class="covered"><td class="number"><a href="#L27">27</a></td><td class="count">1</td><td class="code"><code>        return None;</code></td></tr>
+<tr id="L28" class="covered"><td class="number"><a href="#L28">28</a></td><td class="count">188</td><td class="code"><code>    }</code></td></tr>
+<tr id="L29" class="covered"><td class="number"><a href="#L29">29</a></td><td class="count">188</td><td class="code"><code>    let time_and_offset = &amp;value[CALENDAR_DATE_LENGTH + 1..];</code></td></tr>
+<tr id="L30" class="covered"><td class="number"><a href="#L30">30</a></td><td class="count">188</td><td class="code"><code>    let (time, offset) = if let Some(time) = time_and_offset.strip_suffix('Z') {</code></td></tr>
+<tr id="L31" class="covered"><td class="number"><a href="#L31">31</a></td><td class="count">135</td><td class="code"><code>        (time, utc)</code></td></tr>
+<tr id="L32" class="covered"><td class="number"><a href="#L32">32</a></td><td class="count">53</td><td class="code"><code>    } else if let Some(index) = time_and_offset.find(['+', '-']) {</code></td></tr>
+<tr id="L33" class="covered"><td class="number"><a href="#L33">33</a></td><td class="count">44</td><td class="code"><code>        let (time, offset) = time_and_offset.split_at(index);</code></td></tr>
+<tr id="L34" class="covered"><td class="number"><a href="#L34">34</a></td><td class="count">44</td><td class="code"><code>        (time, parse_offset(offset)?)</code></td></tr>
+<tr id="L35" class="plain"><td class="number"><a href="#L35">35</a></td><td class="count"></td><td class="code"><code>    } else {</code></td></tr>
+<tr id="L36" class="covered"><td class="number"><a href="#L36">36</a></td><td class="count">9</td><td class="code"><code>        (time_and_offset, utc)</code></td></tr>
+<tr id="L37" class="plain"><td class="number"><a href="#L37">37</a></td><td class="count"></td><td class="code"><code>    };</code></td></tr>
+<tr id="L38" class="covered"><td class="number"><a href="#L38">38</a></td><td class="count">182</td><td class="code"><code>    offset</code></td></tr>
+<tr id="L39" class="covered"><td class="number"><a href="#L39">39</a></td><td class="count">182</td><td class="code"><code>        .from_local_datetime(&amp;date.and_time(parse_time(time)?))</code></td></tr>
+<tr id="L40" class="plain"><td class="number"><a href="#L40">40</a></td><td class="count"></td><td class="code"><code>        .single()</code></td></tr>
+<tr id="L41" class="covered"><td class="number"><a href="#L41">41</a></td><td class="count">208</td><td class="code"><code>}</code></td></tr>
+<tr id="L42" class="plain"><td class="number"><a href="#L42">42</a></td><td class="count"></td><td class="code"><code></code></td></tr>
+<tr id="L43" class="covered"><td class="number"><a href="#L43">43</a></td><td class="count">199</td><td class="code"><code>fn parse_date(value: &amp;str) -&gt; Option&lt;NaiveDate&gt; {</code></td></tr>
+<tr id="L44" class="covered"><td class="number"><a href="#L44">44</a></td><td class="count">199</td><td class="code"><code>    let mut parts = value.split('-');</code></td></tr>
+<tr id="L45" class="partly"><td class="number"><a href="#L45">45</a></td><td class="count">199</td><td class="code"><code>    let year = parse_digits(parts.next()<span class="unrun">?</span>, 4)? as i32;</code></td></tr>
+<tr id="L46" class="partly"><td class="number"><a href="#L46">46</a></td><td class="count">198</td><td class="code"><code>    let month = parse_digits(parts.next()<span class="unrun">?</span>, 2)<span class="unrun">?</span>;</code></td></tr>
+<tr id="L47" class="partly"><td class="number"><a href="#L47">47</a></td><td class="count">198</td><td class="code"><code>    let day = parse_digits(parts.next()<span class="unrun">?</span>, 2)<span class="unrun">?</span>;</code></td></tr>
+<tr id="L48" class="covered"><td class="number"><a href="#L48">48</a></td><td class="count">198</td><td class="code"><code>    if year &lt; FIRST_CALENDAR_YEAR || parts.next().is_some() {</code></td></tr>
+<tr id="L49" class="covered"><td class="number"><a href="#L49">49</a></td><td class="count">1</td><td class="code"><code>        return None;</code></td></tr>
+<tr id="L50" class="covered"><td class="number"><a href="#L50">50</a></td><td class="count">197</td><td class="code"><code>    }</code></td></tr>
+<tr id="L51" class="covered"><td class="number"><a href="#L51">51</a></td><td class="count">197</td><td class="code"><code>    NaiveDate::from_ymd_opt(year, month, day)</code></td></tr>
+<tr id="L52" class="covered"><td class="number"><a href="#L52">52</a></td><td class="count">199</td><td class="code"><code>}</code></td></tr>
+<tr id="L53" class="plain"><td class="number"><a href="#L53">53</a></td><td class="count"></td><td class="code"><code></code></td></tr>
+<tr id="L54" class="covered"><td class="number"><a href="#L54">54</a></td><td class="count">223</td><td class="code"><code>fn parse_time(value: &amp;str) -&gt; Option&lt;NaiveTime&gt; {</code></td></tr>
+<tr id="L55" class="covered"><td class="number"><a href="#L55">55</a></td><td class="count">223</td><td class="code"><code>    let (clock, fraction) = value.split_once('.').unwrap_or((value, &quot;0&quot;));</code></td></tr>
+<tr id="L56" class="covered"><td class="number"><a href="#L56">56</a></td><td class="count">282</td><td class="code"><code>    if fraction.is_empty() || !fraction.bytes().all(|byte| byte.is_ascii_digit()) {</code></td></tr>
+<tr id="L57" class="covered"><td class="number"><a href="#L57">57</a></td><td class="count">2</td><td class="code"><code>        return None;</code></td></tr>
+<tr id="L58" class="covered"><td class="number"><a href="#L58">58</a></td><td class="count">221</td><td class="code"><code>    }</code></td></tr>
+<tr id="L59" class="covered"><td class="number"><a href="#L59">59</a></td><td class="count">221</td><td class="code"><code>    let mut parts = clock.split(':');</code></td></tr>
+<tr id="L60" class="partly"><td class="number"><a href="#L60">60</a></td><td class="count">221</td><td class="code"><code>    let hour = parse_digits(parts.next()<span class="unrun">?</span>, 2)?;</code></td></tr>
+<tr id="L61" class="covered"><td class="number"><a href="#L61">61</a></td><td class="count">219</td><td class="code"><code>    let minute = parts</code></td></tr>
+<tr id="L62" class="covered"><td class="number"><a href="#L62">62</a></td><td class="count">219</td><td class="code"><code>        .next()</code></td></tr>
+<tr id="L63" class="covered"><td class="number"><a href="#L63">63</a></td><td class="count">217</td><td class="code"><code>        .map(|part| parse_digits(part, 2))</code></td></tr>
+<tr id="L64" class="partly"><td class="number"><a href="#L64">64</a></td><td class="count">219</td><td class="code"><code>        .unwrap_or(Some(0))<span class="unrun">?</span>;</code></td></tr>
+<tr id="L65" class="covered"><td class="number"><a href="#L65">65</a></td><td class="count">219</td><td class="code"><code>    let second = parts</code></td></tr>
+<tr id="L66" class="covered"><td class="number"><a href="#L66">66</a></td><td class="count">219</td><td class="code"><code>        .next()</code></td></tr>
+<tr id="L67" class="covered"><td class="number"><a href="#L67">67</a></td><td class="count">145</td><td class="code"><code>        .map(|part| parse_digits(part, 2))</code></td></tr>
+<tr id="L68" class="covered"><td class="number"><a href="#L68">68</a></td><td class="count">219</td><td class="code"><code>        .unwrap_or(Some(0))?;</code></td></tr>
+<tr id="L69" class="covered"><td class="number"><a href="#L69">69</a></td><td class="count">216</td><td class="code"><code>    if parts.next().is_some() {</code></td></tr>
+<tr id="L70" class="missed"><td class="number"><a href="#L70">70</a></td><td class="count">0</td><td class="code"><code>        return None;</code></td></tr>
+<tr id="L71" class="covered"><td class="number"><a href="#L71">71</a></td><td class="count">216</td><td class="code"><code>    }</code></td></tr>
+<tr id="L72" class="covered"><td class="number"><a href="#L72">72</a></td><td class="count">216</td><td class="code"><code>    let kept_digits = fraction.len().min(MICROSECOND_DIGITS);</code></td></tr>
+<tr id="L73" class="partly"><td class="number"><a href="#L73">73</a></td><td class="count">216</td><td class="code"><code>    let micros = fraction[..kept_digits].parse::&lt;u32&gt;().ok()<span class="unrun">?</span></code></td></tr>
+<tr id="L74" class="covered"><td class="number"><a href="#L74">74</a></td><td class="count">216</td><td class="code"><code>        * 10_u32.pow((MICROSECOND_DIGITS - kept_digits) as u32);</code></td></tr>
+<tr id="L75" class="covered"><td class="number"><a href="#L75">75</a></td><td class="count">216</td><td class="code"><code>    NaiveTime::from_hms_micro_opt(hour, minute, second, micros)</code></td></tr>
+<tr id="L76" class="covered"><td class="number"><a href="#L76">76</a></td><td class="count">223</td><td class="code"><code>}</code></td></tr>
+<tr id="L77" class="plain"><td class="number"><a href="#L77">77</a></td><td class="count"></td><td class="code"><code></code></td></tr>
+<tr id="L78" class="covered"><td class="number"><a href="#L78">78</a></td><td class="count">44</td><td class="code"><code>fn parse_offset(value: &amp;str) -&gt; Option&lt;FixedOffset&gt; {</code></td></tr>
+<tr id="L79" class="covered"><td class="number"><a href="#L79">79</a></td><td class="count">44</td><td class="code"><code>    let clock = &amp;value[1..];</code></td></tr>
+<tr id="L80" class="covered"><td class="number"><a href="#L80">80</a></td><td class="count">44</td><td class="code"><code>    if !matches!(clock.len(), 5 | 8) || clock.contains('.') {</code></td></tr>
+<tr id="L81" class="covered"><td class="number"><a href="#L81">81</a></td><td class="count">3</td><td class="code"><code>        return None;</code></td></tr>
+<tr id="L82" class="covered"><td class="number"><a href="#L82">82</a></td><td class="count">41</td><td class="code"><code>    }</code></td></tr>
+<tr id="L83" class="covered"><td class="number"><a href="#L83">83</a></td><td class="count">41</td><td class="code"><code>    let seconds = parse_time(clock)?.num_seconds_from_midnight() as i32;</code></td></tr>
+<tr id="L84" class="covered"><td class="number"><a href="#L84">84</a></td><td class="count">38</td><td class="code"><code>    let signed_seconds = if value.starts_with('-') {</code></td></tr>
+<tr id="L85" class="covered"><td class="number"><a href="#L85">85</a></td><td class="count">9</td><td class="code"><code>        -seconds</code></td></tr>
+<tr id="L86" class="plain"><td class="number"><a href="#L86">86</a></td><td class="count"></td><td class="code"><code>    } else {</code></td></tr>
+<tr id="L87" class="covered"><td class="number"><a href="#L87">87</a></td><td class="count">29</td><td class="code"><code>        seconds</code></td></tr>
+<tr id="L88" class="plain"><td class="number"><a href="#L88">88</a></td><td class="count"></td><td class="code"><code>    };</code></td></tr>
+<tr id="L89" class="covered"><td class="number"><a href="#L89">89</a></td><td class="count">38</td><td class="code"><code>    FixedOffset::east_opt(signed_seconds)</code></td></tr>
+<tr id="L90" class="covered"><td class="number"><a href="#L90">90</a></td><td class="count">44</td><td class="code"><code>}</code></td></tr>
+<tr id="L91" class="plain"><td class="number"><a href="#L91">91</a></td><td class="count"></td><td class="code"><code></code></td></tr>
+<tr id="L92" class="covered"><td class="number"><a href="#L92">92</a></td><td class="count">1178</td><td class="code"><code>fn parse_digits(value: &amp;str, width: usize) -&gt; Option&lt;u32&gt; {</code></td></tr>
+<tr id="L93" class="covered"><td class="number"><a href="#L93">93</a></td><td class="count">2740</td><td class="code"><code>    if value.len() != width || !value.bytes().all(|byte| byte.is_ascii_digit()) {</code></td></tr>
+<tr id="L94" class="covered"><td class="number"><a href="#L94">94</a></td><td class="count">6</td><td class="code"><code>        return None;</code></td></tr>
+<tr id="L95" class="covered"><td class="number"><a href="#L95">95</a></td><td class="count">1172</td><td class="code"><code>    }</code></td></tr>
+<tr id="L96" class="covered"><td class="number"><a href="#L96">96</a></td><td class="count">1172</td><td class="code"><code>    value.parse().ok()</code></td></tr>
+<tr id="L97" class="covered"><td class="number"><a href="#L97">97</a></td><td class="count">1178</td><td class="code"><code>}</code></td></tr>
+</tbody>
+</table>
+</main>
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title></title>
+<link rel="stylesheet" href="">
+</head>
+<body class="">
+<header class="page-header">
+
+</header>
+<main>
+<nav class="minimap" aria-label="Missed lines"><a class="mark partly" href="#L22" style="top: 21.65%; height: 1.03%"></a><a class="mark partly" href="#L45" style="top: 45.36%; height: 3.09%"></a><a class="mark partly" href="#L60" style="top: 60.82%; height: 1.03%"></a><a class="mark partly" href="#L64" style="top: 64.95%; height: 1.03%"></a><a class="mark missed" href="#L70" style="top: 71.13%; height: 1.03%"></a><a class="mark partly" href="#L73" style="top: 74.23%; height: 1.03%"></a></nav>
+</main>
+</body>
+</html>
+
+<script>(() => {
+  const header = document.querySelector(".page-header");
+  const measureHeader = () =>
+    document.documentElement.style.setProperty("--header-height", header.offsetHeight + "px");
+  measureHeader();
+  addEventListener("resize", measureHeader);
+  if (location.hash) document.querySelector(location.hash)?.scrollIntoView();
+  const isMiss = row => row && (row.classList.contains("missed") || row.classList.contains("partly"));
+  const runs = [...document.querySelectorAll("tr.missed, tr.partly")]
+    .filter(row => !isMiss(row.previousElementSibling));
+  document.addEventListener("keydown", event => {
+    if (event.metaKey || event.ctrlKey || event.altKey || (event.key !== "n" && event.key !== "p")) return;
+    // Rows land a little below the sticky header, and "next" means below that spot,
+    // so pressing n again moves on instead of finding the same row.
+    const spot = header.getBoundingClientRect().bottom + 24;
+    const target = event.key === "n"
+      ? runs.find(row => row.getBoundingClientRect().top > spot + 2)
+      : runs.findLast(row => row.getBoundingClientRect().top < spot - 2);
+    if (!target) return;
+    event.preventDefault();
+    window.scrollBy(0, target.getBoundingClientRect().top - spot);
+    history.replaceState(null, "", "#" + target.id);
+  });
+})();</script>
+</body>
+</html>
