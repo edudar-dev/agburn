@@ -32,19 +32,20 @@ permissions:
 
 jobs:
   build:
+    name: Build ${{ matrix.target }}
     if: github.event_name != 'workflow_dispatch' || inputs.release_tag == ''
     strategy:
       fail-fast: false
       matrix:
         include:
           - target: macos-arm64
-            os: macos-latest
+            os: xcode-27
             rust_target: aarch64-apple-darwin
             ccusage_pkg: ccusage-darwin-arm64
             exe_ext: ""
             archive_ext: tar.gz
           - target: macos-x64
-            os: macos-latest
+            os: xcode-27
             rust_target: x86_64-apple-darwin
             ccusage_pkg: ccusage-darwin-x64
             exe_ext: ""
@@ -62,7 +63,7 @@ jobs:
             exe_ext: ""
             archive_ext: tar.gz
           - target: windows-x64
-            os: windows-latest
+            os: windows-2025
             rust_target: x86_64-pc-windows-msvc
             ccusage_pkg: ccusage-win32-x64
             exe_ext: .exe
@@ -158,8 +159,9 @@ jobs:
           if-no-files-found: error
 
   test-packaging:
+    name: Packaging smoke test
     if: github.event_name != 'workflow_dispatch' || inputs.release_tag == ''
-    runs-on: ubuntu-24.04
+    runs-on: ubuntu-26.04
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -180,9 +182,10 @@ jobs:
           extra-binaries: ccusage=target/debug/ccusage
 
   publish:
+    name: Publish GitHub Release
     needs: [build, test-packaging]
     if: github.event_name == 'push' && startsWith(github.ref, 'refs/tags/v')
-    runs-on: ubuntu-24.04
+    runs-on: ubuntu-26.04
     permissions:
       contents: write
     steps:
@@ -211,12 +214,13 @@ jobs:
           generate_release_notes: true
 
   registry:
+    name: Validate registry release
     needs: publish
     if: >-
       always() && !cancelled() &&
       (needs.publish.result == 'success' ||
        (needs.publish.result == 'skipped' && github.event_name == 'workflow_dispatch' && inputs.release_tag != ''))
-    runs-on: ubuntu-24.04
+    runs-on: ubuntu-26.04
     outputs:
       version: ${{ steps.validate.outputs.version }}
     steps:
@@ -234,9 +238,10 @@ jobs:
         run: python3 packaging/validate-release.py
 
   publish-npm:
+    name: Publish to npm
     needs: registry
     if: always() && !cancelled() && needs.registry.result == 'success' && (github.event_name != 'workflow_dispatch' || inputs.channel == 'all' || inputs.channel == 'npm')
-    runs-on: ubuntu-24.04
+    runs-on: ubuntu-26.04
     permissions:
       contents: read
       id-token: write
@@ -262,9 +267,10 @@ jobs:
           dry-run: ${{ inputs.dry_run || false }}
 
   publish-pypi:
+    name: Publish to PyPI
     needs: registry
     if: always() && !cancelled() && needs.registry.result == 'success' && (github.event_name != 'workflow_dispatch' || inputs.channel == 'all' || inputs.channel == 'pypi')
-    runs-on: ubuntu-24.04
+    runs-on: ubuntu-26.04
     permissions:
       contents: read
       id-token: write
@@ -288,9 +294,10 @@ jobs:
           packages-dir: ${{ runner.temp }}/cli-pack-wheels
 
   publish-homebrew:
+    name: Publish to Homebrew
     needs: registry
     if: always() && !cancelled() && needs.registry.result == 'success' && (github.event_name != 'workflow_dispatch' || inputs.channel == 'all' || inputs.channel == 'homebrew')
-    runs-on: ubuntu-24.04
+    runs-on: ubuntu-26.04
     permissions:
       contents: read
     steps:
