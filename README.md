@@ -46,7 +46,7 @@ and `--dir` / `AGBURN_INSTALL_DIR`):
 ```bash
 curl -fsSL https://agburn.edudar.dev/install.sh | sh
 # or pin a specific version:
-curl -fsSL https://agburn.edudar.dev/install.sh | sh -s -- --version 0.2.0
+curl -fsSL https://agburn.edudar.dev/install.sh | sh -s -- --version 0.3.0
 ```
 
 On Windows PowerShell (installs to `%LOCALAPPDATA%\agburn\bin` by default; supports
@@ -55,7 +55,7 @@ On Windows PowerShell (installs to `%LOCALAPPDATA%\agburn\bin` by default; suppo
 ```powershell
 irm https://agburn.edudar.dev/install.ps1 | iex
 # or pin a specific version:
-& ([scriptblock]::Create((irm https://agburn.edudar.dev/install.ps1))) -Version 0.2.0
+& ([scriptblock]::Create((irm https://agburn.edudar.dev/install.ps1))) -Version 0.3.0
 ```
 
 **Homebrew (macOS / Linux):**
