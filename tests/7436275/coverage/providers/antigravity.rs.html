@@ -1,0 +1,609 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>providers/antigravity.rs · agburn</title>
+<link rel="stylesheet" href="../../report.css">
+</head>
+<body class="source-page">
+<header class="page-header">
+<div class="site-heading"><h1 class="site-title">agburn</h1><span class="run">7436275 · Split pricing and provider tests</span></div>
+<nav class="tabs" aria-label="Report"><a href="../../index.html" aria-current="page">Coverage</a><a href="../../tests.html">Tests</a><a href="../../../index.html">History</a></nav>
+<p class="path">providers/antigravity.rs</p>
+<p class="totals"><span class="percent medium">84.3%</span> 338 of 401 lines · 63 missed · 5 partly covered · <span class="percent medium">83.0%</span> 376 of 453 regions · 77 missed</p>
+</header>
+<main>
+<table class="source">
+<tbody>
+<tr id="L1" class="plain"><td class="number"><a href="#L1">1</a></td><td class="count"></td><td class="code"><code>use std::collections::HashSet;</code></td></tr>
+<tr id="L2" class="plain"><td class="number"><a href="#L2">2</a></td><td class="count"></td><td class="code"><code>use std::fs::{self, File};</code></td></tr>
+<tr id="L3" class="plain"><td class="number"><a href="#L3">3</a></td><td class="count"></td><td class="code"><code>use std::io::Read;</code></td></tr>
+<tr id="L4" class="plain"><td class="number"><a href="#L4">4</a></td><td class="count"></td><td class="code"><code>use std::path::{Path, PathBuf};</code></td></tr>
+<tr id="L5" class="plain"><td class="number"><a href="#L5">5</a></td><td class="count"></td><td class="code"><code>use std::time::Duration;</code></td></tr>
+<tr id="L6" class="plain"><td class="number"><a href="#L6">6</a></td><td class="count"></td><td class="code"><code></code></td></tr>
+<tr id="L7" class="plain"><td class="number"><a href="#L7">7</a></td><td class="count"></td><td class="code"><code>use chrono::{DateTime, FixedOffset, Utc};</code></td></tr>
+<tr id="L8" class="plain"><td class="number"><a href="#L8">8</a></td><td class="count"></td><td class="code"><code>use rusqlite::{Connection, OpenFlags, types::ValueRef};</code></td></tr>
+<tr id="L9" class="plain"><td class="number"><a href="#L9">9</a></td><td class="count"></td><td class="code"><code></code></td></tr>
+<tr id="L10" class="plain"><td class="number"><a href="#L10">10</a></td><td class="count"></td><td class="code"><code>use crate::metadata::{Agent, Metadata, SessionKey, SessionMetadata};</code></td></tr>
+<tr id="L11" class="plain"><td class="number"><a href="#L11">11</a></td><td class="count"></td><td class="code"><code>use crate::providers::stale;</code></td></tr>
+<tr id="L12" class="plain"><td class="number"><a href="#L12">12</a></td><td class="count"></td><td class="code"><code>use crate::timestamps::Timestamp;</code></td></tr>
+<tr id="L13" class="plain"><td class="number"><a href="#L13">13</a></td><td class="count"></td><td class="code"><code></code></td></tr>
+<tr id="L14" class="plain"><td class="number"><a href="#L14">14</a></td><td class="count"></td><td class="code"><code>const PBTXT_HEAD_BYTES: usize = 4096;</code></td></tr>
+<tr id="L15" class="plain"><td class="number"><a href="#L15">15</a></td><td class="count"></td><td class="code"><code>const BRAIN_HEAD_BYTES: usize = 2048;</code></td></tr>
+<tr id="L16" class="plain"><td class="number"><a href="#L16">16</a></td><td class="count"></td><td class="code"><code>const TITLE_CHARS: usize = 60;</code></td></tr>
+<tr id="L17" class="plain"><td class="number"><a href="#L17">17</a></td><td class="count"></td><td class="code"><code>const CLI_FALLBACK_TITLE: &amp;str = &quot;(antigravity-cli)&quot;;</code></td></tr>
+<tr id="L18" class="plain"><td class="number"><a href="#L18">18</a></td><td class="count"></td><td class="code"><code>const SQLITE_BUSY_TIMEOUT_MS: u64 = 500;</code></td></tr>
+<tr id="L19" class="plain"><td class="number"><a href="#L19">19</a></td><td class="count"></td><td class="code"><code>const SWARM_MARKER: &amp;[u8] = b&quot;Native swarm worker&quot;;</code></td></tr>
+<tr id="L20" class="plain"><td class="number"><a href="#L20">20</a></td><td class="count"></td><td class="code"><code>const SWARM_MAX_NAME_LEN: usize = 46;</code></td></tr>
+<tr id="L21" class="plain"><td class="number"><a href="#L21">21</a></td><td class="count"></td><td class="code"><code>const SWARM_MAX_GAP_BYTES: usize = 4;</code></td></tr>
+<tr id="L22" class="plain"><td class="number"><a href="#L22">22</a></td><td class="count"></td><td class="code"><code>const UUID_LEN: usize = 36;</code></td></tr>
+<tr id="L23" class="plain"><td class="number"><a href="#L23">23</a></td><td class="count"></td><td class="code"><code>const UUID_HYPHENS: [usize; 4] = [8, 13, 18, 23];</code></td></tr>
+<tr id="L24" class="plain"><td class="number"><a href="#L24">24</a></td><td class="count"></td><td class="code"><code>const PARENT_TAG: &amp;[u8] = b&quot;\x2a\x24&quot;;</code></td></tr>
+<tr id="L25" class="plain"><td class="number"><a href="#L25">25</a></td><td class="count"></td><td class="code"><code>const ROOT_TAG: &amp;[u8] = b&quot;\x32\x24&quot;;</code></td></tr>
+<tr id="L26" class="plain"><td class="number"><a href="#L26">26</a></td><td class="count"></td><td class="code"><code></code></td></tr>
+<tr id="L27" class="plain"><td class="number"><a href="#L27">27</a></td><td class="count"></td><td class="code"><code>/// Collect Antigravity IDE &amp; CLI session metadata from `~/.gemini/antigravity*`,</code></td></tr>
+<tr id="L28" class="plain"><td class="number"><a href="#L28">28</a></td><td class="count"></td><td class="code"><code>/// returning any degraded-metadata warnings.</code></td></tr>
+<tr id="L29" class="covered"><td class="number"><a href="#L29">29</a></td><td class="count">13</td><td class="code"><code>pub fn collect_antigravity(</code></td></tr>
+<tr id="L30" class="covered"><td class="number"><a href="#L30">30</a></td><td class="count">13</td><td class="code"><code>    home: &amp;Path,</code></td></tr>
+<tr id="L31" class="covered"><td class="number"><a href="#L31">31</a></td><td class="count">13</td><td class="code"><code>    since: Option&lt;Timestamp&gt;,</code></td></tr>
+<tr id="L32" class="covered"><td class="number"><a href="#L32">32</a></td><td class="count">13</td><td class="code"><code>    meta: &amp;mut Metadata,</code></td></tr>
+<tr id="L33" class="covered"><td class="number"><a href="#L33">33</a></td><td class="count">13</td><td class="code"><code>) -&gt; Vec&lt;String&gt; {</code></td></tr>
+<tr id="L34" class="covered"><td class="number"><a href="#L34">34</a></td><td class="count">13</td><td class="code"><code>    let mut warnings = Vec::new();</code></td></tr>
+<tr id="L35" class="covered"><td class="number"><a href="#L35">35</a></td><td class="count">13</td><td class="code"><code>    let gemini_dir = home.join(&quot;.gemini&quot;);</code></td></tr>
+<tr id="L36" class="covered"><td class="number"><a href="#L36">36</a></td><td class="count">13</td><td class="code"><code>    if !gemini_dir.is_dir() {</code></td></tr>
+<tr id="L37" class="covered"><td class="number"><a href="#L37">37</a></td><td class="count">2</td><td class="code"><code>        return warnings;</code></td></tr>
+<tr id="L38" class="covered"><td class="number"><a href="#L38">38</a></td><td class="count">11</td><td class="code"><code>    }</code></td></tr>
+<tr id="L39" class="covered"><td class="number"><a href="#L39">39</a></td><td class="count">11</td><td class="code"><code>    let roots: Vec&lt;PathBuf&gt; = read_dir_sorted(&amp;gemini_dir, &amp;mut warnings)</code></td></tr>
+<tr id="L40" class="covered"><td class="number"><a href="#L40">40</a></td><td class="count">11</td><td class="code"><code>        .into_iter()</code></td></tr>
+<tr id="L41" class="covered"><td class="number"><a href="#L41">41</a></td><td class="count">12</td><td class="code"><code>        .filter(|p| {</code></td></tr>
+<tr id="L42" class="covered"><td class="number"><a href="#L42">42</a></td><td class="count">12</td><td class="code"><code>            p.is_dir()</code></td></tr>
+<tr id="L43" class="covered"><td class="number"><a href="#L43">43</a></td><td class="count">12</td><td class="code"><code>                &amp;&amp; p.file_name()</code></td></tr>
+<tr id="L44" class="covered"><td class="number"><a href="#L44">44</a></td><td class="count">12</td><td class="code"><code>                    .and_then(|n| n.to_str())</code></td></tr>
+<tr id="L45" class="covered"><td class="number"><a href="#L45">45</a></td><td class="count">12</td><td class="code"><code>                    .is_some_and(|n| n.starts_with(&quot;antigravity&quot;))</code></td></tr>
+<tr id="L46" class="covered"><td class="number"><a href="#L46">46</a></td><td class="count">12</td><td class="code"><code>        })</code></td></tr>
+<tr id="L47" class="plain"><td class="number"><a href="#L47">47</a></td><td class="count"></td><td class="code"><code>        .collect();</code></td></tr>
+<tr id="L48" class="plain"><td class="number"><a href="#L48">48</a></td><td class="count"></td><td class="code"><code></code></td></tr>
+<tr id="L49" class="covered"><td class="number"><a href="#L49">49</a></td><td class="count">11</td><td class="code"><code>    for root in roots {</code></td></tr>
+<tr id="L50" class="covered"><td class="number"><a href="#L50">50</a></td><td class="count">12</td><td class="code"><code>        let is_cli = root</code></td></tr>
+<tr id="L51" class="covered"><td class="number"><a href="#L51">51</a></td><td class="count">12</td><td class="code"><code>            .file_name()</code></td></tr>
+<tr id="L52" class="covered"><td class="number"><a href="#L52">52</a></td><td class="count">12</td><td class="code"><code>            .and_then(|n| n.to_str())</code></td></tr>
+<tr id="L53" class="covered"><td class="number"><a href="#L53">53</a></td><td class="count">12</td><td class="code"><code>            .is_some_and(|n| n.contains(&quot;antigravity-cli&quot;));</code></td></tr>
+<tr id="L54" class="covered"><td class="number"><a href="#L54">54</a></td><td class="count">12</td><td class="code"><code>        collect_annotations(&amp;root, meta, &amp;mut warnings);</code></td></tr>
+<tr id="L55" class="covered"><td class="number"><a href="#L55">55</a></td><td class="count">12</td><td class="code"><code>        collect_conversations(&amp;root, is_cli, since, meta, &amp;mut warnings);</code></td></tr>
+<tr id="L56" class="covered"><td class="number"><a href="#L56">56</a></td><td class="count">12</td><td class="code"><code>        collect_brain(&amp;root, meta, &amp;mut warnings);</code></td></tr>
+<tr id="L57" class="plain"><td class="number"><a href="#L57">57</a></td><td class="count"></td><td class="code"><code>    }</code></td></tr>
+<tr id="L58" class="covered"><td class="number"><a href="#L58">58</a></td><td class="count">11</td><td class="code"><code>    warnings</code></td></tr>
+<tr id="L59" class="covered"><td class="number"><a href="#L59">59</a></td><td class="count">13</td><td class="code"><code>}</code></td></tr>
+<tr id="L60" class="plain"><td class="number"><a href="#L60">60</a></td><td class="count"></td><td class="code"><code></code></td></tr>
+<tr id="L61" class="covered"><td class="number"><a href="#L61">61</a></td><td class="count">34</td><td class="code"><code>fn read_dir_sorted(dir: &amp;Path, warnings: &amp;mut Vec&lt;String&gt;) -&gt; Vec&lt;PathBuf&gt; {</code></td></tr>
+<tr id="L62" class="covered"><td class="number"><a href="#L62">62</a></td><td class="count">34</td><td class="code"><code>    let entries = match fs::read_dir(dir) {</code></td></tr>
+<tr id="L63" class="covered"><td class="number"><a href="#L63">63</a></td><td class="count">34</td><td class="code"><code>        Ok(entries) =&gt; entries,</code></td></tr>
+<tr id="L64" class="plain"><td class="number"><a href="#L64">64</a></td><td class="count"></td><td class="code"><code>        Err(err) =&gt; {</code></td></tr>
+<tr id="L65" class="missed"><td class="number"><a href="#L65">65</a></td><td class="count">0</td><td class="code"><code>            warnings.push(format!(</code></td></tr>
+<tr id="L66" class="missed"><td class="number"><a href="#L66">66</a></td><td class="count">0</td><td class="code"><code>                &quot;antigravity: failed to read directory {}: {err}&quot;,</code></td></tr>
+<tr id="L67" class="missed"><td class="number"><a href="#L67">67</a></td><td class="count">0</td><td class="code"><code>                dir.display()</code></td></tr>
+<tr id="L68" class="missed"><td class="number"><a href="#L68">68</a></td><td class="count">0</td><td class="code"><code>            ));</code></td></tr>
+<tr id="L69" class="missed"><td class="number"><a href="#L69">69</a></td><td class="count">0</td><td class="code"><code>            return Vec::new();</code></td></tr>
+<tr id="L70" class="plain"><td class="number"><a href="#L70">70</a></td><td class="count"></td><td class="code"><code>        }</code></td></tr>
+<tr id="L71" class="plain"><td class="number"><a href="#L71">71</a></td><td class="count"></td><td class="code"><code>    };</code></td></tr>
+<tr id="L72" class="covered"><td class="number"><a href="#L72">72</a></td><td class="count">34</td><td class="code"><code>    let mut paths = Vec::new();</code></td></tr>
+<tr id="L73" class="covered"><td class="number"><a href="#L73">73</a></td><td class="count">34</td><td class="code"><code>    for entry_result in entries {</code></td></tr>
+<tr id="L74" class="covered"><td class="number"><a href="#L74">74</a></td><td class="count">59</td><td class="code"><code>        match entry_result {</code></td></tr>
+<tr id="L75" class="covered"><td class="number"><a href="#L75">75</a></td><td class="count">59</td><td class="code"><code>            Ok(entry) =&gt; paths.push(entry.path()),</code></td></tr>
+<tr id="L76" class="missed"><td class="number"><a href="#L76">76</a></td><td class="count">0</td><td class="code"><code>            Err(err) =&gt; warnings.push(format!(</code></td></tr>
+<tr id="L77" class="missed"><td class="number"><a href="#L77">77</a></td><td class="count">0</td><td class="code"><code>                &quot;antigravity: failed to read directory entry in {}: {err}&quot;,</code></td></tr>
+<tr id="L78" class="missed"><td class="number"><a href="#L78">78</a></td><td class="count">0</td><td class="code"><code>                dir.display()</code></td></tr>
+<tr id="L79" class="missed"><td class="number"><a href="#L79">79</a></td><td class="count">0</td><td class="code"><code>            )),</code></td></tr>
+<tr id="L80" class="plain"><td class="number"><a href="#L80">80</a></td><td class="count"></td><td class="code"><code>        }</code></td></tr>
+<tr id="L81" class="plain"><td class="number"><a href="#L81">81</a></td><td class="count"></td><td class="code"><code>    }</code></td></tr>
+<tr id="L82" class="covered"><td class="number"><a href="#L82">82</a></td><td class="count">34</td><td class="code"><code>    paths.sort();</code></td></tr>
+<tr id="L83" class="covered"><td class="number"><a href="#L83">83</a></td><td class="count">34</td><td class="code"><code>    paths</code></td></tr>
+<tr id="L84" class="covered"><td class="number"><a href="#L84">84</a></td><td class="count">34</td><td class="code"><code>}</code></td></tr>
+<tr id="L85" class="plain"><td class="number"><a href="#L85">85</a></td><td class="count"></td><td class="code"><code></code></td></tr>
+<tr id="L86" class="covered"><td class="number"><a href="#L86">86</a></td><td class="count">17</td><td class="code"><code>fn read_prefix(path: &amp;Path, limit: usize, warnings: &amp;mut Vec&lt;String&gt;) -&gt; Option&lt;Vec&lt;u8&gt;&gt; {</code></td></tr>
+<tr id="L87" class="covered"><td class="number"><a href="#L87">87</a></td><td class="count">17</td><td class="code"><code>    let file = match File::open(path) {</code></td></tr>
+<tr id="L88" class="covered"><td class="number"><a href="#L88">88</a></td><td class="count">15</td><td class="code"><code>        Ok(file) =&gt; file,</code></td></tr>
+<tr id="L89" class="plain"><td class="number"><a href="#L89">89</a></td><td class="count"></td><td class="code"><code>        Err(err) =&gt; {</code></td></tr>
+<tr id="L90" class="covered"><td class="number"><a href="#L90">90</a></td><td class="count">2</td><td class="code"><code>            warnings.push(format!(</code></td></tr>
+<tr id="L91" class="covered"><td class="number"><a href="#L91">91</a></td><td class="count">2</td><td class="code"><code>                &quot;antigravity: failed to read {}: {err}&quot;,</code></td></tr>
+<tr id="L92" class="covered"><td class="number"><a href="#L92">92</a></td><td class="count">2</td><td class="code"><code>                path.display()</code></td></tr>
+<tr id="L93" class="covered"><td class="number"><a href="#L93">93</a></td><td class="count">2</td><td class="code"><code>            ));</code></td></tr>
+<tr id="L94" class="covered"><td class="number"><a href="#L94">94</a></td><td class="count">2</td><td class="code"><code>            return None;</code></td></tr>
+<tr id="L95" class="plain"><td class="number"><a href="#L95">95</a></td><td class="count"></td><td class="code"><code>        }</code></td></tr>
+<tr id="L96" class="plain"><td class="number"><a href="#L96">96</a></td><td class="count"></td><td class="code"><code>    };</code></td></tr>
+<tr id="L97" class="covered"><td class="number"><a href="#L97">97</a></td><td class="count">15</td><td class="code"><code>    let mut buf = Vec::new();</code></td></tr>
+<tr id="L98" class="covered"><td class="number"><a href="#L98">98</a></td><td class="count">15</td><td class="code"><code>    if let Err(err) = file.take(limit as u64).read_to_end(&amp;mut buf) {</code></td></tr>
+<tr id="L99" class="missed"><td class="number"><a href="#L99">99</a></td><td class="count">0</td><td class="code"><code>        warnings.push(format!(</code></td></tr>
+<tr id="L100" class="missed"><td class="number"><a href="#L100">100</a></td><td class="count">0</td><td class="code"><code>            &quot;antigravity: failed to read {}: {err}&quot;,</code></td></tr>
+<tr id="L101" class="missed"><td class="number"><a href="#L101">101</a></td><td class="count">0</td><td class="code"><code>            path.display()</code></td></tr>
+<tr id="L102" class="missed"><td class="number"><a href="#L102">102</a></td><td class="count">0</td><td class="code"><code>        ));</code></td></tr>
+<tr id="L103" class="missed"><td class="number"><a href="#L103">103</a></td><td class="count">0</td><td class="code"><code>        return None;</code></td></tr>
+<tr id="L104" class="covered"><td class="number"><a href="#L104">104</a></td><td class="count">15</td><td class="code"><code>    }</code></td></tr>
+<tr id="L105" class="covered"><td class="number"><a href="#L105">105</a></td><td class="count">15</td><td class="code"><code>    Some(buf)</code></td></tr>
+<tr id="L106" class="covered"><td class="number"><a href="#L106">106</a></td><td class="count">17</td><td class="code"><code>}</code></td></tr>
+<tr id="L107" class="plain"><td class="number"><a href="#L107">107</a></td><td class="count"></td><td class="code"><code></code></td></tr>
+<tr id="L108" class="covered"><td class="number"><a href="#L108">108</a></td><td class="count">20</td><td class="code"><code>fn record_title(meta: &amp;mut Metadata, id: &amp;str, title: String) {</code></td></tr>
+<tr id="L109" class="covered"><td class="number"><a href="#L109">109</a></td><td class="count">20</td><td class="code"><code>    meta.record(</code></td></tr>
+<tr id="L110" class="covered"><td class="number"><a href="#L110">110</a></td><td class="count">20</td><td class="code"><code>        SessionKey {</code></td></tr>
+<tr id="L111" class="covered"><td class="number"><a href="#L111">111</a></td><td class="count">20</td><td class="code"><code>            agent: Agent::Antigravity,</code></td></tr>
+<tr id="L112" class="covered"><td class="number"><a href="#L112">112</a></td><td class="count">20</td><td class="code"><code>            id: id.to_string(),</code></td></tr>
+<tr id="L113" class="covered"><td class="number"><a href="#L113">113</a></td><td class="count">20</td><td class="code"><code>        },</code></td></tr>
+<tr id="L114" class="covered"><td class="number"><a href="#L114">114</a></td><td class="count">20</td><td class="code"><code>        SessionMetadata {</code></td></tr>
+<tr id="L115" class="covered"><td class="number"><a href="#L115">115</a></td><td class="count">20</td><td class="code"><code>            title: Some(title),</code></td></tr>
+<tr id="L116" class="covered"><td class="number"><a href="#L116">116</a></td><td class="count">20</td><td class="code"><code>            ..SessionMetadata::default()</code></td></tr>
+<tr id="L117" class="covered"><td class="number"><a href="#L117">117</a></td><td class="count">20</td><td class="code"><code>        },</code></td></tr>
+<tr id="L118" class="covered"><td class="number"><a href="#L118">118</a></td><td class="count">20</td><td class="code"><code>    );</code></td></tr>
+<tr id="L119" class="covered"><td class="number"><a href="#L119">119</a></td><td class="count">20</td><td class="code"><code>}</code></td></tr>
+<tr id="L120" class="plain"><td class="number"><a href="#L120">120</a></td><td class="count"></td><td class="code"><code></code></td></tr>
+<tr id="L121" class="covered"><td class="number"><a href="#L121">121</a></td><td class="count">12</td><td class="code"><code>fn collect_annotations(root: &amp;Path, meta: &amp;mut Metadata, warnings: &amp;mut Vec&lt;String&gt;) {</code></td></tr>
+<tr id="L122" class="covered"><td class="number"><a href="#L122">122</a></td><td class="count">12</td><td class="code"><code>    let dir = root.join(&quot;annotations&quot;);</code></td></tr>
+<tr id="L123" class="covered"><td class="number"><a href="#L123">123</a></td><td class="count">12</td><td class="code"><code>    if !dir.is_dir() {</code></td></tr>
+<tr id="L124" class="covered"><td class="number"><a href="#L124">124</a></td><td class="count">6</td><td class="code"><code>        return;</code></td></tr>
+<tr id="L125" class="covered"><td class="number"><a href="#L125">125</a></td><td class="count">6</td><td class="code"><code>    }</code></td></tr>
+<tr id="L126" class="covered"><td class="number"><a href="#L126">126</a></td><td class="count">6</td><td class="code"><code>    for path in read_dir_sorted(&amp;dir, warnings) {</code></td></tr>
+<tr id="L127" class="covered"><td class="number"><a href="#L127">127</a></td><td class="count">14</td><td class="code"><code>        if path.extension().and_then(|e| e.to_str()) != Some(&quot;pbtxt&quot;) {</code></td></tr>
+<tr id="L128" class="missed"><td class="number"><a href="#L128">128</a></td><td class="count">0</td><td class="code"><code>            continue;</code></td></tr>
+<tr id="L129" class="covered"><td class="number"><a href="#L129">129</a></td><td class="count">14</td><td class="code"><code>        }</code></td></tr>
+<tr id="L130" class="covered"><td class="number"><a href="#L130">130</a></td><td class="count">14</td><td class="code"><code>        let Some(sid) = path</code></td></tr>
+<tr id="L131" class="covered"><td class="number"><a href="#L131">131</a></td><td class="count">14</td><td class="code"><code>            .file_stem()</code></td></tr>
+<tr id="L132" class="covered"><td class="number"><a href="#L132">132</a></td><td class="count">14</td><td class="code"><code>            .and_then(|s| s.to_str())</code></td></tr>
+<tr id="L133" class="covered"><td class="number"><a href="#L133">133</a></td><td class="count">14</td><td class="code"><code>            .filter(|s| !s.is_empty())</code></td></tr>
+<tr id="L134" class="plain"><td class="number"><a href="#L134">134</a></td><td class="count"></td><td class="code"><code>        else {</code></td></tr>
+<tr id="L135" class="missed"><td class="number"><a href="#L135">135</a></td><td class="count">0</td><td class="code"><code>            continue;</code></td></tr>
+<tr id="L136" class="plain"><td class="number"><a href="#L136">136</a></td><td class="count"></td><td class="code"><code>        };</code></td></tr>
+<tr id="L137" class="covered"><td class="number"><a href="#L137">137</a></td><td class="count">14</td><td class="code"><code>        let Some(bytes) = read_prefix(&amp;path, PBTXT_HEAD_BYTES, warnings) else {</code></td></tr>
+<tr id="L138" class="covered"><td class="number"><a href="#L138">138</a></td><td class="count">1</td><td class="code"><code>            continue;</code></td></tr>
+<tr id="L139" class="plain"><td class="number"><a href="#L139">139</a></td><td class="count"></td><td class="code"><code>        };</code></td></tr>
+<tr id="L140" class="covered"><td class="number"><a href="#L140">140</a></td><td class="count">13</td><td class="code"><code>        let text = String::from_utf8_lossy(&amp;bytes);</code></td></tr>
+<tr id="L141" class="covered"><td class="number"><a href="#L141">141</a></td><td class="count">13</td><td class="code"><code>        let Some(raw_title) = extract_pbtxt_title(&amp;text) else {</code></td></tr>
+<tr id="L142" class="covered"><td class="number"><a href="#L142">142</a></td><td class="count">1</td><td class="code"><code>            continue;</code></td></tr>
+<tr id="L143" class="plain"><td class="number"><a href="#L143">143</a></td><td class="count"></td><td class="code"><code>        };</code></td></tr>
+<tr id="L144" class="covered"><td class="number"><a href="#L144">144</a></td><td class="count">12</td><td class="code"><code>        let unescaped = unescape_pbtxt(raw_title);</code></td></tr>
+<tr id="L145" class="covered"><td class="number"><a href="#L145">145</a></td><td class="count">12</td><td class="code"><code>        let trimmed = unescaped.trim();</code></td></tr>
+<tr id="L146" class="covered"><td class="number"><a href="#L146">146</a></td><td class="count">12</td><td class="code"><code>        if !trimmed.is_empty() {</code></td></tr>
+<tr id="L147" class="covered"><td class="number"><a href="#L147">147</a></td><td class="count">12</td><td class="code"><code>            record_title(meta, sid, trimmed.chars().take(TITLE_CHARS).collect());</code></td></tr>
+<tr id="L148" class="missed"><td class="number"><a href="#L148">148</a></td><td class="count">0</td><td class="code"><code>        }</code></td></tr>
+<tr id="L149" class="plain"><td class="number"><a href="#L149">149</a></td><td class="count"></td><td class="code"><code>    }</code></td></tr>
+<tr id="L150" class="covered"><td class="number"><a href="#L150">150</a></td><td class="count">12</td><td class="code"><code>}</code></td></tr>
+<tr id="L151" class="plain"><td class="number"><a href="#L151">151</a></td><td class="count"></td><td class="code"><code></code></td></tr>
+<tr id="L152" class="plain"><td class="number"><a href="#L152">152</a></td><td class="count"></td><td class="code"><code>struct ConversationDb {</code></td></tr>
+<tr id="L153" class="plain"><td class="number"><a href="#L153">153</a></td><td class="count"></td><td class="code"><code>    path: PathBuf,</code></td></tr>
+<tr id="L154" class="plain"><td class="number"><a href="#L154">154</a></td><td class="count"></td><td class="code"><code>    key: SessionKey,</code></td></tr>
+<tr id="L155" class="plain"><td class="number"><a href="#L155">155</a></td><td class="count"></td><td class="code"><code>    blob: Option&lt;Vec&lt;u8&gt;&gt;,</code></td></tr>
+<tr id="L156" class="plain"><td class="number"><a href="#L156">156</a></td><td class="count"></td><td class="code"><code>}</code></td></tr>
+<tr id="L157" class="plain"><td class="number"><a href="#L157">157</a></td><td class="count"></td><td class="code"><code></code></td></tr>
+<tr id="L158" class="covered"><td class="number"><a href="#L158">158</a></td><td class="count">12</td><td class="code"><code>fn collect_conversations(</code></td></tr>
+<tr id="L159" class="covered"><td class="number"><a href="#L159">159</a></td><td class="count">12</td><td class="code"><code>    root: &amp;Path,</code></td></tr>
+<tr id="L160" class="covered"><td class="number"><a href="#L160">160</a></td><td class="count">12</td><td class="code"><code>    is_cli: bool,</code></td></tr>
+<tr id="L161" class="covered"><td class="number"><a href="#L161">161</a></td><td class="count">12</td><td class="code"><code>    since: Option&lt;Timestamp&gt;,</code></td></tr>
+<tr id="L162" class="covered"><td class="number"><a href="#L162">162</a></td><td class="count">12</td><td class="code"><code>    meta: &amp;mut Metadata,</code></td></tr>
+<tr id="L163" class="covered"><td class="number"><a href="#L163">163</a></td><td class="count">12</td><td class="code"><code>    warnings: &amp;mut Vec&lt;String&gt;,</code></td></tr>
+<tr id="L164" class="covered"><td class="number"><a href="#L164">164</a></td><td class="count">12</td><td class="code"><code>) {</code></td></tr>
+<tr id="L165" class="covered"><td class="number"><a href="#L165">165</a></td><td class="count">12</td><td class="code"><code>    let dir = root.join(&quot;conversations&quot;);</code></td></tr>
+<tr id="L166" class="covered"><td class="number"><a href="#L166">166</a></td><td class="count">12</td><td class="code"><code>    let Some(utc_offset) = FixedOffset::east_opt(0) else {</code></td></tr>
+<tr id="L167" class="missed"><td class="number"><a href="#L167">167</a></td><td class="count">0</td><td class="code"><code>        return;</code></td></tr>
+<tr id="L168" class="plain"><td class="number"><a href="#L168">168</a></td><td class="count"></td><td class="code"><code>    };</code></td></tr>
+<tr id="L169" class="covered"><td class="number"><a href="#L169">169</a></td><td class="count">12</td><td class="code"><code>    if !dir.is_dir() {</code></td></tr>
+<tr id="L170" class="covered"><td class="number"><a href="#L170">170</a></td><td class="count">2</td><td class="code"><code>        return;</code></td></tr>
+<tr id="L171" class="covered"><td class="number"><a href="#L171">171</a></td><td class="count">10</td><td class="code"><code>    }</code></td></tr>
+<tr id="L172" class="plain"><td class="number"><a href="#L172">172</a></td><td class="count"></td><td class="code"><code></code></td></tr>
+<tr id="L173" class="covered"><td class="number"><a href="#L173">173</a></td><td class="count">10</td><td class="code"><code>    let mut dbs = Vec::new();</code></td></tr>
+<tr id="L174" class="covered"><td class="number"><a href="#L174">174</a></td><td class="count">10</td><td class="code"><code>    let mut active_keys = Vec::new();</code></td></tr>
+<tr id="L175" class="covered"><td class="number"><a href="#L175">175</a></td><td class="count">10</td><td class="code"><code>    for db in read_dir_sorted(&amp;dir, warnings) {</code></td></tr>
+<tr id="L176" class="covered"><td class="number"><a href="#L176">176</a></td><td class="count">23</td><td class="code"><code>        if db.extension().and_then(|e| e.to_str()) != Some(&quot;db&quot;) {</code></td></tr>
+<tr id="L177" class="missed"><td class="number"><a href="#L177">177</a></td><td class="count">0</td><td class="code"><code>            continue;</code></td></tr>
+<tr id="L178" class="covered"><td class="number"><a href="#L178">178</a></td><td class="count">23</td><td class="code"><code>        }</code></td></tr>
+<tr id="L179" class="covered"><td class="number"><a href="#L179">179</a></td><td class="count">23</td><td class="code"><code>        let Some(sid) = db</code></td></tr>
+<tr id="L180" class="covered"><td class="number"><a href="#L180">180</a></td><td class="count">23</td><td class="code"><code>            .file_stem()</code></td></tr>
+<tr id="L181" class="covered"><td class="number"><a href="#L181">181</a></td><td class="count">23</td><td class="code"><code>            .and_then(|s| s.to_str())</code></td></tr>
+<tr id="L182" class="covered"><td class="number"><a href="#L182">182</a></td><td class="count">23</td><td class="code"><code>            .filter(|s| !s.is_empty())</code></td></tr>
+<tr id="L183" class="plain"><td class="number"><a href="#L183">183</a></td><td class="count"></td><td class="code"><code>        else {</code></td></tr>
+<tr id="L184" class="missed"><td class="number"><a href="#L184">184</a></td><td class="count">0</td><td class="code"><code>            continue;</code></td></tr>
+<tr id="L185" class="plain"><td class="number"><a href="#L185">185</a></td><td class="count"></td><td class="code"><code>        };</code></td></tr>
+<tr id="L186" class="covered"><td class="number"><a href="#L186">186</a></td><td class="count">23</td><td class="code"><code>        let key = SessionKey {</code></td></tr>
+<tr id="L187" class="covered"><td class="number"><a href="#L187">187</a></td><td class="count">23</td><td class="code"><code>            agent: Agent::Antigravity,</code></td></tr>
+<tr id="L188" class="covered"><td class="number"><a href="#L188">188</a></td><td class="count">23</td><td class="code"><code>            id: sid.to_string(),</code></td></tr>
+<tr id="L189" class="covered"><td class="number"><a href="#L189">189</a></td><td class="count">23</td><td class="code"><code>        };</code></td></tr>
+<tr id="L190" class="covered"><td class="number"><a href="#L190">190</a></td><td class="count">23</td><td class="code"><code>        let blob = read_trajectory_blob(&amp;db);</code></td></tr>
+<tr id="L191" class="covered"><td class="number"><a href="#L191">191</a></td><td class="count">23</td><td class="code"><code>        if let Some(parent_id) = blob.as_deref().and_then(|b| extract_parent_id(b, sid)) {</code></td></tr>
+<tr id="L192" class="covered"><td class="number"><a href="#L192">192</a></td><td class="count">4</td><td class="code"><code>            meta.record(</code></td></tr>
+<tr id="L193" class="covered"><td class="number"><a href="#L193">193</a></td><td class="count">4</td><td class="code"><code>                key.clone(),</code></td></tr>
+<tr id="L194" class="covered"><td class="number"><a href="#L194">194</a></td><td class="count">4</td><td class="code"><code>                SessionMetadata {</code></td></tr>
+<tr id="L195" class="covered"><td class="number"><a href="#L195">195</a></td><td class="count">4</td><td class="code"><code>                    parent_id: Some(parent_id),</code></td></tr>
+<tr id="L196" class="covered"><td class="number"><a href="#L196">196</a></td><td class="count">4</td><td class="code"><code>                    ..SessionMetadata::default()</code></td></tr>
+<tr id="L197" class="covered"><td class="number"><a href="#L197">197</a></td><td class="count">4</td><td class="code"><code>                },</code></td></tr>
+<tr id="L198" class="covered"><td class="number"><a href="#L198">198</a></td><td class="count">4</td><td class="code"><code>            );</code></td></tr>
+<tr id="L199" class="covered"><td class="number"><a href="#L199">199</a></td><td class="count">19</td><td class="code"><code>        }</code></td></tr>
+<tr id="L200" class="covered"><td class="number"><a href="#L200">200</a></td><td class="count">23</td><td class="code"><code>        if since.is_some() &amp;&amp; !stale(&amp;db, since) {</code></td></tr>
+<tr id="L201" class="covered"><td class="number"><a href="#L201">201</a></td><td class="count">2</td><td class="code"><code>            active_keys.push(key.clone());</code></td></tr>
+<tr id="L202" class="covered"><td class="number"><a href="#L202">202</a></td><td class="count">21</td><td class="code"><code>        }</code></td></tr>
+<tr id="L203" class="covered"><td class="number"><a href="#L203">203</a></td><td class="count">23</td><td class="code"><code>        dbs.push(ConversationDb {</code></td></tr>
+<tr id="L204" class="covered"><td class="number"><a href="#L204">204</a></td><td class="count">23</td><td class="code"><code>            path: db,</code></td></tr>
+<tr id="L205" class="covered"><td class="number"><a href="#L205">205</a></td><td class="count">23</td><td class="code"><code>            key,</code></td></tr>
+<tr id="L206" class="covered"><td class="number"><a href="#L206">206</a></td><td class="count">23</td><td class="code"><code>            blob,</code></td></tr>
+<tr id="L207" class="covered"><td class="number"><a href="#L207">207</a></td><td class="count">23</td><td class="code"><code>        });</code></td></tr>
+<tr id="L208" class="plain"><td class="number"><a href="#L208">208</a></td><td class="count"></td><td class="code"><code>    }</code></td></tr>
+<tr id="L209" class="plain"><td class="number"><a href="#L209">209</a></td><td class="count"></td><td class="code"><code></code></td></tr>
+<tr id="L210" class="plain"><td class="number"><a href="#L210">210</a></td><td class="count"></td><td class="code"><code>    let active_roots: Option&lt;HashSet&lt;SessionKey&gt;&gt; =</code></td></tr>
+<tr id="L211" class="covered"><td class="number"><a href="#L211">211</a></td><td class="count">10</td><td class="code"><code>        since.map(|_| active_keys.iter().map(|k| meta.root_of(k)).collect());</code></td></tr>
+<tr id="L212" class="plain"><td class="number"><a href="#L212">212</a></td><td class="count"></td><td class="code"><code></code></td></tr>
+<tr id="L213" class="covered"><td class="number"><a href="#L213">213</a></td><td class="count">10</td><td class="code"><code>    for entry in dbs {</code></td></tr>
+<tr id="L214" class="covered"><td class="number"><a href="#L214">214</a></td><td class="count">23</td><td class="code"><code>        if let Some(roots) = &amp;active_roots</code></td></tr>
+<tr id="L215" class="covered"><td class="number"><a href="#L215">215</a></td><td class="count">5</td><td class="code"><code>            &amp;&amp; !roots.contains(&amp;meta.root_of(&amp;entry.key))</code></td></tr>
+<tr id="L216" class="plain"><td class="number"><a href="#L216">216</a></td><td class="count"></td><td class="code"><code>        {</code></td></tr>
+<tr id="L217" class="covered"><td class="number"><a href="#L217">217</a></td><td class="count">2</td><td class="code"><code>            continue;</code></td></tr>
+<tr id="L218" class="covered"><td class="number"><a href="#L218">218</a></td><td class="count">21</td><td class="code"><code>        }</code></td></tr>
+<tr id="L219" class="covered"><td class="number"><a href="#L219">219</a></td><td class="count">21</td><td class="code"><code>        let st = match fs::metadata(&amp;entry.path) {</code></td></tr>
+<tr id="L220" class="covered"><td class="number"><a href="#L220">220</a></td><td class="count">21</td><td class="code"><code>            Ok(st) =&gt; st,</code></td></tr>
+<tr id="L221" class="plain"><td class="number"><a href="#L221">221</a></td><td class="count"></td><td class="code"><code>            Err(err) =&gt; {</code></td></tr>
+<tr id="L222" class="missed"><td class="number"><a href="#L222">222</a></td><td class="count">0</td><td class="code"><code>                warnings.push(format!(</code></td></tr>
+<tr id="L223" class="missed"><td class="number"><a href="#L223">223</a></td><td class="count">0</td><td class="code"><code>                    &quot;antigravity: failed to stat {}: {err}&quot;,</code></td></tr>
+<tr id="L224" class="missed"><td class="number"><a href="#L224">224</a></td><td class="count">0</td><td class="code"><code>                    entry.path.display()</code></td></tr>
+<tr id="L225" class="missed"><td class="number"><a href="#L225">225</a></td><td class="count">0</td><td class="code"><code>                ));</code></td></tr>
+<tr id="L226" class="missed"><td class="number"><a href="#L226">226</a></td><td class="count">0</td><td class="code"><code>                continue;</code></td></tr>
+<tr id="L227" class="plain"><td class="number"><a href="#L227">227</a></td><td class="count"></td><td class="code"><code>            }</code></td></tr>
+<tr id="L228" class="plain"><td class="number"><a href="#L228">228</a></td><td class="count"></td><td class="code"><code>        };</code></td></tr>
+<tr id="L229" class="covered"><td class="number"><a href="#L229">229</a></td><td class="count">21</td><td class="code"><code>        let mtime = match st.modified() {</code></td></tr>
+<tr id="L230" class="covered"><td class="number"><a href="#L230">230</a></td><td class="count">21</td><td class="code"><code>            Ok(mtime) =&gt; mtime,</code></td></tr>
+<tr id="L231" class="plain"><td class="number"><a href="#L231">231</a></td><td class="count"></td><td class="code"><code>            Err(err) =&gt; {</code></td></tr>
+<tr id="L232" class="missed"><td class="number"><a href="#L232">232</a></td><td class="count">0</td><td class="code"><code>                warnings.push(format!(</code></td></tr>
+<tr id="L233" class="missed"><td class="number"><a href="#L233">233</a></td><td class="count">0</td><td class="code"><code>                    &quot;antigravity: failed to read mtime for {}: {err}&quot;,</code></td></tr>
+<tr id="L234" class="missed"><td class="number"><a href="#L234">234</a></td><td class="count">0</td><td class="code"><code>                    entry.path.display()</code></td></tr>
+<tr id="L235" class="missed"><td class="number"><a href="#L235">235</a></td><td class="count">0</td><td class="code"><code>                ));</code></td></tr>
+<tr id="L236" class="missed"><td class="number"><a href="#L236">236</a></td><td class="count">0</td><td class="code"><code>                continue;</code></td></tr>
+<tr id="L237" class="plain"><td class="number"><a href="#L237">237</a></td><td class="count"></td><td class="code"><code>            }</code></td></tr>
+<tr id="L238" class="plain"><td class="number"><a href="#L238">238</a></td><td class="count"></td><td class="code"><code>        };</code></td></tr>
+<tr id="L239" class="plain"><td class="number"><a href="#L239">239</a></td><td class="count"></td><td class="code"><code>        // Clamp to mtime so backdated/preserved mtimes on filesystems that keep</code></td></tr>
+<tr id="L240" class="plain"><td class="number"><a href="#L240">240</a></td><td class="count"></td><td class="code"><code>        // original birthtime (e.g. Linux ext4) never yield started &gt; updated.</code></td></tr>
+<tr id="L241" class="covered"><td class="number"><a href="#L241">241</a></td><td class="count">21</td><td class="code"><code>        let born = st.created().unwrap_or(mtime).min(mtime);</code></td></tr>
+<tr id="L242" class="covered"><td class="number"><a href="#L242">242</a></td><td class="count">21</td><td class="code"><code>        meta.record(</code></td></tr>
+<tr id="L243" class="covered"><td class="number"><a href="#L243">243</a></td><td class="count">21</td><td class="code"><code>            entry.key.clone(),</code></td></tr>
+<tr id="L244" class="covered"><td class="number"><a href="#L244">244</a></td><td class="count">21</td><td class="code"><code>            SessionMetadata {</code></td></tr>
+<tr id="L245" class="covered"><td class="number"><a href="#L245">245</a></td><td class="count">21</td><td class="code"><code>                started: Some(DateTime::&lt;Utc&gt;::from(born).with_timezone(&amp;utc_offset)),</code></td></tr>
+<tr id="L246" class="covered"><td class="number"><a href="#L246">246</a></td><td class="count">21</td><td class="code"><code>                updated: Some(DateTime::&lt;Utc&gt;::from(mtime).with_timezone(&amp;utc_offset)),</code></td></tr>
+<tr id="L247" class="covered"><td class="number"><a href="#L247">247</a></td><td class="count">21</td><td class="code"><code>                ..SessionMetadata::default()</code></td></tr>
+<tr id="L248" class="covered"><td class="number"><a href="#L248">248</a></td><td class="count">21</td><td class="code"><code>            },</code></td></tr>
+<tr id="L249" class="covered"><td class="number"><a href="#L249">249</a></td><td class="count">21</td><td class="code"><code>        );</code></td></tr>
+<tr id="L250" class="covered"><td class="number"><a href="#L250">250</a></td><td class="count">21</td><td class="code"><code>        let has_title = meta</code></td></tr>
+<tr id="L251" class="covered"><td class="number"><a href="#L251">251</a></td><td class="count">21</td><td class="code"><code>            .get(&amp;entry.key)</code></td></tr>
+<tr id="L252" class="covered"><td class="number"><a href="#L252">252</a></td><td class="count">21</td><td class="code"><code>            .and_then(|r| r.title.as_ref())</code></td></tr>
+<tr id="L253" class="plain"><td class="number"><a href="#L253">253</a></td><td class="count"></td><td class="code"><code>            .is_some();</code></td></tr>
+<tr id="L254" class="covered"><td class="number"><a href="#L254">254</a></td><td class="count">21</td><td class="code"><code>        if !has_title {</code></td></tr>
+<tr id="L255" class="covered"><td class="number"><a href="#L255">255</a></td><td class="count">17</td><td class="code"><code>            if let Some(name) = entry.blob.as_deref().and_then(extract_swarm_worker) {</code></td></tr>
+<tr id="L256" class="covered"><td class="number"><a href="#L256">256</a></td><td class="count">4</td><td class="code"><code>                record_title(meta, &amp;entry.key.id, format!(&quot;Swarm worker: {name}&quot;));</code></td></tr>
+<tr id="L257" class="covered"><td class="number"><a href="#L257">257</a></td><td class="count">13</td><td class="code"><code>            } else if is_cli {</code></td></tr>
+<tr id="L258" class="covered"><td class="number"><a href="#L258">258</a></td><td class="count">2</td><td class="code"><code>                record_title(meta, &amp;entry.key.id, CLI_FALLBACK_TITLE.to_string());</code></td></tr>
+<tr id="L259" class="covered"><td class="number"><a href="#L259">259</a></td><td class="count">11</td><td class="code"><code>            }</code></td></tr>
+<tr id="L260" class="covered"><td class="number"><a href="#L260">260</a></td><td class="count">4</td><td class="code"><code>        }</code></td></tr>
+<tr id="L261" class="plain"><td class="number"><a href="#L261">261</a></td><td class="count"></td><td class="code"><code>    }</code></td></tr>
+<tr id="L262" class="covered"><td class="number"><a href="#L262">262</a></td><td class="count">12</td><td class="code"><code>}</code></td></tr>
+<tr id="L263" class="plain"><td class="number"><a href="#L263">263</a></td><td class="count"></td><td class="code"><code></code></td></tr>
+<tr id="L264" class="covered"><td class="number"><a href="#L264">264</a></td><td class="count">23</td><td class="code"><code>fn read_trajectory_blob(db: &amp;Path) -&gt; Option&lt;Vec&lt;u8&gt;&gt; {</code></td></tr>
+<tr id="L265" class="covered"><td class="number"><a href="#L265">265</a></td><td class="count">23</td><td class="code"><code>    let con = Connection::open_with_flags(</code></td></tr>
+<tr id="L266" class="covered"><td class="number"><a href="#L266">266</a></td><td class="count">23</td><td class="code"><code>        db,</code></td></tr>
+<tr id="L267" class="covered"><td class="number"><a href="#L267">267</a></td><td class="count">23</td><td class="code"><code>        OpenFlags::SQLITE_OPEN_READ_ONLY | OpenFlags::SQLITE_OPEN_NO_MUTEX,</code></td></tr>
+<tr id="L268" class="covered"><td class="number"><a href="#L268">268</a></td><td class="count">23</td><td class="code"><code>    )</code></td></tr>
+<tr id="L269" class="partly"><td class="number"><a href="#L269">269</a></td><td class="count">23</td><td class="code"><code>    .ok()<span class="unrun">?</span>;</code></td></tr>
+<tr id="L270" class="covered"><td class="number"><a href="#L270">270</a></td><td class="count">23</td><td class="code"><code>    con.busy_timeout(Duration::from_millis(SQLITE_BUSY_TIMEOUT_MS))</code></td></tr>
+<tr id="L271" class="partly"><td class="number"><a href="#L271">271</a></td><td class="count">23</td><td class="code"><code>        .ok()<span class="unrun">?</span>;</code></td></tr>
+<tr id="L272" class="covered"><td class="number"><a href="#L272">272</a></td><td class="count">23</td><td class="code"><code>    let mut stmt = con</code></td></tr>
+<tr id="L273" class="covered"><td class="number"><a href="#L273">273</a></td><td class="count">23</td><td class="code"><code>        .prepare(&quot;SELECT * FROM trajectory_metadata_blob LIMIT 1&quot;)</code></td></tr>
+<tr id="L274" class="covered"><td class="number"><a href="#L274">274</a></td><td class="count">23</td><td class="code"><code>        .ok()?;</code></td></tr>
+<tr id="L275" class="covered"><td class="number"><a href="#L275">275</a></td><td class="count">14</td><td class="code"><code>    let col_count = stmt.column_count();</code></td></tr>
+<tr id="L276" class="partly"><td class="number"><a href="#L276">276</a></td><td class="count">14</td><td class="code"><code>    let mut rows = stmt.query([]).ok()<span class="unrun">?</span>;</code></td></tr>
+<tr id="L277" class="partly"><td class="number"><a href="#L277">277</a></td><td class="count">14</td><td class="code"><code>    let row = rows.next().ok()<span class="unrun">??</span>;</code></td></tr>
+<tr id="L278" class="covered"><td class="number"><a href="#L278">278</a></td><td class="count">14</td><td class="code"><code>    let mut blob = Vec::new();</code></td></tr>
+<tr id="L279" class="covered"><td class="number"><a href="#L279">279</a></td><td class="count">14</td><td class="code"><code>    for idx in 0..col_count {</code></td></tr>
+<tr id="L280" class="partly"><td class="number"><a href="#L280">280</a></td><td class="count">14</td><td class="code"><code>        match row.get_ref(idx).ok()<span class="unrun">?</span> {</code></td></tr>
+<tr id="L281" class="missed"><td class="number"><a href="#L281">281</a></td><td class="count">0</td><td class="code"><code>            ValueRef::Null =&gt; {}</code></td></tr>
+<tr id="L282" class="covered"><td class="number"><a href="#L282">282</a></td><td class="count">14</td><td class="code"><code>            ValueRef::Blob(bytes) =&gt; blob.extend_from_slice(bytes),</code></td></tr>
+<tr id="L283" class="missed"><td class="number"><a href="#L283">283</a></td><td class="count">0</td><td class="code"><code>            ValueRef::Text(text) =&gt; blob.extend_from_slice(text),</code></td></tr>
+<tr id="L284" class="missed"><td class="number"><a href="#L284">284</a></td><td class="count">0</td><td class="code"><code>            ValueRef::Integer(num) =&gt; blob.extend_from_slice(num.to_string().as_bytes()),</code></td></tr>
+<tr id="L285" class="missed"><td class="number"><a href="#L285">285</a></td><td class="count">0</td><td class="code"><code>            ValueRef::Real(num) =&gt; blob.extend_from_slice(num.to_string().as_bytes()),</code></td></tr>
+<tr id="L286" class="plain"><td class="number"><a href="#L286">286</a></td><td class="count"></td><td class="code"><code>        }</code></td></tr>
+<tr id="L287" class="plain"><td class="number"><a href="#L287">287</a></td><td class="count"></td><td class="code"><code>    }</code></td></tr>
+<tr id="L288" class="covered"><td class="number"><a href="#L288">288</a></td><td class="count">14</td><td class="code"><code>    Some(blob)</code></td></tr>
+<tr id="L289" class="covered"><td class="number"><a href="#L289">289</a></td><td class="count">23</td><td class="code"><code>}</code></td></tr>
+<tr id="L290" class="plain"><td class="number"><a href="#L290">290</a></td><td class="count"></td><td class="code"><code></code></td></tr>
+<tr id="L291" class="covered"><td class="number"><a href="#L291">291</a></td><td class="count">14</td><td class="code"><code>fn extract_parent_id(blob: &amp;[u8], self_id: &amp;str) -&gt; Option&lt;String&gt; {</code></td></tr>
+<tr id="L292" class="plain"><td class="number"><a href="#L292">292</a></td><td class="count"></td><td class="code"><code>    const RECORD_LEN: usize = PARENT_TAG.len() + UUID_LEN + ROOT_TAG.len() + UUID_LEN;</code></td></tr>
+<tr id="L293" class="covered"><td class="number"><a href="#L293">293</a></td><td class="count">14</td><td class="code"><code>    for window in blob.windows(RECORD_LEN) {</code></td></tr>
+<tr id="L294" class="covered"><td class="number"><a href="#L294">294</a></td><td class="count">114</td><td class="code"><code>        if !window.starts_with(PARENT_TAG) {</code></td></tr>
+<tr id="L295" class="covered"><td class="number"><a href="#L295">295</a></td><td class="count">107</td><td class="code"><code>            continue;</code></td></tr>
+<tr id="L296" class="covered"><td class="number"><a href="#L296">296</a></td><td class="count">7</td><td class="code"><code>        }</code></td></tr>
+<tr id="L297" class="covered"><td class="number"><a href="#L297">297</a></td><td class="count">7</td><td class="code"><code>        let parent_start = PARENT_TAG.len();</code></td></tr>
+<tr id="L298" class="covered"><td class="number"><a href="#L298">298</a></td><td class="count">7</td><td class="code"><code>        let root_tag_start = parent_start + UUID_LEN;</code></td></tr>
+<tr id="L299" class="covered"><td class="number"><a href="#L299">299</a></td><td class="count">7</td><td class="code"><code>        if !window[root_tag_start..].starts_with(ROOT_TAG) {</code></td></tr>
+<tr id="L300" class="covered"><td class="number"><a href="#L300">300</a></td><td class="count">1</td><td class="code"><code>            continue;</code></td></tr>
+<tr id="L301" class="covered"><td class="number"><a href="#L301">301</a></td><td class="count">6</td><td class="code"><code>        }</code></td></tr>
+<tr id="L302" class="covered"><td class="number"><a href="#L302">302</a></td><td class="count">6</td><td class="code"><code>        let parent = &amp;window[parent_start..root_tag_start];</code></td></tr>
+<tr id="L303" class="covered"><td class="number"><a href="#L303">303</a></td><td class="count">6</td><td class="code"><code>        let root = &amp;window[root_tag_start + ROOT_TAG.len()..];</code></td></tr>
+<tr id="L304" class="covered"><td class="number"><a href="#L304">304</a></td><td class="count">6</td><td class="code"><code>        if is_canonical_uuid(parent) &amp;&amp; is_canonical_uuid(root) &amp;&amp; parent != self_id.as_bytes() {</code></td></tr>
+<tr id="L305" class="covered"><td class="number"><a href="#L305">305</a></td><td class="count">4</td><td class="code"><code>            return std::str::from_utf8(parent).ok().map(str::to_string);</code></td></tr>
+<tr id="L306" class="covered"><td class="number"><a href="#L306">306</a></td><td class="count">2</td><td class="code"><code>        }</code></td></tr>
+<tr id="L307" class="plain"><td class="number"><a href="#L307">307</a></td><td class="count"></td><td class="code"><code>    }</code></td></tr>
+<tr id="L308" class="covered"><td class="number"><a href="#L308">308</a></td><td class="count">10</td><td class="code"><code>    None</code></td></tr>
+<tr id="L309" class="covered"><td class="number"><a href="#L309">309</a></td><td class="count">14</td><td class="code"><code>}</code></td></tr>
+<tr id="L310" class="plain"><td class="number"><a href="#L310">310</a></td><td class="count"></td><td class="code"><code></code></td></tr>
+<tr id="L311" class="covered"><td class="number"><a href="#L311">311</a></td><td class="count">12</td><td class="code"><code>fn extract_swarm_worker(blob: &amp;[u8]) -&gt; Option&lt;&amp;str&gt; {</code></td></tr>
+<tr id="L312" class="covered"><td class="number"><a href="#L312">312</a></td><td class="count">12</td><td class="code"><code>    for (i, &amp;prefix) in blob.iter().enumerate() {</code></td></tr>
+<tr id="L313" class="covered"><td class="number"><a href="#L313">313</a></td><td class="count">531</td><td class="code"><code>        if !matches!(prefix, 0x02..=0x3f) {</code></td></tr>
+<tr id="L314" class="covered"><td class="number"><a href="#L314">314</a></td><td class="count">128</td><td class="code"><code>            continue;</code></td></tr>
+<tr id="L315" class="covered"><td class="number"><a href="#L315">315</a></td><td class="count">403</td><td class="code"><code>        }</code></td></tr>
+<tr id="L316" class="covered"><td class="number"><a href="#L316">316</a></td><td class="count">403</td><td class="code"><code>        let name_start = i + 1;</code></td></tr>
+<tr id="L317" class="covered"><td class="number"><a href="#L317">317</a></td><td class="count">403</td><td class="code"><code>        if !blob</code></td></tr>
+<tr id="L318" class="covered"><td class="number"><a href="#L318">318</a></td><td class="count">403</td><td class="code"><code>            .get(name_start)</code></td></tr>
+<tr id="L319" class="covered"><td class="number"><a href="#L319">319</a></td><td class="count">399</td><td class="code"><code>            .is_some_and(|b| matches!(b, b'a'..=b'z' | b'0'..=b'9'))</code></td></tr>
+<tr id="L320" class="plain"><td class="number"><a href="#L320">320</a></td><td class="count"></td><td class="code"><code>        {</code></td></tr>
+<tr id="L321" class="covered"><td class="number"><a href="#L321">321</a></td><td class="count">59</td><td class="code"><code>            continue;</code></td></tr>
+<tr id="L322" class="covered"><td class="number"><a href="#L322">322</a></td><td class="count">344</td><td class="code"><code>        }</code></td></tr>
+<tr id="L323" class="covered"><td class="number"><a href="#L323">323</a></td><td class="count">344</td><td class="code"><code>        let mut end = name_start + 1;</code></td></tr>
+<tr id="L324" class="covered"><td class="number"><a href="#L324">324</a></td><td class="count">6255</td><td class="code"><code>        while end &lt; blob.len()</code></td></tr>
+<tr id="L325" class="covered"><td class="number"><a href="#L325">325</a></td><td class="count">6119</td><td class="code"><code>            &amp;&amp; end - name_start &lt; SWARM_MAX_NAME_LEN</code></td></tr>
+<tr id="L326" class="covered"><td class="number"><a href="#L326">326</a></td><td class="count">6119</td><td class="code"><code>            &amp;&amp; matches!(blob[end], b'a'..=b'z' | b'0'..=b'9' | b'_' | b'.' | b'-')</code></td></tr>
+<tr id="L327" class="plain"><td class="number"><a href="#L327">327</a></td><td class="count"></td><td class="code"><code>        {</code></td></tr>
+<tr id="L328" class="covered"><td class="number"><a href="#L328">328</a></td><td class="count">5911</td><td class="code"><code>            end += 1;</code></td></tr>
+<tr id="L329" class="plain"><td class="number"><a href="#L329">329</a></td><td class="count"></td><td class="code"><code>        }</code></td></tr>
+<tr id="L330" class="covered"><td class="number"><a href="#L330">330</a></td><td class="count">344</td><td class="code"><code>        if end - name_start &lt; 2 || blob.get(end) != Some(&amp;0x42) {</code></td></tr>
+<tr id="L331" class="covered"><td class="number"><a href="#L331">331</a></td><td class="count">340</td><td class="code"><code>            continue;</code></td></tr>
+<tr id="L332" class="covered"><td class="number"><a href="#L332">332</a></td><td class="count">4</td><td class="code"><code>        }</code></td></tr>
+<tr id="L333" class="covered"><td class="number"><a href="#L333">333</a></td><td class="count">4</td><td class="code"><code>        let after_tag = end + 1;</code></td></tr>
+<tr id="L334" class="covered"><td class="number"><a href="#L334">334</a></td><td class="count">10</td><td class="code"><code>        if (0..=SWARM_MAX_GAP_BYTES).any(|gap| {</code></td></tr>
+<tr id="L335" class="covered"><td class="number"><a href="#L335">335</a></td><td class="count">10</td><td class="code"><code>            blob.get(after_tag + gap..after_tag + gap + SWARM_MARKER.len()) == Some(SWARM_MARKER)</code></td></tr>
+<tr id="L336" class="covered"><td class="number"><a href="#L336">336</a></td><td class="count">10</td><td class="code"><code>        }) {</code></td></tr>
+<tr id="L337" class="covered"><td class="number"><a href="#L337">337</a></td><td class="count">4</td><td class="code"><code>            return std::str::from_utf8(&amp;blob[name_start..end]).ok();</code></td></tr>
+<tr id="L338" class="missed"><td class="number"><a href="#L338">338</a></td><td class="count">0</td><td class="code"><code>        }</code></td></tr>
+<tr id="L339" class="plain"><td class="number"><a href="#L339">339</a></td><td class="count"></td><td class="code"><code>    }</code></td></tr>
+<tr id="L340" class="covered"><td class="number"><a href="#L340">340</a></td><td class="count">8</td><td class="code"><code>    None</code></td></tr>
+<tr id="L341" class="covered"><td class="number"><a href="#L341">341</a></td><td class="count">12</td><td class="code"><code>}</code></td></tr>
+<tr id="L342" class="plain"><td class="number"><a href="#L342">342</a></td><td class="count"></td><td class="code"><code></code></td></tr>
+<tr id="L343" class="covered"><td class="number"><a href="#L343">343</a></td><td class="count">12</td><td class="code"><code>fn collect_brain(root: &amp;Path, meta: &amp;mut Metadata, warnings: &amp;mut Vec&lt;String&gt;) {</code></td></tr>
+<tr id="L344" class="covered"><td class="number"><a href="#L344">344</a></td><td class="count">12</td><td class="code"><code>    let brain_dir = root.join(&quot;brain&quot;);</code></td></tr>
+<tr id="L345" class="covered"><td class="number"><a href="#L345">345</a></td><td class="count">12</td><td class="code"><code>    if !brain_dir.is_dir() {</code></td></tr>
+<tr id="L346" class="covered"><td class="number"><a href="#L346">346</a></td><td class="count">10</td><td class="code"><code>        return;</code></td></tr>
+<tr id="L347" class="covered"><td class="number"><a href="#L347">347</a></td><td class="count">2</td><td class="code"><code>    }</code></td></tr>
+<tr id="L348" class="covered"><td class="number"><a href="#L348">348</a></td><td class="count">2</td><td class="code"><code>    for subdir in read_dir_sorted(&amp;brain_dir, warnings)</code></td></tr>
+<tr id="L349" class="covered"><td class="number"><a href="#L349">349</a></td><td class="count">2</td><td class="code"><code>        .into_iter()</code></td></tr>
+<tr id="L350" class="covered"><td class="number"><a href="#L350">350</a></td><td class="count">5</td><td class="code"><code>        .filter(|p| p.is_dir())</code></td></tr>
+<tr id="L351" class="plain"><td class="number"><a href="#L351">351</a></td><td class="count"></td><td class="code"><code>    {</code></td></tr>
+<tr id="L352" class="covered"><td class="number"><a href="#L352">352</a></td><td class="count">5</td><td class="code"><code>        for path in read_dir_sorted(&amp;subdir, warnings) {</code></td></tr>
+<tr id="L353" class="covered"><td class="number"><a href="#L353">353</a></td><td class="count">5</td><td class="code"><code>            if path.extension().and_then(|e| e.to_str()) != Some(&quot;md&quot;) {</code></td></tr>
+<tr id="L354" class="missed"><td class="number"><a href="#L354">354</a></td><td class="count">0</td><td class="code"><code>                continue;</code></td></tr>
+<tr id="L355" class="covered"><td class="number"><a href="#L355">355</a></td><td class="count">5</td><td class="code"><code>            }</code></td></tr>
+<tr id="L356" class="covered"><td class="number"><a href="#L356">356</a></td><td class="count">5</td><td class="code"><code>            let path_str = path.to_string_lossy();</code></td></tr>
+<tr id="L357" class="covered"><td class="number"><a href="#L357">357</a></td><td class="count">5</td><td class="code"><code>            let Some(uuid) = extract_first_uuid(&amp;path_str) else {</code></td></tr>
+<tr id="L358" class="missed"><td class="number"><a href="#L358">358</a></td><td class="count">0</td><td class="code"><code>                continue;</code></td></tr>
+<tr id="L359" class="plain"><td class="number"><a href="#L359">359</a></td><td class="count"></td><td class="code"><code>            };</code></td></tr>
+<tr id="L360" class="covered"><td class="number"><a href="#L360">360</a></td><td class="count">5</td><td class="code"><code>            let key = SessionKey {</code></td></tr>
+<tr id="L361" class="covered"><td class="number"><a href="#L361">361</a></td><td class="count">5</td><td class="code"><code>                agent: Agent::Antigravity,</code></td></tr>
+<tr id="L362" class="covered"><td class="number"><a href="#L362">362</a></td><td class="count">5</td><td class="code"><code>                id: uuid.to_string(),</code></td></tr>
+<tr id="L363" class="covered"><td class="number"><a href="#L363">363</a></td><td class="count">5</td><td class="code"><code>            };</code></td></tr>
+<tr id="L364" class="covered"><td class="number"><a href="#L364">364</a></td><td class="count">5</td><td class="code"><code>            if meta.get(&amp;key).and_then(|r| r.title.as_ref()).is_some() {</code></td></tr>
+<tr id="L365" class="covered"><td class="number"><a href="#L365">365</a></td><td class="count">2</td><td class="code"><code>                continue;</code></td></tr>
+<tr id="L366" class="covered"><td class="number"><a href="#L366">366</a></td><td class="count">3</td><td class="code"><code>            }</code></td></tr>
+<tr id="L367" class="covered"><td class="number"><a href="#L367">367</a></td><td class="count">3</td><td class="code"><code>            let Some(bytes) = read_prefix(&amp;path, BRAIN_HEAD_BYTES, warnings) else {</code></td></tr>
+<tr id="L368" class="covered"><td class="number"><a href="#L368">368</a></td><td class="count">1</td><td class="code"><code>                continue;</code></td></tr>
+<tr id="L369" class="plain"><td class="number"><a href="#L369">369</a></td><td class="count"></td><td class="code"><code>            };</code></td></tr>
+<tr id="L370" class="covered"><td class="number"><a href="#L370">370</a></td><td class="count">2</td><td class="code"><code>            let head = String::from_utf8_lossy(&amp;bytes);</code></td></tr>
+<tr id="L371" class="covered"><td class="number"><a href="#L371">371</a></td><td class="count">2</td><td class="code"><code>            for line in head.lines() {</code></td></tr>
+<tr id="L372" class="covered"><td class="number"><a href="#L372">372</a></td><td class="count">3</td><td class="code"><code>                if let Some(heading) = line.trim().strip_prefix(&quot;# &quot;) {</code></td></tr>
+<tr id="L373" class="covered"><td class="number"><a href="#L373">373</a></td><td class="count">2</td><td class="code"><code>                    let title: String = heading.chars().take(TITLE_CHARS).collect();</code></td></tr>
+<tr id="L374" class="covered"><td class="number"><a href="#L374">374</a></td><td class="count">2</td><td class="code"><code>                    if !title.is_empty() {</code></td></tr>
+<tr id="L375" class="covered"><td class="number"><a href="#L375">375</a></td><td class="count">2</td><td class="code"><code>                        record_title(meta, uuid, title);</code></td></tr>
+<tr id="L376" class="missed"><td class="number"><a href="#L376">376</a></td><td class="count">0</td><td class="code"><code>                    }</code></td></tr>
+<tr id="L377" class="covered"><td class="number"><a href="#L377">377</a></td><td class="count">2</td><td class="code"><code>                    break;</code></td></tr>
+<tr id="L378" class="covered"><td class="number"><a href="#L378">378</a></td><td class="count">1</td><td class="code"><code>                }</code></td></tr>
+<tr id="L379" class="plain"><td class="number"><a href="#L379">379</a></td><td class="count"></td><td class="code"><code>            }</code></td></tr>
+<tr id="L380" class="plain"><td class="number"><a href="#L380">380</a></td><td class="count"></td><td class="code"><code>        }</code></td></tr>
+<tr id="L381" class="plain"><td class="number"><a href="#L381">381</a></td><td class="count"></td><td class="code"><code>    }</code></td></tr>
+<tr id="L382" class="covered"><td class="number"><a href="#L382">382</a></td><td class="count">12</td><td class="code"><code>}</code></td></tr>
+<tr id="L383" class="plain"><td class="number"><a href="#L383">383</a></td><td class="count"></td><td class="code"><code></code></td></tr>
+<tr id="L384" class="covered"><td class="number"><a href="#L384">384</a></td><td class="count">13</td><td class="code"><code>fn extract_pbtxt_title(text: &amp;str) -&gt; Option&lt;&amp;str&gt; {</code></td></tr>
+<tr id="L385" class="covered"><td class="number"><a href="#L385">385</a></td><td class="count">13</td><td class="code"><code>    let mut rest = text;</code></td></tr>
+<tr id="L386" class="covered"><td class="number"><a href="#L386">386</a></td><td class="count">13</td><td class="code"><code>    let mut base = 0;</code></td></tr>
+<tr id="L387" class="covered"><td class="number"><a href="#L387">387</a></td><td class="count">13</td><td class="code"><code>    while let Some(pos) = rest.find(&quot;title:&quot;) {</code></td></tr>
+<tr id="L388" class="covered"><td class="number"><a href="#L388">388</a></td><td class="count">13</td><td class="code"><code>        let abs = base + pos;</code></td></tr>
+<tr id="L389" class="covered"><td class="number"><a href="#L389">389</a></td><td class="count">13</td><td class="code"><code>        let boundary_ok = abs == 0</code></td></tr>
+<tr id="L390" class="missed"><td class="number"><a href="#L390">390</a></td><td class="count">0</td><td class="code"><code>            || (!text.as_bytes()[abs - 1].is_ascii_alphanumeric()</code></td></tr>
+<tr id="L391" class="missed"><td class="number"><a href="#L391">391</a></td><td class="count">0</td><td class="code"><code>                &amp;&amp; text.as_bytes()[abs - 1] != b'_');</code></td></tr>
+<tr id="L392" class="covered"><td class="number"><a href="#L392">392</a></td><td class="count">13</td><td class="code"><code>        let after_key = &amp;rest[pos + &quot;title:&quot;.len()..];</code></td></tr>
+<tr id="L393" class="covered"><td class="number"><a href="#L393">393</a></td><td class="count">13</td><td class="code"><code>        if boundary_ok &amp;&amp; let Some(inner) = after_key.trim_start().strip_prefix('&quot;') {</code></td></tr>
+<tr id="L394" class="covered"><td class="number"><a href="#L394">394</a></td><td class="count">13</td><td class="code"><code>            let mut chars = inner.char_indices();</code></td></tr>
+<tr id="L395" class="covered"><td class="number"><a href="#L395">395</a></td><td class="count">219</td><td class="code"><code>            while let Some((idx, ch)) = chars.next() {</code></td></tr>
+<tr id="L396" class="covered"><td class="number"><a href="#L396">396</a></td><td class="count">218</td><td class="code"><code>                match ch {</code></td></tr>
+<tr id="L397" class="plain"><td class="number"><a href="#L397">397</a></td><td class="count"></td><td class="code"><code>                    '\\' =&gt; {</code></td></tr>
+<tr id="L398" class="covered"><td class="number"><a href="#L398">398</a></td><td class="count">13</td><td class="code"><code>                        chars.next();</code></td></tr>
+<tr id="L399" class="plain"><td class="number"><a href="#L399">399</a></td><td class="count"></td><td class="code"><code>                    }</code></td></tr>
+<tr id="L400" class="covered"><td class="number"><a href="#L400">400</a></td><td class="count">12</td><td class="code"><code>                    '&quot;' =&gt; return Some(&amp;inner[..idx]),</code></td></tr>
+<tr id="L401" class="covered"><td class="number"><a href="#L401">401</a></td><td class="count">193</td><td class="code"><code>                    _ =&gt; {}</code></td></tr>
+<tr id="L402" class="plain"><td class="number"><a href="#L402">402</a></td><td class="count"></td><td class="code"><code>                }</code></td></tr>
+<tr id="L403" class="plain"><td class="number"><a href="#L403">403</a></td><td class="count"></td><td class="code"><code>            }</code></td></tr>
+<tr id="L404" class="covered"><td class="number"><a href="#L404">404</a></td><td class="count">1</td><td class="code"><code>            return None;</code></td></tr>
+<tr id="L405" class="missed"><td class="number"><a href="#L405">405</a></td><td class="count">0</td><td class="code"><code>        }</code></td></tr>
+<tr id="L406" class="missed"><td class="number"><a href="#L406">406</a></td><td class="count">0</td><td class="code"><code>        base = abs + &quot;title:&quot;.len();</code></td></tr>
+<tr id="L407" class="missed"><td class="number"><a href="#L407">407</a></td><td class="count">0</td><td class="code"><code>        rest = after_key;</code></td></tr>
+<tr id="L408" class="plain"><td class="number"><a href="#L408">408</a></td><td class="count"></td><td class="code"><code>    }</code></td></tr>
+<tr id="L409" class="missed"><td class="number"><a href="#L409">409</a></td><td class="count">0</td><td class="code"><code>    None</code></td></tr>
+<tr id="L410" class="covered"><td class="number"><a href="#L410">410</a></td><td class="count">13</td><td class="code"><code>}</code></td></tr>
+<tr id="L411" class="plain"><td class="number"><a href="#L411">411</a></td><td class="count"></td><td class="code"><code></code></td></tr>
+<tr id="L412" class="covered"><td class="number"><a href="#L412">412</a></td><td class="count">12</td><td class="code"><code>fn unescape_pbtxt(raw: &amp;str) -&gt; String {</code></td></tr>
+<tr id="L413" class="covered"><td class="number"><a href="#L413">413</a></td><td class="count">12</td><td class="code"><code>    let mut out = Vec::with_capacity(raw.len());</code></td></tr>
+<tr id="L414" class="covered"><td class="number"><a href="#L414">414</a></td><td class="count">12</td><td class="code"><code>    let mut bytes = raw.as_bytes();</code></td></tr>
+<tr id="L415" class="covered"><td class="number"><a href="#L415">415</a></td><td class="count">198</td><td class="code"><code>    while !bytes.is_empty() {</code></td></tr>
+<tr id="L416" class="covered"><td class="number"><a href="#L416">416</a></td><td class="count">186</td><td class="code"><code>        if bytes[0] != b'\\' {</code></td></tr>
+<tr id="L417" class="covered"><td class="number"><a href="#L417">417</a></td><td class="count">174</td><td class="code"><code>            out.push(bytes[0]);</code></td></tr>
+<tr id="L418" class="covered"><td class="number"><a href="#L418">418</a></td><td class="count">174</td><td class="code"><code>            bytes = &amp;bytes[1..];</code></td></tr>
+<tr id="L419" class="covered"><td class="number"><a href="#L419">419</a></td><td class="count">174</td><td class="code"><code>            continue;</code></td></tr>
+<tr id="L420" class="covered"><td class="number"><a href="#L420">420</a></td><td class="count">12</td><td class="code"><code>        }</code></td></tr>
+<tr id="L421" class="covered"><td class="number"><a href="#L421">421</a></td><td class="count">12</td><td class="code"><code>        if bytes.len() == 1 {</code></td></tr>
+<tr id="L422" class="missed"><td class="number"><a href="#L422">422</a></td><td class="count">0</td><td class="code"><code>            out.push(b'\\');</code></td></tr>
+<tr id="L423" class="missed"><td class="number"><a href="#L423">423</a></td><td class="count">0</td><td class="code"><code>            break;</code></td></tr>
+<tr id="L424" class="covered"><td class="number"><a href="#L424">424</a></td><td class="count">12</td><td class="code"><code>        }</code></td></tr>
+<tr id="L425" class="covered"><td class="number"><a href="#L425">425</a></td><td class="count">12</td><td class="code"><code>        match bytes[1] {</code></td></tr>
+<tr id="L426" class="plain"><td class="number"><a href="#L426">426</a></td><td class="count"></td><td class="code"><code>            b'n' =&gt; {</code></td></tr>
+<tr id="L427" class="covered"><td class="number"><a href="#L427">427</a></td><td class="count">1</td><td class="code"><code>                out.push(b'\n');</code></td></tr>
+<tr id="L428" class="covered"><td class="number"><a href="#L428">428</a></td><td class="count">1</td><td class="code"><code>                bytes = &amp;bytes[2..];</code></td></tr>
+<tr id="L429" class="plain"><td class="number"><a href="#L429">429</a></td><td class="count"></td><td class="code"><code>            }</code></td></tr>
+<tr id="L430" class="plain"><td class="number"><a href="#L430">430</a></td><td class="count"></td><td class="code"><code>            b'r' =&gt; {</code></td></tr>
+<tr id="L431" class="missed"><td class="number"><a href="#L431">431</a></td><td class="count">0</td><td class="code"><code>                out.push(b'\r');</code></td></tr>
+<tr id="L432" class="missed"><td class="number"><a href="#L432">432</a></td><td class="count">0</td><td class="code"><code>                bytes = &amp;bytes[2..];</code></td></tr>
+<tr id="L433" class="plain"><td class="number"><a href="#L433">433</a></td><td class="count"></td><td class="code"><code>            }</code></td></tr>
+<tr id="L434" class="plain"><td class="number"><a href="#L434">434</a></td><td class="count"></td><td class="code"><code>            b't' =&gt; {</code></td></tr>
+<tr id="L435" class="covered"><td class="number"><a href="#L435">435</a></td><td class="count">1</td><td class="code"><code>                out.push(b'\t');</code></td></tr>
+<tr id="L436" class="covered"><td class="number"><a href="#L436">436</a></td><td class="count">1</td><td class="code"><code>                bytes = &amp;bytes[2..];</code></td></tr>
+<tr id="L437" class="plain"><td class="number"><a href="#L437">437</a></td><td class="count"></td><td class="code"><code>            }</code></td></tr>
+<tr id="L438" class="plain"><td class="number"><a href="#L438">438</a></td><td class="count"></td><td class="code"><code>            b'a' =&gt; {</code></td></tr>
+<tr id="L439" class="missed"><td class="number"><a href="#L439">439</a></td><td class="count">0</td><td class="code"><code>                out.push(0x07);</code></td></tr>
+<tr id="L440" class="missed"><td class="number"><a href="#L440">440</a></td><td class="count">0</td><td class="code"><code>                bytes = &amp;bytes[2..];</code></td></tr>
+<tr id="L441" class="plain"><td class="number"><a href="#L441">441</a></td><td class="count"></td><td class="code"><code>            }</code></td></tr>
+<tr id="L442" class="plain"><td class="number"><a href="#L442">442</a></td><td class="count"></td><td class="code"><code>            b'b' =&gt; {</code></td></tr>
+<tr id="L443" class="missed"><td class="number"><a href="#L443">443</a></td><td class="count">0</td><td class="code"><code>                out.push(0x08);</code></td></tr>
+<tr id="L444" class="missed"><td class="number"><a href="#L444">444</a></td><td class="count">0</td><td class="code"><code>                bytes = &amp;bytes[2..];</code></td></tr>
+<tr id="L445" class="plain"><td class="number"><a href="#L445">445</a></td><td class="count"></td><td class="code"><code>            }</code></td></tr>
+<tr id="L446" class="plain"><td class="number"><a href="#L446">446</a></td><td class="count"></td><td class="code"><code>            b'f' =&gt; {</code></td></tr>
+<tr id="L447" class="missed"><td class="number"><a href="#L447">447</a></td><td class="count">0</td><td class="code"><code>                out.push(0x0C);</code></td></tr>
+<tr id="L448" class="missed"><td class="number"><a href="#L448">448</a></td><td class="count">0</td><td class="code"><code>                bytes = &amp;bytes[2..];</code></td></tr>
+<tr id="L449" class="plain"><td class="number"><a href="#L449">449</a></td><td class="count"></td><td class="code"><code>            }</code></td></tr>
+<tr id="L450" class="plain"><td class="number"><a href="#L450">450</a></td><td class="count"></td><td class="code"><code>            b'v' =&gt; {</code></td></tr>
+<tr id="L451" class="missed"><td class="number"><a href="#L451">451</a></td><td class="count">0</td><td class="code"><code>                out.push(0x0B);</code></td></tr>
+<tr id="L452" class="missed"><td class="number"><a href="#L452">452</a></td><td class="count">0</td><td class="code"><code>                bytes = &amp;bytes[2..];</code></td></tr>
+<tr id="L453" class="plain"><td class="number"><a href="#L453">453</a></td><td class="count"></td><td class="code"><code>            }</code></td></tr>
+<tr id="L454" class="plain"><td class="number"><a href="#L454">454</a></td><td class="count"></td><td class="code"><code>            b'\\' =&gt; {</code></td></tr>
+<tr id="L455" class="covered"><td class="number"><a href="#L455">455</a></td><td class="count">1</td><td class="code"><code>                out.push(b'\\');</code></td></tr>
+<tr id="L456" class="covered"><td class="number"><a href="#L456">456</a></td><td class="count">1</td><td class="code"><code>                bytes = &amp;bytes[2..];</code></td></tr>
+<tr id="L457" class="plain"><td class="number"><a href="#L457">457</a></td><td class="count"></td><td class="code"><code>            }</code></td></tr>
+<tr id="L458" class="plain"><td class="number"><a href="#L458">458</a></td><td class="count"></td><td class="code"><code>            b'&quot;' =&gt; {</code></td></tr>
+<tr id="L459" class="covered"><td class="number"><a href="#L459">459</a></td><td class="count">1</td><td class="code"><code>                out.push(b'&quot;');</code></td></tr>
+<tr id="L460" class="covered"><td class="number"><a href="#L460">460</a></td><td class="count">1</td><td class="code"><code>                bytes = &amp;bytes[2..];</code></td></tr>
+<tr id="L461" class="plain"><td class="number"><a href="#L461">461</a></td><td class="count"></td><td class="code"><code>            }</code></td></tr>
+<tr id="L462" class="plain"><td class="number"><a href="#L462">462</a></td><td class="count"></td><td class="code"><code>            b'\'' =&gt; {</code></td></tr>
+<tr id="L463" class="missed"><td class="number"><a href="#L463">463</a></td><td class="count">0</td><td class="code"><code>                out.push(b'\'');</code></td></tr>
+<tr id="L464" class="missed"><td class="number"><a href="#L464">464</a></td><td class="count">0</td><td class="code"><code>                bytes = &amp;bytes[2..];</code></td></tr>
+<tr id="L465" class="plain"><td class="number"><a href="#L465">465</a></td><td class="count"></td><td class="code"><code>            }</code></td></tr>
+<tr id="L466" class="plain"><td class="number"><a href="#L466">466</a></td><td class="count"></td><td class="code"><code>            b'?' =&gt; {</code></td></tr>
+<tr id="L467" class="missed"><td class="number"><a href="#L467">467</a></td><td class="count">0</td><td class="code"><code>                out.push(b'?');</code></td></tr>
+<tr id="L468" class="missed"><td class="number"><a href="#L468">468</a></td><td class="count">0</td><td class="code"><code>                bytes = &amp;bytes[2..];</code></td></tr>
+<tr id="L469" class="plain"><td class="number"><a href="#L469">469</a></td><td class="count"></td><td class="code"><code>            }</code></td></tr>
+<tr id="L470" class="plain"><td class="number"><a href="#L470">470</a></td><td class="count"></td><td class="code"><code>            b'0'..=b'7' =&gt; {</code></td></tr>
+<tr id="L471" class="covered"><td class="number"><a href="#L471">471</a></td><td class="count">2</td><td class="code"><code>                let len = bytes[1..]</code></td></tr>
+<tr id="L472" class="covered"><td class="number"><a href="#L472">472</a></td><td class="count">2</td><td class="code"><code>                    .iter()</code></td></tr>
+<tr id="L473" class="covered"><td class="number"><a href="#L473">473</a></td><td class="count">2</td><td class="code"><code>                    .take(3)</code></td></tr>
+<tr id="L474" class="covered"><td class="number"><a href="#L474">474</a></td><td class="count">6</td><td class="code"><code>                    .take_while(|b| matches!(b, b'0'..=b'7'))</code></td></tr>
+<tr id="L475" class="plain"><td class="number"><a href="#L475">475</a></td><td class="count"></td><td class="code"><code>                    .count();</code></td></tr>
+<tr id="L476" class="covered"><td class="number"><a href="#L476">476</a></td><td class="count">2</td><td class="code"><code>                let val = u32::from_str_radix(std::str::from_utf8(&amp;bytes[1..1 + len]).unwrap(), 8)</code></td></tr>
+<tr id="L477" class="covered"><td class="number"><a href="#L477">477</a></td><td class="count">2</td><td class="code"><code>                    .unwrap();</code></td></tr>
+<tr id="L478" class="covered"><td class="number"><a href="#L478">478</a></td><td class="count">2</td><td class="code"><code>                out.push(val as u8);</code></td></tr>
+<tr id="L479" class="covered"><td class="number"><a href="#L479">479</a></td><td class="count">2</td><td class="code"><code>                bytes = &amp;bytes[1 + len..];</code></td></tr>
+<tr id="L480" class="plain"><td class="number"><a href="#L480">480</a></td><td class="count"></td><td class="code"><code>            }</code></td></tr>
+<tr id="L481" class="plain"><td class="number"><a href="#L481">481</a></td><td class="count"></td><td class="code"><code>            b'x' =&gt; {</code></td></tr>
+<tr id="L482" class="covered"><td class="number"><a href="#L482">482</a></td><td class="count">3</td><td class="code"><code>                let len = bytes[2..]</code></td></tr>
+<tr id="L483" class="covered"><td class="number"><a href="#L483">483</a></td><td class="count">3</td><td class="code"><code>                    .iter()</code></td></tr>
+<tr id="L484" class="covered"><td class="number"><a href="#L484">484</a></td><td class="count">3</td><td class="code"><code>                    .take(2)</code></td></tr>
+<tr id="L485" class="covered"><td class="number"><a href="#L485">485</a></td><td class="count">5</td><td class="code"><code>                    .take_while(|b| b.is_ascii_hexdigit())</code></td></tr>
+<tr id="L486" class="plain"><td class="number"><a href="#L486">486</a></td><td class="count"></td><td class="code"><code>                    .count();</code></td></tr>
+<tr id="L487" class="covered"><td class="number"><a href="#L487">487</a></td><td class="count">3</td><td class="code"><code>                if len &gt; 0 {</code></td></tr>
+<tr id="L488" class="covered"><td class="number"><a href="#L488">488</a></td><td class="count">2</td><td class="code"><code>                    out.push(</code></td></tr>
+<tr id="L489" class="covered"><td class="number"><a href="#L489">489</a></td><td class="count">2</td><td class="code"><code>                        u8::from_str_radix(std::str::from_utf8(&amp;bytes[2..2 + len]).unwrap(), 16)</code></td></tr>
+<tr id="L490" class="covered"><td class="number"><a href="#L490">490</a></td><td class="count">2</td><td class="code"><code>                            .unwrap(),</code></td></tr>
+<tr id="L491" class="covered"><td class="number"><a href="#L491">491</a></td><td class="count">2</td><td class="code"><code>                    );</code></td></tr>
+<tr id="L492" class="covered"><td class="number"><a href="#L492">492</a></td><td class="count">2</td><td class="code"><code>                    bytes = &amp;bytes[2 + len..];</code></td></tr>
+<tr id="L493" class="plain"><td class="number"><a href="#L493">493</a></td><td class="count"></td><td class="code"><code>                } else {</code></td></tr>
+<tr id="L494" class="covered"><td class="number"><a href="#L494">494</a></td><td class="count">1</td><td class="code"><code>                    out.extend_from_slice(b&quot;\\x&quot;);</code></td></tr>
+<tr id="L495" class="covered"><td class="number"><a href="#L495">495</a></td><td class="count">1</td><td class="code"><code>                    bytes = &amp;bytes[2..];</code></td></tr>
+<tr id="L496" class="plain"><td class="number"><a href="#L496">496</a></td><td class="count"></td><td class="code"><code>                }</code></td></tr>
+<tr id="L497" class="plain"><td class="number"><a href="#L497">497</a></td><td class="count"></td><td class="code"><code>            }</code></td></tr>
+<tr id="L498" class="plain"><td class="number"><a href="#L498">498</a></td><td class="count"></td><td class="code"><code>            b'u' | b'U' =&gt; {</code></td></tr>
+<tr id="L499" class="covered"><td class="number"><a href="#L499">499</a></td><td class="count">2</td><td class="code"><code>                let width = if bytes[1] == b'u' { 4 } else { 8 };</code></td></tr>
+<tr id="L500" class="covered"><td class="number"><a href="#L500">500</a></td><td class="count">2</td><td class="code"><code>                let digits = bytes</code></td></tr>
+<tr id="L501" class="covered"><td class="number"><a href="#L501">501</a></td><td class="count">2</td><td class="code"><code>                    .get(2..2 + width)</code></td></tr>
+<tr id="L502" class="covered"><td class="number"><a href="#L502">502</a></td><td class="count">12</td><td class="code"><code>                    .filter(|s| s.iter().all(|b| b.is_ascii_hexdigit()));</code></td></tr>
+<tr id="L503" class="covered"><td class="number"><a href="#L503">503</a></td><td class="count">2</td><td class="code"><code>                if let Some(hex) = digits</code></td></tr>
+<tr id="L504" class="covered"><td class="number"><a href="#L504">504</a></td><td class="count">2</td><td class="code"><code>                    &amp;&amp; let Some(cp) = u32::from_str_radix(std::str::from_utf8(hex).unwrap(), 16)</code></td></tr>
+<tr id="L505" class="covered"><td class="number"><a href="#L505">505</a></td><td class="count">2</td><td class="code"><code>                        .ok()</code></td></tr>
+<tr id="L506" class="covered"><td class="number"><a href="#L506">506</a></td><td class="count">2</td><td class="code"><code>                        .and_then(char::from_u32)</code></td></tr>
+<tr id="L507" class="plain"><td class="number"><a href="#L507">507</a></td><td class="count"></td><td class="code"><code>                {</code></td></tr>
+<tr id="L508" class="covered"><td class="number"><a href="#L508">508</a></td><td class="count">2</td><td class="code"><code>                    let mut buf = [0u8; 4];</code></td></tr>
+<tr id="L509" class="covered"><td class="number"><a href="#L509">509</a></td><td class="count">2</td><td class="code"><code>                    out.extend_from_slice(cp.encode_utf8(&amp;mut buf).as_bytes());</code></td></tr>
+<tr id="L510" class="covered"><td class="number"><a href="#L510">510</a></td><td class="count">2</td><td class="code"><code>                    bytes = &amp;bytes[2 + width..];</code></td></tr>
+<tr id="L511" class="plain"><td class="number"><a href="#L511">511</a></td><td class="count"></td><td class="code"><code>                } else {</code></td></tr>
+<tr id="L512" class="missed"><td class="number"><a href="#L512">512</a></td><td class="count">0</td><td class="code"><code>                    out.extend_from_slice(&amp;[b'\\', bytes[1]]);</code></td></tr>
+<tr id="L513" class="missed"><td class="number"><a href="#L513">513</a></td><td class="count">0</td><td class="code"><code>                    bytes = &amp;bytes[2..];</code></td></tr>
+<tr id="L514" class="plain"><td class="number"><a href="#L514">514</a></td><td class="count"></td><td class="code"><code>                }</code></td></tr>
+<tr id="L515" class="plain"><td class="number"><a href="#L515">515</a></td><td class="count"></td><td class="code"><code>            }</code></td></tr>
+<tr id="L516" class="plain"><td class="number"><a href="#L516">516</a></td><td class="count"></td><td class="code"><code>            other =&gt; {</code></td></tr>
+<tr id="L517" class="covered"><td class="number"><a href="#L517">517</a></td><td class="count">1</td><td class="code"><code>                out.extend_from_slice(&amp;[b'\\', other]);</code></td></tr>
+<tr id="L518" class="covered"><td class="number"><a href="#L518">518</a></td><td class="count">1</td><td class="code"><code>                bytes = &amp;bytes[2..];</code></td></tr>
+<tr id="L519" class="plain"><td class="number"><a href="#L519">519</a></td><td class="count"></td><td class="code"><code>            }</code></td></tr>
+<tr id="L520" class="plain"><td class="number"><a href="#L520">520</a></td><td class="count"></td><td class="code"><code>        }</code></td></tr>
+<tr id="L521" class="plain"><td class="number"><a href="#L521">521</a></td><td class="count"></td><td class="code"><code>    }</code></td></tr>
+<tr id="L522" class="covered"><td class="number"><a href="#L522">522</a></td><td class="count">12</td><td class="code"><code>    String::from_utf8_lossy(&amp;out).into_owned()</code></td></tr>
+<tr id="L523" class="covered"><td class="number"><a href="#L523">523</a></td><td class="count">12</td><td class="code"><code>}</code></td></tr>
+<tr id="L524" class="plain"><td class="number"><a href="#L524">524</a></td><td class="count"></td><td class="code"><code></code></td></tr>
+<tr id="L525" class="covered"><td class="number"><a href="#L525">525</a></td><td class="count">554</td><td class="code"><code>fn is_canonical_uuid(slice: &amp;[u8]) -&gt; bool {</code></td></tr>
+<tr id="L526" class="covered"><td class="number"><a href="#L526">526</a></td><td class="count">554</td><td class="code"><code>    slice.len() == UUID_LEN</code></td></tr>
+<tr id="L527" class="covered"><td class="number"><a href="#L527">527</a></td><td class="count">1502</td><td class="code"><code>        &amp;&amp; slice.iter().enumerate().all(|(i, &amp;b)| {</code></td></tr>
+<tr id="L528" class="covered"><td class="number"><a href="#L528">528</a></td><td class="count">1502</td><td class="code"><code>            if UUID_HYPHENS.contains(&amp;i) {</code></td></tr>
+<tr id="L529" class="covered"><td class="number"><a href="#L529">529</a></td><td class="count">64</td><td class="code"><code>                b == b'-'</code></td></tr>
+<tr id="L530" class="plain"><td class="number"><a href="#L530">530</a></td><td class="count"></td><td class="code"><code>            } else {</code></td></tr>
+<tr id="L531" class="covered"><td class="number"><a href="#L531">531</a></td><td class="count">1438</td><td class="code"><code>                matches!(b, b'0'..=b'9' | b'a'..=b'f')</code></td></tr>
+<tr id="L532" class="plain"><td class="number"><a href="#L532">532</a></td><td class="count"></td><td class="code"><code>            }</code></td></tr>
+<tr id="L533" class="covered"><td class="number"><a href="#L533">533</a></td><td class="count">1502</td><td class="code"><code>        })</code></td></tr>
+<tr id="L534" class="covered"><td class="number"><a href="#L534">534</a></td><td class="count">554</td><td class="code"><code>}</code></td></tr>
+<tr id="L535" class="plain"><td class="number"><a href="#L535">535</a></td><td class="count"></td><td class="code"><code></code></td></tr>
+<tr id="L536" class="covered"><td class="number"><a href="#L536">536</a></td><td class="count">5</td><td class="code"><code>fn extract_first_uuid(text: &amp;str) -&gt; Option&lt;&amp;str&gt; {</code></td></tr>
+<tr id="L537" class="covered"><td class="number"><a href="#L537">537</a></td><td class="count">5</td><td class="code"><code>    let bytes = text.as_bytes();</code></td></tr>
+<tr id="L538" class="covered"><td class="number"><a href="#L538">538</a></td><td class="count">5</td><td class="code"><code>    for slice in bytes.windows(UUID_LEN) {</code></td></tr>
+<tr id="L539" class="covered"><td class="number"><a href="#L539">539</a></td><td class="count">543</td><td class="code"><code>        if is_canonical_uuid(slice) {</code></td></tr>
+<tr id="L540" class="covered"><td class="number"><a href="#L540">540</a></td><td class="count">5</td><td class="code"><code>            return std::str::from_utf8(slice).ok();</code></td></tr>
+<tr id="L541" class="covered"><td class="number"><a href="#L541">541</a></td><td class="count">538</td><td class="code"><code>        }</code></td></tr>
+<tr id="L542" class="plain"><td class="number"><a href="#L542">542</a></td><td class="count"></td><td class="code"><code>    }</code></td></tr>
+<tr id="L543" class="missed"><td class="number"><a href="#L543">543</a></td><td class="count">0</td><td class="code"><code>    None</code></td></tr>
+<tr id="L544" class="covered"><td class="number"><a href="#L544">544</a></td><td class="count">5</td><td class="code"><code>}</code></td></tr>
+</tbody>
+</table>
+</main>
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title></title>
+<link rel="stylesheet" href="">
+</head>
+<body class="">
+<header class="page-header">
+
+</header>
+<main>
+<nav class="minimap" aria-label="Missed lines"><a class="mark missed" href="#L65" style="top: 11.76%; height: 0.92%"></a><a class="mark missed" href="#L76" style="top: 13.79%; height: 0.74%"></a><a class="mark missed" href="#L99" style="top: 18.01%; height: 0.92%"></a><a class="mark missed" href="#L128" style="top: 23.35%; height: 0.18%"></a><a class="mark missed" href="#L135" style="top: 24.63%; height: 0.18%"></a><a class="mark missed" href="#L148" style="top: 27.02%; height: 0.18%"></a><a class="mark missed" href="#L167" style="top: 30.51%; height: 0.18%"></a><a class="mark missed" href="#L177" style="top: 32.35%; height: 0.18%"></a><a class="mark missed" href="#L184" style="top: 33.64%; height: 0.18%"></a><a class="mark missed" href="#L222" style="top: 40.62%; height: 0.92%"></a><a class="mark missed" href="#L232" style="top: 42.46%; height: 0.92%"></a><a class="mark partly" href="#L269" style="top: 49.26%; height: 0.18%"></a><a class="mark partly" href="#L271" style="top: 49.63%; height: 0.18%"></a><a class="mark partly" href="#L276" style="top: 50.55%; height: 0.37%"></a><a class="mark missed" href="#L280" style="top: 51.29%; height: 0.37%"></a><a class="mark missed" href="#L283" style="top: 51.84%; height: 0.55%"></a><a class="mark missed" href="#L338" style="top: 61.95%; height: 0.18%"></a><a class="mark missed" href="#L354" style="top: 64.89%; height: 0.18%"></a><a class="mark missed" href="#L358" style="top: 65.62%; height: 0.18%"></a><a class="mark missed" href="#L376" style="top: 68.93%; height: 0.18%"></a><a class="mark missed" href="#L390" style="top: 71.51%; height: 0.37%"></a><a class="mark missed" href="#L405" style="top: 74.26%; height: 0.55%"></a><a class="mark missed" href="#L409" style="top: 75.00%; height: 0.18%"></a><a class="mark missed" href="#L422" style="top: 77.39%; height: 0.37%"></a><a class="mark missed" href="#L431" style="top: 79.04%; height: 0.37%"></a><a class="mark missed" href="#L439" style="top: 80.51%; height: 0.37%"></a><a class="mark missed" href="#L443" style="top: 81.25%; height: 0.37%"></a><a class="mark missed" href="#L447" style="top: 81.99%; height: 0.37%"></a><a class="mark missed" href="#L451" style="top: 82.72%; height: 0.37%"></a><a class="mark missed" href="#L463" style="top: 84.93%; height: 0.37%"></a><a class="mark missed" href="#L467" style="top: 85.66%; height: 0.37%"></a><a class="mark missed" href="#L512" style="top: 93.93%; height: 0.37%"></a><a class="mark missed" href="#L543" style="top: 99.63%; height: 0.18%"></a></nav>
+</main>
+</body>
+</html>
+
+<script>(() => {
+  const header = document.querySelector(".page-header");
+  const measureHeader = () =>
+    document.documentElement.style.setProperty("--header-height", header.offsetHeight + "px");
+  measureHeader();
+  addEventListener("resize", measureHeader);
+  if (location.hash) document.querySelector(location.hash)?.scrollIntoView();
+  const isMiss = row => row && (row.classList.contains("missed") || row.classList.contains("partly"));
+  const runs = [...document.querySelectorAll("tr.missed, tr.partly")]
+    .filter(row => !isMiss(row.previousElementSibling));
+  document.addEventListener("keydown", event => {
+    if (event.metaKey || event.ctrlKey || event.altKey || (event.key !== "n" && event.key !== "p")) return;
+    // Rows land a little below the sticky header, and "next" means below that spot,
+    // so pressing n again moves on instead of finding the same row.
+    const spot = header.getBoundingClientRect().bottom + 24;
+    const target = event.key === "n"
+      ? runs.find(row => row.getBoundingClientRect().top > spot + 2)
+      : runs.findLast(row => row.getBoundingClientRect().top < spot - 2);
+    if (!target) return;
+    event.preventDefault();
+    window.scrollBy(0, target.getBoundingClientRect().top - spot);
+    history.replaceState(null, "", "#" + target.id);
+  });
+})();</script>
+</body>
+</html>
