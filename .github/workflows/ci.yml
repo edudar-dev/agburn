@@ -18,11 +18,16 @@ jobs:
     runs-on: ${{ matrix.os }}
     steps:
       - uses: actions/checkout@v7
-      - run: rustup toolchain install 1.100.1 --profile minimal --component rustfmt --component clippy
-      - run: cargo fmt --check
-      - run: cargo fetch --locked
-      - run: cargo clippy --offline --locked --all-targets -- -D warnings
-      - run: cargo test --offline --locked
+      - name: Install Rust toolchain
+        run: rustup toolchain install 1.100.1 --profile minimal --component rustfmt --component clippy
+      - name: Check formatting
+        run: cargo fmt --check
+      - name: Fetch dependencies
+        run: cargo fetch --locked
+      - name: Run Clippy
+        run: cargo clippy --offline --locked --all-targets -- -D warnings
+      - name: Run tests
+        run: cargo test --offline --locked
 
   packaging:
     name: Release workflow tests
@@ -32,8 +37,10 @@ jobs:
       - uses: actions/setup-python@v7
         with:
           python-version: "3.12"
-      - run: python3 -m pip install PyYAML==6.0.3
-      - run: python3 packaging/test-release.py
+      - name: Install PyYAML
+        run: python3 -m pip install PyYAML==6.0.3
+      - name: Run release workflow tests
+        run: python3 packaging/test-release.py
 
   coverage:
     name: Coverage report
@@ -41,16 +48,18 @@ jobs:
     steps:
       - uses: actions/checkout@v7
       - uses: edudar/covane/setup@v0.7.0
-      - run: rustup toolchain install 1.100.1 --profile minimal --component llvm-tools-preview
+      - name: Install Rust toolchain
+        run: rustup toolchain install 1.100.1 --profile minimal --component llvm-tools-preview
       - uses: taiki-e/install-action@nextest
       - uses: taiki-e/install-action@cargo-llvm-cov
-      - run: cargo fetch --locked
+      - name: Fetch dependencies
+        run: cargo fetch --locked
       - name: Run tests with coverage
         run: |
           mkdir -p target/report/unit target/report/smoke
           cargo llvm-cov nextest --offline --locked --profile ci --json --output-path coverage.json
           find target -name junit.xml -exec cp {} target/report/unit/tests.xml \;
-      - name: Smoke tests
+      - name: Run smoke tests
         run: |
           cargo build --offline --locked
           covane record --output target/report/smoke/help.xml \
@@ -68,16 +77,17 @@ jobs:
             --pages-branch gh-pages \
             --summary "$GITHUB_STEP_SUMMARY" \
             --title agburn
-      - uses: actions/upload-artifact@v7
+      - name: Upload coverage report
+        uses: actions/upload-artifact@v7
         with:
           name: coverage-report
           path: coverage-html
 
   publish-coverage:
+    if: github.event_name == 'push'
     name: Publish coverage report
-    needs: coverage
-    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
     runs-on: xcode-27
+    needs: coverage
     permissions:
       contents: write
     concurrency:
@@ -85,7 +95,8 @@ jobs:
     steps:
       - uses: actions/checkout@v7
       - uses: edudar/covane/setup@v0.7.0
-      - uses: actions/download-artifact@v8
+      - name: Download coverage report
+        uses: actions/download-artifact@v8
         with:
           name: coverage-report
           path: coverage-html
