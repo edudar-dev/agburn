@@ -1,3 +1,15 @@
+#[path = "pricing/command.rs"]
+mod command;
+
+#[path = "pricing/numbers.rs"]
+mod numbers;
+
+#[path = "pricing/process.rs"]
+mod process;
+
+#[path = "pricing/session.rs"]
+mod session;
+
 use agburn::pricing::parse_sessions;
 use serde_json::json;
 
