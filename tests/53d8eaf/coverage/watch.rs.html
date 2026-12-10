@@ -1,0 +1,194 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>watch.rs · agburn</title>
+<link rel="stylesheet" href="../report.css">
+</head>
+<body class="source-page">
+<header class="page-header">
+<div class="site-heading"><h1 class="site-title">agburn</h1><span class="run">53d8eaf · CI: Use Ubuntu 24.04 for every Linux job</span></div>
+<nav class="tabs" aria-label="Report"><a href="../index.html" aria-current="page">Coverage</a><a href="../tests.html">Tests</a><a href="../../index.html">History</a></nav>
+<p class="path">watch.rs</p>
+<p class="totals"><span class="percent medium">88.4%</span> 76 of 86 lines · 10 missed · 2 partly covered · <span class="percent low">69.6%</span> 48 of 69 regions · 21 missed</p>
+</header>
+<main>
+<table class="source">
+<tbody>
+<tr id="L1" class="plain"><td class="number"><a href="#L1">1</a></td><td class="count"></td><td class="code"><code>pub use crate::render::OutputFormat;</code></td></tr>
+<tr id="L2" class="plain"><td class="number"><a href="#L2">2</a></td><td class="count"></td><td class="code"><code>use chrono::{DateTime, Local};</code></td></tr>
+<tr id="L3" class="plain"><td class="number"><a href="#L3">3</a></td><td class="count"></td><td class="code"><code>use std::io::{self, Write};</code></td></tr>
+<tr id="L4" class="plain"><td class="number"><a href="#L4">4</a></td><td class="count"></td><td class="code"><code></code></td></tr>
+<tr id="L5" class="plain"><td class="number"><a href="#L5">5</a></td><td class="count"></td><td class="code"><code>const ENTER_ALT_SCREEN: &amp;[u8] = b&quot;\x1b[?1049h&quot;;</code></td></tr>
+<tr id="L6" class="plain"><td class="number"><a href="#L6">6</a></td><td class="count"></td><td class="code"><code>const EXIT_ALT_SCREEN: &amp;[u8] = b&quot;\x1b[?1049l&quot;;</code></td></tr>
+<tr id="L7" class="plain"><td class="number"><a href="#L7">7</a></td><td class="count"></td><td class="code"><code>const CLEAR_SCREEN: &amp;[u8] = b&quot;\x1b[H\x1b[2J\x1b[3J&quot;;</code></td></tr>
+<tr id="L8" class="plain"><td class="number"><a href="#L8">8</a></td><td class="count"></td><td class="code"><code></code></td></tr>
+<tr id="L9" class="plain"><td class="number"><a href="#L9">9</a></td><td class="count"></td><td class="code"><code>/// Configuration for continuous watch mode.</code></td></tr>
+<tr id="L10" class="plain"><td class="number"><a href="#L10">10</a></td><td class="count"></td><td class="code"><code>#[derive(Clone, Copy, Debug, PartialEq, Eq)]</code></td></tr>
+<tr id="L11" class="plain"><td class="number"><a href="#L11">11</a></td><td class="count"></td><td class="code"><code>pub struct WatchConfig {</code></td></tr>
+<tr id="L12" class="plain"><td class="number"><a href="#L12">12</a></td><td class="count"></td><td class="code"><code>    pub format: OutputFormat,</code></td></tr>
+<tr id="L13" class="plain"><td class="number"><a href="#L13">13</a></td><td class="count"></td><td class="code"><code>    pub show_pct: bool,</code></td></tr>
+<tr id="L14" class="plain"><td class="number"><a href="#L14">14</a></td><td class="count"></td><td class="code"><code>    pub interval_secs: u64,</code></td></tr>
+<tr id="L15" class="plain"><td class="number"><a href="#L15">15</a></td><td class="count"></td><td class="code"><code>    pub is_tty: bool,</code></td></tr>
+<tr id="L16" class="plain"><td class="number"><a href="#L16">16</a></td><td class="count"></td><td class="code"><code>    pub now_anchored: bool,</code></td></tr>
+<tr id="L17" class="plain"><td class="number"><a href="#L17">17</a></td><td class="count"></td><td class="code"><code>    pub launched: DateTime&lt;Local&gt;,</code></td></tr>
+<tr id="L18" class="plain"><td class="number"><a href="#L18">18</a></td><td class="count"></td><td class="code"><code>}</code></td></tr>
+<tr id="L19" class="plain"><td class="number"><a href="#L19">19</a></td><td class="count"></td><td class="code"><code></code></td></tr>
+<tr id="L20" class="plain"><td class="number"><a href="#L20">20</a></td><td class="count"></td><td class="code"><code>/// Run the watch refresh loop until `wait_next` returns `false` or stdout closes.</code></td></tr>
+<tr id="L21" class="covered"><td class="number"><a href="#L21">21</a></td><td class="count">6</td><td class="code"><code>pub fn run_watch&lt;N, F, S, W, E&gt;(</code></td></tr>
+<tr id="L22" class="covered"><td class="number"><a href="#L22">22</a></td><td class="count">6</td><td class="code"><code>    config: &amp;WatchConfig,</code></td></tr>
+<tr id="L23" class="covered"><td class="number"><a href="#L23">23</a></td><td class="count">6</td><td class="code"><code>    mut now_fn: N,</code></td></tr>
+<tr id="L24" class="covered"><td class="number"><a href="#L24">24</a></td><td class="count">6</td><td class="code"><code>    mut collect_and_render: F,</code></td></tr>
+<tr id="L25" class="covered"><td class="number"><a href="#L25">25</a></td><td class="count">6</td><td class="code"><code>    mut wait_next: S,</code></td></tr>
+<tr id="L26" class="covered"><td class="number"><a href="#L26">26</a></td><td class="count">6</td><td class="code"><code>    out: &amp;mut W,</code></td></tr>
+<tr id="L27" class="covered"><td class="number"><a href="#L27">27</a></td><td class="count">6</td><td class="code"><code>    err: &amp;mut E,</code></td></tr>
+<tr id="L28" class="covered"><td class="number"><a href="#L28">28</a></td><td class="count">6</td><td class="code"><code>) -&gt; io::Result&lt;()&gt;</code></td></tr>
+<tr id="L29" class="covered"><td class="number"><a href="#L29">29</a></td><td class="count">6</td><td class="code"><code>where</code></td></tr>
+<tr id="L30" class="covered"><td class="number"><a href="#L30">30</a></td><td class="count">6</td><td class="code"><code>    N: FnMut() -&gt; DateTime&lt;Local&gt;,</code></td></tr>
+<tr id="L31" class="covered"><td class="number"><a href="#L31">31</a></td><td class="count">6</td><td class="code"><code>    F: FnMut(DateTime&lt;Local&gt;, bool) -&gt; Result&lt;String, String&gt;,</code></td></tr>
+<tr id="L32" class="covered"><td class="number"><a href="#L32">32</a></td><td class="count">6</td><td class="code"><code>    S: FnMut(u64) -&gt; bool,</code></td></tr>
+<tr id="L33" class="covered"><td class="number"><a href="#L33">33</a></td><td class="count">6</td><td class="code"><code>    W: Write,</code></td></tr>
+<tr id="L34" class="covered"><td class="number"><a href="#L34">34</a></td><td class="count">6</td><td class="code"><code>    E: Write,</code></td></tr>
+<tr id="L35" class="plain"><td class="number"><a href="#L35">35</a></td><td class="count"></td><td class="code"><code>{</code></td></tr>
+<tr id="L36" class="covered"><td class="number"><a href="#L36">36</a></td><td class="count">6</td><td class="code"><code>    let alt_screen = config.format == OutputFormat::Pretty &amp;&amp; config.is_tty;</code></td></tr>
+<tr id="L37" class="covered"><td class="number"><a href="#L37">37</a></td><td class="count">6</td><td class="code"><code>    if alt_screen &amp;&amp; let Err(e) = out.write_all(ENTER_ALT_SCREEN) {</code></td></tr>
+<tr id="L38" class="missed"><td class="number"><a href="#L38">38</a></td><td class="count">0</td><td class="code"><code>        return if e.kind() == io::ErrorKind::BrokenPipe {</code></td></tr>
+<tr id="L39" class="missed"><td class="number"><a href="#L39">39</a></td><td class="count">0</td><td class="code"><code>            Ok(())</code></td></tr>
+<tr id="L40" class="plain"><td class="number"><a href="#L40">40</a></td><td class="count"></td><td class="code"><code>        } else {</code></td></tr>
+<tr id="L41" class="missed"><td class="number"><a href="#L41">41</a></td><td class="count">0</td><td class="code"><code>            Err(e)</code></td></tr>
+<tr id="L42" class="plain"><td class="number"><a href="#L42">42</a></td><td class="count"></td><td class="code"><code>        };</code></td></tr>
+<tr id="L43" class="covered"><td class="number"><a href="#L43">43</a></td><td class="count">6</td><td class="code"><code>    }</code></td></tr>
+<tr id="L44" class="plain"><td class="number"><a href="#L44">44</a></td><td class="count"></td><td class="code"><code></code></td></tr>
+<tr id="L45" class="covered"><td class="number"><a href="#L45">45</a></td><td class="count">6</td><td class="code"><code>    let loop_res = run_watch_loop(</code></td></tr>
+<tr id="L46" class="covered"><td class="number"><a href="#L46">46</a></td><td class="count">6</td><td class="code"><code>        config,</code></td></tr>
+<tr id="L47" class="covered"><td class="number"><a href="#L47">47</a></td><td class="count">6</td><td class="code"><code>        alt_screen,</code></td></tr>
+<tr id="L48" class="covered"><td class="number"><a href="#L48">48</a></td><td class="count">6</td><td class="code"><code>        &amp;mut now_fn,</code></td></tr>
+<tr id="L49" class="covered"><td class="number"><a href="#L49">49</a></td><td class="count">6</td><td class="code"><code>        &amp;mut collect_and_render,</code></td></tr>
+<tr id="L50" class="covered"><td class="number"><a href="#L50">50</a></td><td class="count">6</td><td class="code"><code>        &amp;mut wait_next,</code></td></tr>
+<tr id="L51" class="covered"><td class="number"><a href="#L51">51</a></td><td class="count">6</td><td class="code"><code>        out,</code></td></tr>
+<tr id="L52" class="covered"><td class="number"><a href="#L52">52</a></td><td class="count">6</td><td class="code"><code>        err,</code></td></tr>
+<tr id="L53" class="covered"><td class="number"><a href="#L53">53</a></td><td class="count">6</td><td class="code"><code>    );</code></td></tr>
+<tr id="L54" class="plain"><td class="number"><a href="#L54">54</a></td><td class="count"></td><td class="code"><code></code></td></tr>
+<tr id="L55" class="covered"><td class="number"><a href="#L55">55</a></td><td class="count">6</td><td class="code"><code>    if alt_screen</code></td></tr>
+<tr id="L56" class="covered"><td class="number"><a href="#L56">56</a></td><td class="count">2</td><td class="code"><code>        &amp;&amp; let Err(e) = out.write_all(EXIT_ALT_SCREEN).and_then(|()| out.flush())</code></td></tr>
+<tr id="L57" class="missed"><td class="number"><a href="#L57">57</a></td><td class="count">0</td><td class="code"><code>        &amp;&amp; e.kind() != io::ErrorKind::BrokenPipe</code></td></tr>
+<tr id="L58" class="missed"><td class="number"><a href="#L58">58</a></td><td class="count">0</td><td class="code"><code>        &amp;&amp; loop_res.is_ok()</code></td></tr>
+<tr id="L59" class="plain"><td class="number"><a href="#L59">59</a></td><td class="count"></td><td class="code"><code>    {</code></td></tr>
+<tr id="L60" class="missed"><td class="number"><a href="#L60">60</a></td><td class="count">0</td><td class="code"><code>        return Err(e);</code></td></tr>
+<tr id="L61" class="covered"><td class="number"><a href="#L61">61</a></td><td class="count">6</td><td class="code"><code>    }</code></td></tr>
+<tr id="L62" class="plain"><td class="number"><a href="#L62">62</a></td><td class="count"></td><td class="code"><code></code></td></tr>
+<tr id="L63" class="covered"><td class="number"><a href="#L63">63</a></td><td class="count">6</td><td class="code"><code>    match loop_res {</code></td></tr>
+<tr id="L64" class="plain"><td class="number"><a href="#L64">64</a></td><td class="count"></td><td class="code"><code>        Ok(()) =&gt; {</code></td></tr>
+<tr id="L65" class="covered"><td class="number"><a href="#L65">65</a></td><td class="count">5</td><td class="code"><code>            if config.format == OutputFormat::Pretty</code></td></tr>
+<tr id="L66" class="covered"><td class="number"><a href="#L66">66</a></td><td class="count">4</td><td class="code"><code>                &amp;&amp; let Err(e) = out.write_all(b&quot;Stopped.\n&quot;).and_then(|()| out.flush())</code></td></tr>
+<tr id="L67" class="missed"><td class="number"><a href="#L67">67</a></td><td class="count">0</td><td class="code"><code>                &amp;&amp; e.kind() != io::ErrorKind::BrokenPipe</code></td></tr>
+<tr id="L68" class="plain"><td class="number"><a href="#L68">68</a></td><td class="count"></td><td class="code"><code>            {</code></td></tr>
+<tr id="L69" class="missed"><td class="number"><a href="#L69">69</a></td><td class="count">0</td><td class="code"><code>                return Err(e);</code></td></tr>
+<tr id="L70" class="covered"><td class="number"><a href="#L70">70</a></td><td class="count">5</td><td class="code"><code>            }</code></td></tr>
+<tr id="L71" class="covered"><td class="number"><a href="#L71">71</a></td><td class="count">5</td><td class="code"><code>            Ok(())</code></td></tr>
+<tr id="L72" class="plain"><td class="number"><a href="#L72">72</a></td><td class="count"></td><td class="code"><code>        }</code></td></tr>
+<tr id="L73" class="covered"><td class="number"><a href="#L73">73</a></td><td class="count">1</td><td class="code"><code>        Err(e) if e.kind() == io::ErrorKind::BrokenPipe =&gt; Ok(()),</code></td></tr>
+<tr id="L74" class="missed"><td class="number"><a href="#L74">74</a></td><td class="count">0</td><td class="code"><code>        Err(e) =&gt; Err(e),</code></td></tr>
+<tr id="L75" class="plain"><td class="number"><a href="#L75">75</a></td><td class="count"></td><td class="code"><code>    }</code></td></tr>
+<tr id="L76" class="covered"><td class="number"><a href="#L76">76</a></td><td class="count">6</td><td class="code"><code>}</code></td></tr>
+<tr id="L77" class="plain"><td class="number"><a href="#L77">77</a></td><td class="count"></td><td class="code"><code></code></td></tr>
+<tr id="L78" class="covered"><td class="number"><a href="#L78">78</a></td><td class="count">6</td><td class="code"><code>fn run_watch_loop&lt;N, F, S, W, E&gt;(</code></td></tr>
+<tr id="L79" class="covered"><td class="number"><a href="#L79">79</a></td><td class="count">6</td><td class="code"><code>    config: &amp;WatchConfig,</code></td></tr>
+<tr id="L80" class="covered"><td class="number"><a href="#L80">80</a></td><td class="count">6</td><td class="code"><code>    alt_screen: bool,</code></td></tr>
+<tr id="L81" class="covered"><td class="number"><a href="#L81">81</a></td><td class="count">6</td><td class="code"><code>    now_fn: &amp;mut N,</code></td></tr>
+<tr id="L82" class="covered"><td class="number"><a href="#L82">82</a></td><td class="count">6</td><td class="code"><code>    collect_and_render: &amp;mut F,</code></td></tr>
+<tr id="L83" class="covered"><td class="number"><a href="#L83">83</a></td><td class="count">6</td><td class="code"><code>    wait_next: &amp;mut S,</code></td></tr>
+<tr id="L84" class="covered"><td class="number"><a href="#L84">84</a></td><td class="count">6</td><td class="code"><code>    out: &amp;mut W,</code></td></tr>
+<tr id="L85" class="covered"><td class="number"><a href="#L85">85</a></td><td class="count">6</td><td class="code"><code>    err: &amp;mut E,</code></td></tr>
+<tr id="L86" class="covered"><td class="number"><a href="#L86">86</a></td><td class="count">6</td><td class="code"><code>) -&gt; io::Result&lt;()&gt;</code></td></tr>
+<tr id="L87" class="covered"><td class="number"><a href="#L87">87</a></td><td class="count">6</td><td class="code"><code>where</code></td></tr>
+<tr id="L88" class="covered"><td class="number"><a href="#L88">88</a></td><td class="count">6</td><td class="code"><code>    N: FnMut() -&gt; DateTime&lt;Local&gt;,</code></td></tr>
+<tr id="L89" class="covered"><td class="number"><a href="#L89">89</a></td><td class="count">6</td><td class="code"><code>    F: FnMut(DateTime&lt;Local&gt;, bool) -&gt; Result&lt;String, String&gt;,</code></td></tr>
+<tr id="L90" class="covered"><td class="number"><a href="#L90">90</a></td><td class="count">6</td><td class="code"><code>    S: FnMut(u64) -&gt; bool,</code></td></tr>
+<tr id="L91" class="covered"><td class="number"><a href="#L91">91</a></td><td class="count">6</td><td class="code"><code>    W: Write,</code></td></tr>
+<tr id="L92" class="covered"><td class="number"><a href="#L92">92</a></td><td class="count">6</td><td class="code"><code>    E: Write,</code></td></tr>
+<tr id="L93" class="plain"><td class="number"><a href="#L93">93</a></td><td class="count"></td><td class="code"><code>{</code></td></tr>
+<tr id="L94" class="covered"><td class="number"><a href="#L94">94</a></td><td class="count">6</td><td class="code"><code>    let mut first = true;</code></td></tr>
+<tr id="L95" class="plain"><td class="number"><a href="#L95">95</a></td><td class="count"></td><td class="code"><code>    loop {</code></td></tr>
+<tr id="L96" class="covered"><td class="number"><a href="#L96">96</a></td><td class="count">12</td><td class="code"><code>        let now = now_fn();</code></td></tr>
+<tr id="L97" class="covered"><td class="number"><a href="#L97">97</a></td><td class="count">12</td><td class="code"><code>        if config.format == OutputFormat::Pretty {</code></td></tr>
+<tr id="L98" class="covered"><td class="number"><a href="#L98">98</a></td><td class="count">8</td><td class="code"><code>            if alt_screen {</code></td></tr>
+<tr id="L99" class="covered"><td class="number"><a href="#L99">99</a></td><td class="count">3</td><td class="code"><code>                out.write_all(CLEAR_SCREEN)?;</code></td></tr>
+<tr id="L100" class="covered"><td class="number"><a href="#L100">100</a></td><td class="count">5</td><td class="code"><code>            }</code></td></tr>
+<tr id="L101" class="covered"><td class="number"><a href="#L101">101</a></td><td class="count">7</td><td class="code"><code>            let note = if config.now_anchored {</code></td></tr>
+<tr id="L102" class="covered"><td class="number"><a href="#L102">102</a></td><td class="count">2</td><td class="code"><code>                format!(&quot; (since {})&quot;, config.launched.format(&quot;%H:%M:%S&quot;))</code></td></tr>
+<tr id="L103" class="plain"><td class="number"><a href="#L103">103</a></td><td class="count"></td><td class="code"><code>            } else {</code></td></tr>
+<tr id="L104" class="covered"><td class="number"><a href="#L104">104</a></td><td class="count">5</td><td class="code"><code>                String::new()</code></td></tr>
+<tr id="L105" class="plain"><td class="number"><a href="#L105">105</a></td><td class="count"></td><td class="code"><code>            };</code></td></tr>
+<tr id="L106" class="covered"><td class="number"><a href="#L106">106</a></td><td class="count">7</td><td class="code"><code>            writeln!(</code></td></tr>
+<tr id="L107" class="covered"><td class="number"><a href="#L107">107</a></td><td class="count">7</td><td class="code"><code>                out,</code></td></tr>
+<tr id="L108" class="plain"><td class="number"><a href="#L108">108</a></td><td class="count"></td><td class="code"><code>                &quot;last refreshed: {}{} | every {}s — Ctrl+C to stop&quot;,</code></td></tr>
+<tr id="L109" class="covered"><td class="number"><a href="#L109">109</a></td><td class="count">7</td><td class="code"><code>                now.format(&quot;%H:%M:%S %Z&quot;),</code></td></tr>
+<tr id="L110" class="covered"><td class="number"><a href="#L110">110</a></td><td class="count">7</td><td class="code"><code>                note,</code></td></tr>
+<tr id="L111" class="covered"><td class="number"><a href="#L111">111</a></td><td class="count">7</td><td class="code"><code>                config.interval_secs</code></td></tr>
+<tr id="L112" class="missed"><td class="number"><a href="#L112">112</a></td><td class="count">0</td><td class="code"><code>            )?;</code></td></tr>
+<tr id="L113" class="covered"><td class="number"><a href="#L113">113</a></td><td class="count">4</td><td class="code"><code>        }</code></td></tr>
+<tr id="L114" class="covered"><td class="number"><a href="#L114">114</a></td><td class="count">11</td><td class="code"><code>        match collect_and_render(now, first) {</code></td></tr>
+<tr id="L115" class="plain"><td class="number"><a href="#L115">115</a></td><td class="count"></td><td class="code"><code>            Ok(output) =&gt; {</code></td></tr>
+<tr id="L116" class="partly"><td class="number"><a href="#L116">116</a></td><td class="count">9</td><td class="code"><code>                out.write_all(output.as_bytes())<span class="unrun">?</span>;</code></td></tr>
+<tr id="L117" class="covered"><td class="number"><a href="#L117">117</a></td><td class="count">9</td><td class="code"><code>                first = false;</code></td></tr>
+<tr id="L118" class="plain"><td class="number"><a href="#L118">118</a></td><td class="count"></td><td class="code"><code>            }</code></td></tr>
+<tr id="L119" class="plain"><td class="number"><a href="#L119">119</a></td><td class="count"></td><td class="code"><code>            Err(msg) =&gt; {</code></td></tr>
+<tr id="L120" class="covered"><td class="number"><a href="#L120">120</a></td><td class="count">2</td><td class="code"><code>                let _ = writeln!(err, &quot;agburn: {msg}&quot;);</code></td></tr>
+<tr id="L121" class="plain"><td class="number"><a href="#L121">121</a></td><td class="count"></td><td class="code"><code>            }</code></td></tr>
+<tr id="L122" class="plain"><td class="number"><a href="#L122">122</a></td><td class="count"></td><td class="code"><code>        }</code></td></tr>
+<tr id="L123" class="partly"><td class="number"><a href="#L123">123</a></td><td class="count">11</td><td class="code"><code>        out.flush()<span class="unrun">?</span>;</code></td></tr>
+<tr id="L124" class="covered"><td class="number"><a href="#L124">124</a></td><td class="count">11</td><td class="code"><code>        if !wait_next(config.interval_secs) {</code></td></tr>
+<tr id="L125" class="covered"><td class="number"><a href="#L125">125</a></td><td class="count">5</td><td class="code"><code>            break;</code></td></tr>
+<tr id="L126" class="covered"><td class="number"><a href="#L126">126</a></td><td class="count">6</td><td class="code"><code>        }</code></td></tr>
+<tr id="L127" class="plain"><td class="number"><a href="#L127">127</a></td><td class="count"></td><td class="code"><code>    }</code></td></tr>
+<tr id="L128" class="covered"><td class="number"><a href="#L128">128</a></td><td class="count">5</td><td class="code"><code>    Ok(())</code></td></tr>
+<tr id="L129" class="covered"><td class="number"><a href="#L129">129</a></td><td class="count">6</td><td class="code"><code>}</code></td></tr>
+</tbody>
+</table>
+</main>
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title></title>
+<link rel="stylesheet" href="">
+</head>
+<body class="">
+<header class="page-header">
+
+</header>
+<main>
+<nav class="minimap" aria-label="Missed lines"><a class="mark missed" href="#L38" style="top: 28.68%; height: 1.55%"></a><a class="mark missed" href="#L41" style="top: 31.01%; height: 0.78%"></a><a class="mark missed" href="#L57" style="top: 43.41%; height: 1.55%"></a><a class="mark missed" href="#L60" style="top: 45.74%; height: 0.78%"></a><a class="mark missed" href="#L67" style="top: 51.16%; height: 0.78%"></a><a class="mark missed" href="#L69" style="top: 52.71%; height: 0.78%"></a><a class="mark missed" href="#L74" style="top: 56.59%; height: 0.78%"></a><a class="mark missed" href="#L112" style="top: 86.05%; height: 0.78%"></a><a class="mark partly" href="#L116" style="top: 89.15%; height: 0.78%"></a><a class="mark partly" href="#L123" style="top: 94.57%; height: 0.78%"></a></nav>
+</main>
+</body>
+</html>
+
+<script>(() => {
+  const header = document.querySelector(".page-header");
+  const measureHeader = () =>
+    document.documentElement.style.setProperty("--header-height", header.offsetHeight + "px");
+  measureHeader();
+  addEventListener("resize", measureHeader);
+  if (location.hash) document.querySelector(location.hash)?.scrollIntoView();
+  const isMiss = row => row && (row.classList.contains("missed") || row.classList.contains("partly"));
+  const runs = [...document.querySelectorAll("tr.missed, tr.partly")]
+    .filter(row => !isMiss(row.previousElementSibling));
+  document.addEventListener("keydown", event => {
+    if (event.metaKey || event.ctrlKey || event.altKey || (event.key !== "n" && event.key !== "p")) return;
+    // Rows land a little below the sticky header, and "next" means below that spot,
+    // so pressing n again moves on instead of finding the same row.
+    const spot = header.getBoundingClientRect().bottom + 24;
+    const target = event.key === "n"
+      ? runs.find(row => row.getBoundingClientRect().top > spot + 2)
+      : runs.findLast(row => row.getBoundingClientRect().top < spot - 2);
+    if (!target) return;
+    event.preventDefault();
+    window.scrollBy(0, target.getBoundingClientRect().top - spot);
+    history.replaceState(null, "", "#" + target.id);
+  });
+})();</script>
+</body>
+</html>
