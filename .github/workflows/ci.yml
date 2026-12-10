@@ -17,7 +17,7 @@ jobs:
         os: [ubuntu-26.04, ubuntu-26.04-arm, xcode-27, windows-2025]
     runs-on: ${{ matrix.os }}
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - run: rustup toolchain install 1.100.1 --profile minimal --component rustfmt --component clippy
       - run: cargo fmt --check
       - run: cargo fetch --locked
@@ -28,11 +28,11 @@ jobs:
     name: Packaging smoke test
     runs-on: ubuntu-26.04
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
         with:
           node-version: "22"
-      - uses: actions/setup-python@v5
+      - uses: actions/setup-python@v7
         with:
           python-version: "3.12"
       - run: python3 -m pip install PyYAML==6.0.3
@@ -52,7 +52,7 @@ jobs:
     name: Coverage report
     runs-on: xcode-27
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - uses: edudar/covane/setup@v0.7.0
       - run: rustup toolchain install 1.100.1 --profile minimal --component llvm-tools-preview
       - uses: taiki-e/install-action@nextest
@@ -81,7 +81,7 @@ jobs:
             --pages-branch gh-pages \
             --summary "$GITHUB_STEP_SUMMARY" \
             --title agburn
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         with:
           name: coverage-report
           path: coverage-html
@@ -96,9 +96,9 @@ jobs:
     concurrency:
       group: gh-pages
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - uses: edudar/covane/setup@v0.7.0
-      - uses: actions/download-artifact@v4
+      - uses: actions/download-artifact@v8
         with:
           name: coverage-report
           path: coverage-html
