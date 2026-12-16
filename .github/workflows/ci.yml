@@ -47,7 +47,7 @@ jobs:
     runs-on: xcode-27
     steps:
       - uses: actions/checkout@v7
-      - uses: edudar/covane/setup@v0.7.0
+      - uses: edudar-dev/covane/scripts/setup@v0.10.0
       - name: Install Rust toolchain
         run: rustup toolchain install 1.100.1 --profile minimal --component llvm-tools-preview
       - uses: taiki-e/install-action@nextest
@@ -94,7 +94,7 @@ jobs:
       group: gh-pages
     steps:
       - uses: actions/checkout@v7
-      - uses: edudar/covane/setup@v0.7.0
+      - uses: edudar-dev/covane/scripts/setup@v0.10.0
       - name: Download coverage report
         uses: actions/download-artifact@v8
         with:
