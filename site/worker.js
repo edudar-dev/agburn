@@ -1,5 +1,4 @@
 const REPO = "edudar-dev/agburn";
-const FALLBACK_TAG = "v0.1.0";
 const HTML = `<!doctype html>
 <html lang="en">
 <head>
@@ -73,30 +72,39 @@ const HTML = `<!doctype html>
 </body>
 </html>`;
 
+// Returns null when the lookup fails; the reason is logged.
 async function resolveLatestTag() {
   try {
     const res = await fetch("https://api.github.com/repos/" + REPO + "/releases/latest", {
       headers: { "User-Agent": "agburn-site-worker", "Accept": "application/vnd.github+json" },
       cf: { cacheTtl: 300, cacheEverything: true }
     });
-    if (res.ok) {
-      const data = await res.json();
-      if (data && typeof data.tag_name === "string" && data.tag_name.length > 0) {
-        return data.tag_name;
-      }
+    if (!res.ok) {
+      console.error("Latest release lookup returned HTTP " + res.status);
+      return null;
     }
-  } catch {}
-  return FALLBACK_TAG;
+    const data = await res.json();
+    if (data && typeof data.tag_name === "string" && data.tag_name.length > 0) {
+      return data.tag_name;
+    }
+    console.error("Latest release lookup returned no tag_name");
+  } catch (error) {
+    console.error("Latest release lookup failed: " + error);
+  }
+  return null;
 }
 
 async function serveInstaller(filename) {
   const tag = await resolveLatestTag();
-  const releaseUrl = "https://github.com/" + REPO + "/releases/download/" + tag + "/" + filename;
+  // GitHub's `latest` redirect needs no API call, so it still works when the lookup is
+  // rate limited, and it cannot go stale.
+  const releasePath = tag ? "download/" + tag : "latest/download";
+  const releaseUrl = "https://github.com/" + REPO + "/releases/" + releasePath + "/" + filename;
   let upstream = await fetch(releaseUrl, {
     headers: { "User-Agent": "agburn-site-worker" },
     cf: { cacheTtl: 300, cacheEverything: true }
   });
-  if (!upstream.ok) {
+  if (!upstream.ok && tag) {
     const rawUrl = "https://raw.githubusercontent.com/" + REPO + "/" + tag + "/packaging/install/" + filename;
     upstream = await fetch(rawUrl, {
       headers: { "User-Agent": "agburn-site-worker" },
@@ -110,14 +118,14 @@ async function serveInstaller(filename) {
     });
   }
   const body = await upstream.text();
-  return new Response(body, {
-    status: 200,
-    headers: {
-      "content-type": "text/plain; charset=utf-8",
-      "cache-control": "public, max-age=300",
-      "x-agburn-release": tag
-    }
-  });
+  const headers = {
+    "content-type": "text/plain; charset=utf-8",
+    "cache-control": "public, max-age=300"
+  };
+  if (tag) {
+    headers["x-agburn-release"] = tag;
+  }
+  return new Response(body, { status: 200, headers });
 }
 
 export default {
