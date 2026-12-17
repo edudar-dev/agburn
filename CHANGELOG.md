@@ -1,5 +1,10 @@
 # Changelog
 
+## Unreleased
+
+- Website: serve the latest release's installers, not those of an old release, when the
+  release lookup fails.
+
 ## 0.3.0 — 2026-12-09
 
 - Publishing: fix PyPI uploads by running the publisher as a top-level workflow step.

@@ -44,6 +44,17 @@ jobs:
       - name: Run CodeQL workflow tests
         run: python3 .github/tests/test-codeql.py
 
+  website:
+    name: Website tests
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: "24"
+      - name: Run website tests
+        run: node --test site/worker.test.mjs
+
   coverage:
     name: Coverage report
     runs-on: xcode-27
