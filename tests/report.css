@@ -78,6 +78,12 @@ a { color: var(--accent); }
 .minimap .mark.missed { background: var(--miss); }
 .minimap .mark.partly { background: var(--partial); }
 .index-page main { max-width: 1200px; margin: 0 auto; padding: 24px 16px 48px; }
+.baseline-notice {
+  margin: 0 0 16px; padding: 10px 14px;
+  border: 1px solid var(--line); border-radius: 8px;
+  background: var(--neutral); color: var(--muted);
+  font-size: 13px; overflow-wrap: anywhere;
+}
 .coverage-trend { display: block; width: 100%; max-width: 40rem; }
 .card .coverage-trend { width: 7.5rem; margin-top: .5rem; }
 .coverage-trend polyline { fill: none; stroke-width: 2; }
