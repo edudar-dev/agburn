@@ -43,7 +43,7 @@ class CodeqlTests(unittest.TestCase):
 
     def test_analyzes_every_language(self):
         matrix = workflow["jobs"]["analyze"]["strategy"]["matrix"]
-        self.assertEqual(matrix["language"], ["actions", "python", "rust"])
+        self.assertEqual(matrix["language"], ["actions", "javascript-typescript", "python", "rust"])
 
     def test_analysis_waits_for_the_decision(self):
         job = workflow["jobs"]["analyze"]
