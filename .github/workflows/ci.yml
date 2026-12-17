@@ -68,44 +68,21 @@ jobs:
             --suite smoke --name "Prints help" -- target/debug/agburn --help
           covane record --output target/report/smoke/version.xml \
             --suite smoke --name "Prints version" -- target/debug/agburn --version
-      - name: Generate coverage report
-        run: |
-          covane \
-            --export coverage.json \
-            --sources src \
-            --output coverage-html \
-            --junit unit=target/report/unit \
-            --junit smoke=target/report/smoke \
-            --pages-branch gh-pages \
-            --summary "$GITHUB_STEP_SUMMARY" \
-            --title agburn
-      - name: Upload coverage report
-        uses: actions/upload-artifact@v7
+      - name: Coverage report
+        uses: edudar-dev/covane@v0.10.0
         with:
-          name: coverage-report
-          path: coverage-html
+          export: coverage.json
+          sources: src
+          junit: |
+            unit=target/report/unit
+            smoke=target/report/smoke
 
   publish-coverage:
     if: github.event_name == 'push'
     name: Publish coverage report
-    runs-on: xcode-27
     needs: coverage
     permissions:
       contents: write
-    concurrency:
-      group: gh-pages
-    steps:
-      - uses: actions/checkout@v7
-      - uses: edudar-dev/covane/scripts/setup@v0.10.0
-      - name: Download coverage report
-        uses: actions/download-artifact@v8
-        with:
-          name: coverage-report
-          path: coverage-html
-      - name: Publish coverage report
-        run: |
-          covane publish \
-            --site coverage-html \
-            --pages-branch gh-pages \
-            --title agburn \
-            --run-url "$GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID"
+      pages: write
+      id-token: write
+    uses: edudar-dev/covane/.github/workflows/publish.yml@v0.10.0
