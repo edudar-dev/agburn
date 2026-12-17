@@ -1,0 +1,61 @@
+# Advanced setup that analyzes `main` only: daily when it has moved, or on request. Default
+# setup must stay disabled in repository settings, or pull requests are analyzed again.
+name: CodeQL
+
+on:
+  schedule:
+    - cron: "30 6 * * *"
+  workflow_dispatch:
+
+permissions:
+  actions: read
+  contents: read
+  security-events: write
+
+concurrency:
+  group: codeql-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  changes:
+    name: Check for new commits
+    runs-on: ubuntu-24.04
+    outputs:
+      analyze: ${{ steps.decision.outputs.analyze }}
+    steps:
+      # A skipped run also succeeds, but only for a commit an earlier run analyzed.
+      - name: Compare with the last successful run
+        id: decision
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          analyze=true
+          if [[ "$GITHUB_EVENT_NAME" == schedule ]]; then
+            analyzed=$(gh api "repos/$GITHUB_REPOSITORY/actions/workflows/codeql.yml/runs?branch=main&status=success&per_page=1" \
+              --jq '.workflow_runs[0].head_sha // ""')
+            if [[ "$analyzed" == "$GITHUB_SHA" ]]; then
+              analyze=false
+            fi
+          fi
+          echo "analyze=$analyze" >> "$GITHUB_OUTPUT"
+
+  analyze:
+    name: Analyze (${{ matrix.language }})
+    needs: changes
+    if: needs.changes.outputs.analyze == 'true'
+    strategy:
+      fail-fast: false
+      matrix:
+        language: [actions, python, rust]
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v7
+      - name: Initialize CodeQL
+        uses: github/codeql-action/init@v4
+        with:
+          languages: ${{ matrix.language }}
+          build-mode: none
+      - name: Perform CodeQL analysis
+        uses: github/codeql-action/analyze@v4
+        with:
+          category: "/language:${{ matrix.language }}"
