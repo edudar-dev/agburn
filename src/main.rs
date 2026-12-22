@@ -5,7 +5,8 @@ use agburn::pricing::process::run_sessions;
 use agburn::pricing::session::{normalize_focused_sessions, normalize_unified_sessions};
 use agburn::providers::{collect_antigravity, collect_claude, collect_codex};
 use agburn::render::{
-    OutputFormat, render_csv, render_json, render_jsonl, render_pretty, render_pretty_by_model,
+    OutputFormat, render_csv, render_csv_by_model, render_json, render_json_by_model, render_jsonl,
+    render_jsonl_by_model, render_pretty, render_pretty_by_model,
 };
 use agburn::watch::{WatchConfig, run_watch};
 use agburn::window::{WindowMode, cutoff_at, effective_limit, parse_since_date};
@@ -35,7 +36,7 @@ Options:
   --now                       Only sessions active from launch onward
   -a, --agent AGENT           Filter by agent: all, claude, codex, antigravity (default: all)
   -p, --pct, --percent        Show share of displayed total (requires -a)
-  --by-model                  Break each session down by model (pretty format only)
+  --by-model                  Break each session down by model
   -f, --format, --output FMT  Output format: pretty, csv, json, jsonl (default: pretty)
   -w, --watch                 Refresh continuously
   -i, --interval N            Refresh interval in seconds (default: 60)
@@ -215,9 +216,6 @@ fn parse_args(raw: &[OsString], launched: DateTime<Local>) -> Result<CliAction, 
             "--pct requires filtering to a specific agent (e.g. -a claude)",
         ));
     }
-    if opts.by_model && opts.format != OutputFormat::Pretty {
-        return Err(err2("--by-model supports only the pretty format"));
-    }
     if opts.watch && opts.format == OutputFormat::Json {
         return Err(err2(
             "--watch with --format json is not a valid JSON stream; use jsonl or csv",
@@ -296,6 +294,18 @@ fn run_report(
             Ok(render_pretty_by_model(&rows, opts.show_pct, display_offset))
         }
         OutputFormat::Pretty => Ok(render_pretty(&rows, opts.show_pct, display_offset)),
+        OutputFormat::Csv if opts.by_model => Ok(render_csv_by_model(
+            &rows,
+            opts.show_pct,
+            display_offset,
+            include_csv_header,
+        )),
+        OutputFormat::Json if opts.by_model => {
+            render_json_by_model(&rows, opts.show_pct, display_offset)
+        }
+        OutputFormat::Jsonl if opts.by_model => {
+            render_jsonl_by_model(&rows, opts.show_pct, display_offset)
+        }
         OutputFormat::Csv => Ok(render_csv(
             &rows,
             opts.show_pct,

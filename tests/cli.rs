@@ -763,10 +763,19 @@ printf '[{"agent":"codex","period":"kept","totalCost":2,"modelBreakdowns":[{"mod
     assert!(!stdout.contains("other"), "{stdout}");
 }
 
+#[cfg(unix)]
 #[test]
-fn by_model_rejects_formats_it_cannot_render() {
+fn by_model_applies_to_machine_formats() {
+    let dir = TempDir::new("by-model-formats");
+    let ccusage = dir.0.join("ccusage");
+    write_exec(
+        &ccusage,
+        r#"printf '[{"period":"one","totalCost":2,"modelBreakdowns":[{"modelName":"model-a","cost":2}]}]'"#,
+    );
     for format in ["csv", "json", "jsonl"] {
-        let out = run(&["--by-model", "-f", format]);
-        assert_eq!(out.status.code(), Some(2), "{format}");
+        let out = run_env(&["--by-model", "-f", format], &dir.0, &ccusage);
+        assert_eq!(out.status.code(), Some(0), "{format}: {out:?}");
+        let stdout = String::from_utf8(out.stdout).unwrap();
+        assert!(stdout.contains("model-a"), "{format}: {stdout}");
     }
 }

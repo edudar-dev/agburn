@@ -105,7 +105,10 @@ agburn -f csv > usage.csv   # also: json, jsonl
 
 `--by-model` adds one line per model under each session, costliest first, summed over the
 session and its subagents. `(unattributed)` is usage ccusage does not assign to a model,
-and `-` is a model it has no price for. It supports the `pretty` format only.
+and `-` is a model it has no price for. JSON and JSONL add a `models` array to each
+session (`model`, `cost`, token counts, `cache_pct`; `cost` is `null` without a price).
+CSV writes one line per session and model with a `model` column after `id`; cost and tokens
+are that model's, and `main_cost`, `child_cost` and `share_pct` are empty.
 
 Pretty costs show up to three decimal places, with at least two: `$0.005` or `$12.50`.
 Costs are rounded to six decimals first; JSON, JSONL and CSV keep that precision.
