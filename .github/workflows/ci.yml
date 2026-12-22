@@ -14,7 +14,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        os: [ubuntu-24.04, ubuntu-24.04-arm, xcode-27, windows-2025]
+        os: [ubuntu-24.04, ubuntu-24.04-arm, macos-latest, windows-2025]
     runs-on: ${{ matrix.os }}
     steps:
       - uses: actions/checkout@v7
@@ -57,7 +57,7 @@ jobs:
 
   coverage:
     name: Coverage report
-    runs-on: xcode-27
+    runs-on: macos-latest
     steps:
       - uses: actions/checkout@v7
       - uses: edudar-dev/covane/scripts/setup@v0.10.0
