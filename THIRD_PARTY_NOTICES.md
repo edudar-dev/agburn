@@ -40,7 +40,7 @@ The `agburn` binary statically compiles the direct and transitive Rust crates pi
 ## Bundled ccusage Executable
 
 - Package: `ccusage` (pinned version in `packaging/ccusage-version.txt`, currently
-  `20.1.2`), fetched from the upstream `@ccusage/ccusage-*` npm packages
+  `20.1.4`), fetched from the upstream `@ccusage/ccusage-*` npm packages
   (`https://www.npmjs.com/package/ccusage`)
 - License: MIT (`https://github.com/ryoppippi/ccusage/blob/main/LICENSE`)
 - Copyright (c) 2025 ryoppippi
