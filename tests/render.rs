@@ -39,6 +39,7 @@ fn build_row(
         output_tokens: 0,
         started: None,
         updated: None,
+        models: Vec::new(),
     }];
     select(build_rows(&sessions, &metadata).unwrap(), None, None)
         .into_iter()
@@ -236,6 +237,7 @@ fn build_titled_row(
         output_tokens: tokens.2,
         started: None,
         updated: None,
+        models: Vec::new(),
     };
     select(build_rows(&[session], &metadata).unwrap(), None, None).remove(0)
 }

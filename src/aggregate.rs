@@ -1,7 +1,11 @@
 use crate::metadata::{Metadata, SessionKey};
-use crate::pricing::session::PricedSession;
+use crate::pricing::session::{ModelUsage, PricedSession};
 use crate::timestamps::Timestamp;
 use std::collections::{HashMap, HashSet};
+
+pub const UNATTRIBUTED_MODEL: &str = "(unattributed)";
+/// Smaller cost remainders are float noise: they round to zero in every output format.
+const COST_NOISE: f64 = 0.000_000_5;
 
 #[derive(Clone, Debug, PartialEq)]
 pub struct Row {
@@ -16,6 +20,7 @@ pub struct Row {
     pub started: Option<Timestamp>,
     pub updated: Option<Timestamp>,
     pub share_pct: f64,
+    models: Vec<ModelUsage>,
 }
 
 impl Row {
@@ -25,6 +30,12 @@ impl Row {
 
     pub fn child_cost(&self) -> f64 {
         self.child_cost
+    }
+
+    /// Usage by model across the whole tree, costliest first. Tree usage that no model
+    /// accounts for is listed as [`UNATTRIBUTED_MODEL`].
+    pub fn models(&self) -> &[ModelUsage] {
+        &self.models
     }
 
     /// The finite, unrounded sum validated during row construction.
@@ -120,6 +131,7 @@ pub fn build_rows(sessions: &[PricedSession], metadata: &Metadata) -> Result<Vec
             started: None,
             updated: None,
             share_pct: 0.0,
+            models: Vec::new(),
         });
         if session.key == row.key {
             row.main_cost = session.cost;
@@ -131,6 +143,9 @@ pub fn build_rows(sessions: &[PricedSession], metadata: &Metadata) -> Result<Vec
         row.input_tokens = add_tokens(row.input_tokens, session.input_tokens, "input")?;
         row.cache_tokens = add_tokens(row.cache_tokens, session.cache_tokens, "cache")?;
         row.output_tokens = add_tokens(row.output_tokens, session.output_tokens, "output")?;
+        for usage in &session.models {
+            add_usage(&mut row.models, usage)?;
+        }
 
         let session_meta = metadata.get(&session.key);
         let start = earliest(session.started, session_meta.and_then(|r| r.started));
@@ -142,6 +157,17 @@ pub fn build_rows(sessions: &[PricedSession], metadata: &Metadata) -> Result<Vec
         row.updated = latest(row.updated, end);
     }
     let mut rows: Vec<Row> = roots.into_values().collect();
+    for row in &mut rows {
+        if let Some(remainder) = unattributed_usage(row) {
+            add_usage(&mut row.models, &remainder)?;
+        }
+        row.models.sort_by(|left, right| {
+            right
+                .cost
+                .total_cmp(&left.cost)
+                .then_with(|| left.model.cmp(&right.model))
+        });
+    }
     rows.sort_by(|left, right| {
         right
             .updated
@@ -150,6 +176,42 @@ pub fn build_rows(sessions: &[PricedSession], metadata: &Metadata) -> Result<Vec
             .then_with(|| left.key.agent.cmp(&right.key.agent))
     });
     Ok(rows)
+}
+
+fn add_usage(models: &mut Vec<ModelUsage>, usage: &ModelUsage) -> Result<(), String> {
+    let Some(total) = models.iter_mut().find(|total| total.model == usage.model) else {
+        models.push(usage.clone());
+        return Ok(());
+    };
+    total.cost = add_cost(total.cost, usage.cost)?;
+    total.is_unpriced |= usage.is_unpriced;
+    total.input_tokens = add_tokens(total.input_tokens, usage.input_tokens, "input")?;
+    total.cache_tokens = add_tokens(total.cache_tokens, usage.cache_tokens, "cache")?;
+    total.output_tokens = add_tokens(total.output_tokens, usage.output_tokens, "output")?;
+    Ok(())
+}
+
+/// The part of the tree's totals that its per-model usage does not account for.
+fn unattributed_usage(row: &Row) -> Option<ModelUsage> {
+    let remaining = |total: u64, field: fn(&ModelUsage) -> u64| {
+        row.models
+            .iter()
+            .fold(total, |rest, usage| rest.saturating_sub(field(usage)))
+    };
+    let cost = row.total_cost() - row.models.iter().map(|usage| usage.cost).sum::<f64>();
+    let remainder = ModelUsage {
+        model: UNATTRIBUTED_MODEL.into(),
+        cost: if cost > COST_NOISE { cost } else { 0.0 },
+        is_unpriced: false,
+        input_tokens: remaining(row.input_tokens, |usage| usage.input_tokens),
+        cache_tokens: remaining(row.cache_tokens, |usage| usage.cache_tokens),
+        output_tokens: remaining(row.output_tokens, |usage| usage.output_tokens),
+    };
+    let has_usage = remainder.cost > 0.0
+        || remainder.input_tokens > 0
+        || remainder.cache_tokens > 0
+        || remainder.output_tokens > 0;
+    has_usage.then_some(remainder)
 }
 
 fn earliest(left: Option<Timestamp>, right: Option<Timestamp>) -> Option<Timestamp> {
