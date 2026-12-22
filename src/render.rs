@@ -15,6 +15,8 @@ const TOKENS_PER_THOUSAND: u64 = 1_000;
 const TOKENS_PER_MILLION: u64 = 1_000_000;
 const PRETTY_COST_DECIMALS: usize = 3;
 const PRETTY_SEPARATOR_EXTRA: usize = 25;
+/// Spans the AGENT through DUR columns, so a model line's cost sits under TOTAL.
+const PRETTY_MODEL_WIDTH: usize = 57;
 
 /// Output serialization format.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -187,8 +189,46 @@ pub fn render_csv(
     out
 }
 
+/// [`render_pretty`] with one indented line per model below each session.
+pub fn render_pretty_by_model(
+    rows: &[Row],
+    show_pct: bool,
+    display_offset: Option<FixedOffset>,
+) -> String {
+    pretty_table(rows, show_pct, display_offset, |out, row| {
+        let pct = if show_pct { " |       " } else { "" };
+        for usage in row.models() {
+            let cost = usage.known_cost().map_or_else(|| "-".into(), fmt_usd);
+            let cache = usage
+                .cache_pct()
+                .map_or_else(|| "-".into(), |p| format!("{p:.0}%"));
+            let _ = writeln!(
+                out,
+                "  {:<PRETTY_MODEL_WIDTH$} | {cost:>7} | {:>7} | {:>7}{pct} | {:>4} | \
+                 {:>7} | {:>8} | {:>7} | {cache:>6} |",
+                sanitize_pretty_title(&usage.model),
+                "",
+                "",
+                "",
+                fmt_tokens(usage.input_tokens),
+                fmt_tokens(usage.cache_tokens),
+                fmt_tokens(usage.output_tokens),
+            );
+        }
+    })
+}
+
 /// Render aggregated rows as a human-readable table with sanitized titles.
 pub fn render_pretty(rows: &[Row], show_pct: bool, display_offset: Option<FixedOffset>) -> String {
+    pretty_table(rows, show_pct, display_offset, |_, _| {})
+}
+
+fn pretty_table(
+    rows: &[Row],
+    show_pct: bool,
+    display_offset: Option<FixedOffset>,
+    after_row: impl Fn(&mut String, &Row),
+) -> String {
     let pct_hdr = if show_pct { " |  SHARE" } else { "" };
     let hdr = format!(
         "AGENT       | ID       | STARTED     | UPDATED     |    DUR |   TOTAL |    MAIN |   \
@@ -238,6 +278,7 @@ pub fn render_pretty(rows: &[Row], show_pct: bool, display_offset: Option<FixedO
             cache,
             sanitize_pretty_title(&row.title),
         );
+        after_row(&mut out, row);
     }
     out
 }

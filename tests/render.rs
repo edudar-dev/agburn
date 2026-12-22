@@ -1,9 +1,12 @@
 use agburn::aggregate::{Row, build_rows, select};
 use agburn::metadata::{Agent, Metadata, SessionKey, SessionMetadata};
-use agburn::pricing::{parse_sessions, session::normalize_unified_sessions};
+use agburn::pricing::{
+    parse_sessions,
+    session::{ModelUsage, normalize_unified_sessions},
+};
 use agburn::render::{
     fmt_duration, fmt_tokens, fmt_usd, render_csv, render_json, render_jsonl, render_pretty,
-    row_to_json,
+    render_pretty_by_model, row_to_json,
 };
 use agburn::timestamps::parse_timestamp;
 use chrono::FixedOffset;
@@ -378,4 +381,64 @@ fn render_pretty_aligns_column_headers_with_rows() {
         let row_pipes: Vec<usize> = lines[2].match_indices('|').map(|(i, _)| i).collect();
         assert_eq!(header_pipes, row_pipes, "show_pct={show_pct}");
     }
+}
+
+fn row_with_model(cost: f64, is_unpriced: bool) -> Row {
+    let session = agburn::pricing::session::PricedSession {
+        key: SessionKey {
+            agent: Agent::Claude,
+            id: "abcdef123456".into(),
+        },
+        cost,
+        input_tokens: 1_000,
+        cache_tokens: 3_000,
+        output_tokens: 5,
+        started: None,
+        updated: None,
+        models: vec![ModelUsage {
+            model: "model-a\x1b[31m".into(),
+            cost,
+            is_unpriced,
+            input_tokens: 1_000,
+            cache_tokens: 3_000,
+            output_tokens: 5,
+        }],
+    };
+    build_rows(&[session], &Metadata::default())
+        .unwrap()
+        .remove(0)
+}
+
+#[test]
+fn pretty_by_model_adds_an_aligned_sanitized_line_per_model() {
+    let rows = [row_with_model(1.5, false)];
+    let out = render_pretty_by_model(&rows, false, None);
+    let base = render_pretty(&rows, false, None);
+    let line = out.strip_prefix(&base).unwrap();
+    assert!(line.starts_with("  model-a "), "{line}");
+    let cells: Vec<_> = line.trim_end().split('|').map(str::trim).collect();
+    assert_eq!(
+        cells,
+        [
+            "model-a", "$1.50", "", "", "", "1.0k", "3.0k", "5", "75%", ""
+        ]
+    );
+    let parent = base.lines().last().unwrap();
+    assert_eq!(
+        line.find('|'),
+        parent.match_indices('|').nth(4).map(|found| found.0)
+    );
+}
+
+#[test]
+fn pretty_by_model_shows_no_cost_for_an_unpriced_model() {
+    let out = render_pretty_by_model(&[row_with_model(0.0, true)], true, None);
+    let cells: Vec<_> = out
+        .lines()
+        .last()
+        .unwrap()
+        .split('|')
+        .map(str::trim)
+        .collect();
+    assert_eq!(cells[..2], ["model-a", "-"]);
 }

@@ -92,6 +92,7 @@ agburn                      # 15 most recent sessions, all agents
 agburn --today              # everything active today
 agburn --since 2026-11-01 -a claude -p   # Claude only, with each session's % share
 agburn --now --watch -i 30  # live view of sessions active since launch
+agburn --today --by-model   # split each session's burn by model
 agburn -f csv > usage.csv   # also: json, jsonl
 ```
 
@@ -101,6 +102,10 @@ agburn -f csv > usage.csv   # also: json, jsonl
 | KIDS | Number of child sessions folded in |
 | IN / CACHE / OUT | Uncached input (incl. cache writes) / cache reads / output incl. reasoning |
 | CACHE% | Cache reads as a share of all input |
+
+`--by-model` adds one line per model under each session, costliest first, summed over the
+session and its subagents. `(unattributed)` is usage ccusage does not assign to a model,
+and `-` is a model it has no price for. It supports the `pretty` format only.
 
 Pretty costs show up to three decimal places, with at least two: `$0.005` or `$12.50`.
 Costs are rounded to six decimals first; JSON, JSONL and CSV keep that precision.
@@ -130,7 +135,8 @@ agburn only reads local files and never sends anything anywhere itself. It invok
 explicitly set `AGBURN_CCUSAGE` to a package runner such as `bunx ...`. When `-a <agent>`
 is specified, `agburn` invokes `ccusage <agent> session --json`; with `-a all` (the
 default), it invokes `ccusage session --json` across its supported sources and filters
-the result to `claude`, `codex`, and `antigravity`.
+the result to `claude`, `codex`, and `antigravity`. `-a codex --by-model` also uses the
+unified report, the only one with Codex cost per model.
 
 | Agent | Files |
 | --- | --- |

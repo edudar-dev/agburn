@@ -52,14 +52,7 @@ impl Row {
 
     /// Percentage of input + cache tokens served from cache, rounded to one decimal place.
     pub fn cache_pct(&self) -> Option<f64> {
-        let denom = u128::from(self.input_tokens) + u128::from(self.cache_tokens);
-        if denom == 0 {
-            None
-        } else {
-            Some(round_tenths(
-                self.cache_tokens as f64 / denom as f64 * 100.0,
-            ))
-        }
+        cache_pct(self.input_tokens, self.cache_tokens)
     }
 
     /// Non-negative whole seconds elapsed between `started` and `updated`.
@@ -71,6 +64,23 @@ impl Row {
             _ => None,
         }
     }
+}
+
+impl ModelUsage {
+    /// `None` when ccusage priced none of this usage, so it is not shown as free.
+    pub fn known_cost(&self) -> Option<f64> {
+        (!self.is_unpriced || self.cost > 0.0).then_some(self.cost)
+    }
+
+    /// Same definition as [`Row::cache_pct`].
+    pub fn cache_pct(&self) -> Option<f64> {
+        cache_pct(self.input_tokens, self.cache_tokens)
+    }
+}
+
+fn cache_pct(input_tokens: u64, cache_tokens: u64) -> Option<f64> {
+    let denom = u128::from(input_tokens) + u128::from(cache_tokens);
+    (denom > 0).then(|| round_tenths(cache_tokens as f64 / denom as f64 * 100.0))
 }
 
 /// Filter rows by inclusive `updated >= cutoff`, apply `limit`, and compute `share_pct`
