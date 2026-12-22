@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Packaging: update the bundled ccusage to 20.1.4.
 - Website: serve the latest release's installers, not those of an old release, when the
   release lookup fails.
 
