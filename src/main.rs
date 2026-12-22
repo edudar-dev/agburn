@@ -4,7 +4,10 @@ use agburn::pricing::command::{PricingCommand, session_command_for_agent};
 use agburn::pricing::process::run_sessions;
 use agburn::pricing::session::{normalize_focused_sessions, normalize_unified_sessions};
 use agburn::providers::{collect_antigravity, collect_claude, collect_codex};
-use agburn::render::{OutputFormat, render_csv, render_json, render_jsonl, render_pretty};
+use agburn::render::{
+    OutputFormat, render_csv, render_csv_by_model, render_json, render_json_by_model, render_jsonl,
+    render_jsonl_by_model, render_pretty, render_pretty_by_model,
+};
 use agburn::watch::{WatchConfig, run_watch};
 use agburn::window::{WindowMode, cutoff_at, effective_limit, parse_since_date};
 use chrono::{DateTime, Local};
@@ -33,6 +36,7 @@ Options:
   --now                       Only sessions active from launch onward
   -a, --agent AGENT           Filter by agent: all, claude, codex, antigravity (default: all)
   -p, --pct, --percent        Show share of displayed total (requires -a)
+  --by-model                  Break each session down by model
   -f, --format, --output FMT  Output format: pretty, csv, json, jsonl (default: pretty)
   -w, --watch                 Refresh continuously
   -i, --interval N            Refresh interval in seconds (default: 60)
@@ -51,6 +55,7 @@ struct CliOptions {
     window: WindowMode,
     agent: AgentFilter,
     show_pct: bool,
+    by_model: bool,
     format: OutputFormat,
     watch: bool,
     interval_secs: u64,
@@ -150,6 +155,7 @@ fn parse_args(raw: &[OsString], launched: DateTime<Local>) -> Result<CliAction, 
         window: WindowMode::None,
         agent: AgentFilter::All,
         show_pct: false,
+        by_model: false,
         format: OutputFormat::Pretty,
         watch: false,
         interval_secs: DEFAULT_INTERVAL_SECS,
@@ -177,6 +183,8 @@ fn parse_args(raw: &[OsString], launched: DateTime<Local>) -> Result<CliAction, 
             opts.agent = parse_agent(val)?;
         } else if arg == "-p" || arg == "--pct" || arg == "--percent" {
             opts.show_pct = true;
+        } else if arg == "--by-model" {
+            opts.by_model = true;
         } else if arg == "-f" || arg == "--format" || arg == "--output" {
             opts.format = parse_format(next_val(&args, &mut i, arg)?)?;
         } else if let Some(val) = arg
@@ -257,12 +265,15 @@ fn run_report(
         AgentFilter::Codex => Some(Agent::Codex),
         AgentFilter::Antigravity => Some(Agent::Antigravity),
     };
-    let cmd = resolve_pricing_command(selected_agent)?;
+    // The focused Codex report has no per-model cost; the unified one does.
+    let report_agent = selected_agent.filter(|agent| !(opts.by_model && *agent == Agent::Codex));
+    let cmd = resolve_pricing_command(report_agent)?;
     let raw = run_sessions(&cmd, Duration::from_secs(PRICING_TIMEOUT_SECS))?;
-    let sessions = match selected_agent {
+    let mut sessions = match report_agent {
         Some(agent) => normalize_focused_sessions(&raw, agent)?,
         None => normalize_unified_sessions(&raw)?,
     };
+    sessions.retain(|session| selected_agent.is_none_or(|agent| session.key.agent == agent));
     let mut meta = Metadata::default();
     let mut warnings = Vec::new();
     if matches!(opts.agent, AgentFilter::All | AgentFilter::Claude) {
@@ -279,7 +290,22 @@ fn run_report(
     }
     let rows = select(build_rows(&sessions, &meta)?, cutoff, limit);
     match opts.format {
+        OutputFormat::Pretty if opts.by_model => {
+            Ok(render_pretty_by_model(&rows, opts.show_pct, display_offset))
+        }
         OutputFormat::Pretty => Ok(render_pretty(&rows, opts.show_pct, display_offset)),
+        OutputFormat::Csv if opts.by_model => Ok(render_csv_by_model(
+            &rows,
+            opts.show_pct,
+            display_offset,
+            include_csv_header,
+        )),
+        OutputFormat::Json if opts.by_model => {
+            render_json_by_model(&rows, opts.show_pct, display_offset)
+        }
+        OutputFormat::Jsonl if opts.by_model => {
+            render_jsonl_by_model(&rows, opts.show_pct, display_offset)
+        }
         OutputFormat::Csv => Ok(render_csv(
             &rows,
             opts.show_pct,

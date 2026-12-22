@@ -1,9 +1,13 @@
 use agburn::aggregate::{Row, build_rows, select};
 use agburn::metadata::{Agent, Metadata, SessionKey, SessionMetadata};
-use agburn::pricing::{parse_sessions, session::normalize_unified_sessions};
+use agburn::pricing::{
+    parse_sessions,
+    session::{ModelUsage, normalize_unified_sessions},
+};
 use agburn::render::{
-    fmt_duration, fmt_tokens, fmt_usd, render_csv, render_json, render_jsonl, render_pretty,
-    row_to_json,
+    fmt_duration, fmt_tokens, fmt_usd, render_csv, render_csv_by_model, render_json,
+    render_json_by_model, render_jsonl, render_jsonl_by_model, render_pretty,
+    render_pretty_by_model, row_to_json,
 };
 use agburn::timestamps::parse_timestamp;
 use chrono::FixedOffset;
@@ -39,6 +43,7 @@ fn build_row(
         output_tokens: 0,
         started: None,
         updated: None,
+        models: Vec::new(),
     }];
     select(build_rows(&sessions, &metadata).unwrap(), None, None)
         .into_iter()
@@ -236,6 +241,7 @@ fn build_titled_row(
         output_tokens: tokens.2,
         started: None,
         updated: None,
+        models: Vec::new(),
     };
     select(build_rows(&[session], &metadata).unwrap(), None, None).remove(0)
 }
@@ -376,4 +382,101 @@ fn render_pretty_aligns_column_headers_with_rows() {
         let row_pipes: Vec<usize> = lines[2].match_indices('|').map(|(i, _)| i).collect();
         assert_eq!(header_pipes, row_pipes, "show_pct={show_pct}");
     }
+}
+
+fn row_with_model(cost: f64, is_unpriced: bool) -> Row {
+    let session = agburn::pricing::session::PricedSession {
+        key: SessionKey {
+            agent: Agent::Claude,
+            id: "abcdef123456".into(),
+        },
+        cost,
+        input_tokens: 1_000,
+        cache_tokens: 3_000,
+        output_tokens: 5,
+        started: None,
+        updated: None,
+        models: vec![ModelUsage {
+            model: "model-a\x1b[31m".into(),
+            cost,
+            is_unpriced,
+            input_tokens: 1_000,
+            cache_tokens: 3_000,
+            output_tokens: 5,
+        }],
+    };
+    build_rows(&[session], &Metadata::default())
+        .unwrap()
+        .remove(0)
+}
+
+#[test]
+fn pretty_by_model_adds_an_aligned_sanitized_line_per_model() {
+    let rows = [row_with_model(1.5, false)];
+    let out = render_pretty_by_model(&rows, false, None);
+    let base = render_pretty(&rows, false, None);
+    let line = out.strip_prefix(&base).unwrap();
+    assert!(line.starts_with("  model-a "), "{line}");
+    let cells: Vec<_> = line.trim_end().split('|').map(str::trim).collect();
+    assert_eq!(
+        cells,
+        [
+            "model-a", "$1.50", "", "", "", "1.0k", "3.0k", "5", "75%", ""
+        ]
+    );
+    let parent = base.lines().last().unwrap();
+    assert_eq!(
+        line.find('|'),
+        parent.match_indices('|').nth(4).map(|found| found.0)
+    );
+}
+
+#[test]
+fn pretty_by_model_shows_no_cost_for_an_unpriced_model() {
+    let out = render_pretty_by_model(&[row_with_model(0.0, true)], true, None);
+    let cells: Vec<_> = out
+        .lines()
+        .last()
+        .unwrap()
+        .split('|')
+        .map(str::trim)
+        .collect();
+    assert_eq!(cells[..2], ["model-a", "-"]);
+}
+
+#[test]
+fn json_by_model_adds_a_models_array_to_each_session() {
+    let rows = [row_with_model(1.5, false), row_with_model(0.0, true)];
+    let values: Value =
+        serde_json::from_str(&render_json_by_model(&rows, false, None).unwrap()).unwrap();
+    assert_eq!(
+        values[0]["models"],
+        serde_json::json!([{"model": "model-a\u{1b}[31m", "cost": 1.5, "input_tokens": 1000,
+            "cache_tokens": 3000, "output_tokens": 5, "cache_pct": 75.0}])
+    );
+    assert_eq!(values[1]["models"][0]["cost"], Value::Null);
+    let lines = render_jsonl_by_model(&rows, false, None).unwrap();
+    let parsed: Vec<Value> = lines
+        .lines()
+        .map(|line| serde_json::from_str(line).unwrap())
+        .collect();
+    assert_eq!(Value::Array(parsed), values);
+}
+
+#[test]
+fn csv_by_model_writes_model_figures_on_each_line() {
+    let out = render_csv_by_model(&[row_with_model(1.5, false)], true, None, true);
+    assert_eq!(
+        out,
+        "agent,id,model,started,updated,duration_seconds,total_cost,main_cost,child_cost,\
+         share_pct,kids,input_tokens,cache_tokens,output_tokens,cache_pct,title\n\
+         claude,abcdef123456,model-a\u{1b}[31m,,,,1.5,,,,0,1000,3000,5,75.0,(untitled)\n"
+    );
+}
+
+#[test]
+fn csv_by_model_keeps_a_session_without_model_usage() {
+    let row = build_row(Agent::Claude, "idle", 0.0, 0, None, None);
+    let out = render_csv_by_model(&[row], false, None, false);
+    assert_eq!(out, "claude,idle,,,,,0,,,0,0,0,0,,Sample session\n");
 }

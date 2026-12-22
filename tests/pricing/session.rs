@@ -1,7 +1,7 @@
 use agburn::metadata::Agent;
 use agburn::pricing::{
     parse_sessions,
-    session::{normalize_focused_sessions, normalize_unified_sessions},
+    session::{ModelUsage, normalize_focused_sessions, normalize_unified_sessions},
 };
 use agburn::timestamps::parse_timestamp;
 use serde_json::{Value, json};
@@ -276,4 +276,50 @@ fn focused_sessions_assign_selected_agent_when_missing_and_keep_input_uncached()
         error.contains("index 0") && error.contains("agent"),
         "{error}"
     );
+}
+
+fn models_of(session: &str) -> Vec<ModelUsage> {
+    let sessions = parse_sessions(&format!("[{session}]")).unwrap();
+    normalize_unified_sessions(&sessions)
+        .unwrap()
+        .remove(0)
+        .models
+}
+
+#[test]
+fn model_breakdowns_become_model_usage_with_cache_writes_as_input() {
+    let models = models_of(
+        r#"{"period":"a","modelBreakdowns":[{"modelName":"model-a","cost":1.5,
+        "inputTokens":10,"cacheCreationTokens":5,"cacheReadTokens":20,"outputTokens":3}]}"#,
+    );
+    assert_eq!(
+        models,
+        [ModelUsage {
+            model: "model-a".into(),
+            cost: 1.5,
+            is_unpriced: false,
+            input_tokens: 15,
+            cache_tokens: 20,
+            output_tokens: 3,
+        }]
+    );
+}
+
+#[test]
+fn model_breakdown_flagged_missing_pricing_is_unpriced() {
+    let models = models_of(
+        r#"{"period":"a","modelBreakdowns":[{"modelName":"model-a","missingPricing":true}]}"#,
+    );
+    assert!(models[0].is_unpriced);
+}
+
+#[test]
+fn malformed_model_breakdown_entries_are_skipped() {
+    let models = models_of(
+        r#"{"period":"a","modelBreakdowns":[7,{"cost":1},{"modelName":" "},
+        {"modelName":"bad-cost","cost":"x"},{"modelName":"bad-count","inputTokens":-1},
+        {"modelName":"model-a"}]}"#,
+    );
+    let names: Vec<_> = models.iter().map(|usage| usage.model.as_str()).collect();
+    assert_eq!(names, ["model-a"]);
 }

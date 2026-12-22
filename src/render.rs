@@ -15,6 +15,8 @@ const TOKENS_PER_THOUSAND: u64 = 1_000;
 const TOKENS_PER_MILLION: u64 = 1_000_000;
 const PRETTY_COST_DECIMALS: usize = 3;
 const PRETTY_SEPARATOR_EXTRA: usize = 25;
+/// Spans the AGENT through DUR columns, so a model line's cost sits under TOTAL.
+const PRETTY_MODEL_WIDTH: usize = 57;
 
 /// Output serialization format.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -112,13 +114,10 @@ pub fn render_json(
     show_pct: bool,
     display_offset: Option<FixedOffset>,
 ) -> Result<String, String> {
-    let values: Vec<Value> = rows
-        .iter()
-        .map(|row| row_to_json(row, show_pct, display_offset))
-        .collect();
-    let mut rendered = serde_json::to_string_pretty(&values).map_err(|err| err.to_string())?;
-    rendered.push('\n');
-    Ok(rendered)
+    json_array(
+        rows.iter()
+            .map(|row| row_to_json(row, show_pct, display_offset)),
+    )
 }
 
 /// Render aggregated rows as newline-delimited compact JSON objects.
@@ -127,14 +126,129 @@ pub fn render_jsonl(
     show_pct: bool,
     display_offset: Option<FixedOffset>,
 ) -> Result<String, String> {
+    json_lines(
+        rows.iter()
+            .map(|row| row_to_json(row, show_pct, display_offset)),
+    )
+}
+
+fn json_array(values: impl Iterator<Item = Value>) -> Result<String, String> {
+    let values: Vec<Value> = values.collect();
+    let mut rendered = serde_json::to_string_pretty(&values).map_err(|err| err.to_string())?;
+    rendered.push('\n');
+    Ok(rendered)
+}
+
+fn json_lines(values: impl Iterator<Item = Value>) -> Result<String, String> {
     let mut rendered = String::new();
-    for row in rows {
-        let line = serde_json::to_string(&row_to_json(row, show_pct, display_offset))
-            .map_err(|err| err.to_string())?;
+    for value in values {
+        let line = serde_json::to_string(&value).map_err(|err| err.to_string())?;
         rendered.push_str(&line);
         rendered.push('\n');
     }
     Ok(rendered)
+}
+
+/// [`render_json`] with a `models` array added to each session object.
+pub fn render_json_by_model(
+    rows: &[Row],
+    show_pct: bool,
+    display_offset: Option<FixedOffset>,
+) -> Result<String, String> {
+    json_array(
+        rows.iter()
+            .map(|row| row_to_json_by_model(row, show_pct, display_offset)),
+    )
+}
+
+/// [`render_json_by_model`] as one compact object per line.
+pub fn render_jsonl_by_model(
+    rows: &[Row],
+    show_pct: bool,
+    display_offset: Option<FixedOffset>,
+) -> Result<String, String> {
+    json_lines(
+        rows.iter()
+            .map(|row| row_to_json_by_model(row, show_pct, display_offset)),
+    )
+}
+
+fn row_to_json_by_model(row: &Row, show_pct: bool, display_offset: Option<FixedOffset>) -> Value {
+    let models: Vec<Value> = row
+        .models()
+        .iter()
+        .map(|usage| {
+            json!({
+                "model": usage.model,
+                "cost": usage.known_cost().map(round_cost),
+                "input_tokens": usage.input_tokens,
+                "cache_tokens": usage.cache_tokens,
+                "output_tokens": usage.output_tokens,
+                "cache_pct": usage.cache_pct(),
+            })
+        })
+        .collect();
+    let mut value = row_to_json(row, show_pct, display_offset);
+    value["models"] = Value::Array(models);
+    value
+}
+
+/// CSV with one line per session and model. Cost and token columns are the model's;
+/// `main_cost`, `child_cost` and `share_pct` have no per-model value and stay empty.
+/// A session without model usage keeps one line with its own totals.
+pub fn render_csv_by_model(
+    rows: &[Row],
+    show_pct: bool,
+    display_offset: Option<FixedOffset>,
+    include_header: bool,
+) -> String {
+    let mut out = String::new();
+    if include_header {
+        let share_hdr = if show_pct { "share_pct," } else { "" };
+        let _ = writeln!(
+            out,
+            "agent,id,model,started,updated,duration_seconds,total_cost,main_cost,child_cost,\
+             {share_hdr}kids,input_tokens,cache_tokens,output_tokens,cache_pct,title"
+        );
+    }
+    let share = if show_pct { "," } else { "" };
+    let number = |value: Option<f64>| value.map_or_else(String::new, |v| v.to_string());
+    let percent = |value: Option<f64>| value.map_or_else(String::new, |v| format!("{v:.1}"));
+    for row in rows {
+        let (started, _) = format_timestamp_pair(row.started, display_offset);
+        let (updated, _) = format_timestamp_pair(row.updated, display_offset);
+        let session = format!("{},{}", agent_name(row.key.agent), csv_escape(&row.key.id));
+        let span = format!(
+            "{},{},{}",
+            csv_escape(&started),
+            csv_escape(&updated),
+            row.duration_seconds()
+                .map_or_else(String::new, |s| s.to_string()),
+        );
+        let title = csv_escape(&row.title);
+        let mut line = |model: &str, cost, tokens: [u64; 3], cache| {
+            let [input, cached, output] = tokens;
+            let _ = writeln!(
+                out,
+                "{session},{},{span},{},,,{share}{},{input},{cached},{output},{},{title}",
+                csv_escape(model),
+                number(cost),
+                row.kids,
+                percent(cache),
+            );
+        };
+        if row.models().is_empty() {
+            let tokens = [row.input_tokens, row.cache_tokens, row.output_tokens];
+            let cost = Some(round_cost(row.total_cost()));
+            line("", cost, tokens, row.cache_pct());
+        }
+        for usage in row.models() {
+            let tokens = [usage.input_tokens, usage.cache_tokens, usage.output_tokens];
+            let cost = usage.known_cost().map(round_cost);
+            line(&usage.model, cost, tokens, usage.cache_pct());
+        }
+    }
+    out
 }
 
 /// Render aggregated rows as CSV with optional header and percentage column.
@@ -187,8 +301,46 @@ pub fn render_csv(
     out
 }
 
+/// [`render_pretty`] with one indented line per model below each session.
+pub fn render_pretty_by_model(
+    rows: &[Row],
+    show_pct: bool,
+    display_offset: Option<FixedOffset>,
+) -> String {
+    pretty_table(rows, show_pct, display_offset, |out, row| {
+        let pct = if show_pct { " |       " } else { "" };
+        for usage in row.models() {
+            let cost = usage.known_cost().map_or_else(|| "-".into(), fmt_usd);
+            let cache = usage
+                .cache_pct()
+                .map_or_else(|| "-".into(), |p| format!("{p:.0}%"));
+            let _ = writeln!(
+                out,
+                "  {:<PRETTY_MODEL_WIDTH$} | {cost:>7} | {:>7} | {:>7}{pct} | {:>4} | \
+                 {:>7} | {:>8} | {:>7} | {cache:>6} |",
+                sanitize_pretty_title(&usage.model),
+                "",
+                "",
+                "",
+                fmt_tokens(usage.input_tokens),
+                fmt_tokens(usage.cache_tokens),
+                fmt_tokens(usage.output_tokens),
+            );
+        }
+    })
+}
+
 /// Render aggregated rows as a human-readable table with sanitized titles.
 pub fn render_pretty(rows: &[Row], show_pct: bool, display_offset: Option<FixedOffset>) -> String {
+    pretty_table(rows, show_pct, display_offset, |_, _| {})
+}
+
+fn pretty_table(
+    rows: &[Row],
+    show_pct: bool,
+    display_offset: Option<FixedOffset>,
+    after_row: impl Fn(&mut String, &Row),
+) -> String {
     let pct_hdr = if show_pct { " |  SHARE" } else { "" };
     let hdr = format!(
         "AGENT       | ID       | STARTED     | UPDATED     |    DUR |   TOTAL |    MAIN |   \
@@ -238,6 +390,7 @@ pub fn render_pretty(rows: &[Row], show_pct: bool, display_offset: Option<FixedO
             cache,
             sanitize_pretty_title(&row.title),
         );
+        after_row(&mut out, row);
     }
     out
 }

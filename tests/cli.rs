@@ -80,6 +80,7 @@ fn help_and_version_exit_zero() {
             "--format",
             "--watch",
             "--interval",
+            "--by-model",
         ] {
             assert!(stdout.contains(flag), "help missing {flag}");
         }
@@ -740,4 +741,41 @@ JSON"#,
     assert_eq!(rows[0]["input_tokens"], 20);
     assert_eq!(rows[0]["cache_tokens"], 15);
     assert_eq!(rows[0]["output_tokens"], 5);
+}
+
+#[cfg(unix)]
+#[test]
+fn codex_by_model_reads_the_unified_report_for_per_model_cost() {
+    let dir = TempDir::new("by-model");
+    let ccusage = dir.0.join("ccusage");
+    write_exec(
+        &ccusage,
+        r#"[ "$1" = session ] || exit 9
+printf '[{"agent":"codex","period":"kept","totalCost":2,"modelBreakdowns":[{"modelName":"model-a","cost":2}]},{"agent":"claude","period":"other","totalCost":1}]'"#,
+    );
+    let out = run_env(&["-a", "codex", "--by-model"], &dir.0, &ccusage);
+    assert_eq!(out.status.code(), Some(0), "{out:?}");
+    let stdout = String::from_utf8(out.stdout).unwrap();
+    assert!(
+        stdout.contains("model-a") && stdout.contains("$2.00"),
+        "{stdout}"
+    );
+    assert!(!stdout.contains("other"), "{stdout}");
+}
+
+#[cfg(unix)]
+#[test]
+fn by_model_applies_to_machine_formats() {
+    let dir = TempDir::new("by-model-formats");
+    let ccusage = dir.0.join("ccusage");
+    write_exec(
+        &ccusage,
+        r#"printf '[{"period":"one","totalCost":2,"modelBreakdowns":[{"modelName":"model-a","cost":2}]}]'"#,
+    );
+    for format in ["csv", "json", "jsonl"] {
+        let out = run_env(&["--by-model", "-f", format], &dir.0, &ccusage);
+        assert_eq!(out.status.code(), Some(0), "{format}: {out:?}");
+        let stdout = String::from_utf8(out.stdout).unwrap();
+        assert!(stdout.contains("model-a"), "{format}: {stdout}");
+    }
 }

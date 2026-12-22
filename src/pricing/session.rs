@@ -13,6 +13,19 @@ pub struct PricedSession {
     pub output_tokens: u64,
     pub started: Option<Timestamp>,
     pub updated: Option<Timestamp>,
+    pub models: Vec<ModelUsage>,
+}
+
+/// One model's share of a session or session tree.
+#[derive(Clone, Debug, PartialEq)]
+pub struct ModelUsage {
+    pub model: String,
+    pub cost: f64,
+    /// ccusage had no price for some of this usage, so `cost` may be incomplete.
+    pub is_unpriced: bool,
+    pub input_tokens: u64,
+    pub cache_tokens: u64,
+    pub output_tokens: u64,
 }
 
 /// Normalize the default unified ccusage schema, normally after `parse_sessions`.
@@ -28,6 +41,8 @@ pub struct PricedSession {
 /// `metadata.firstActivity`) and `updated` (`metadata.lastActivity`, then top-level
 /// `lastActivity`), returning `None` when absent, non-string or unparseable.
 /// Preserve duplicate records and order for subsequent aggregation.
+/// `models` comes from `modelBreakdowns`; a malformed entry is skipped rather than
+/// failing the report, and aggregation lists its usage as unattributed.
 pub fn normalize_unified_sessions(
     sessions: &[Map<String, Value>],
 ) -> Result<Vec<PricedSession>, String> {
@@ -106,9 +121,31 @@ fn normalize_sessions(
             output_tokens: count("outputTokens"),
             started,
             updated,
+            models: session
+                .get("modelBreakdowns")
+                .and_then(Value::as_array)
+                .map(|entries| entries.iter().filter_map(model_usage).collect())
+                .unwrap_or_default(),
         });
     }
     Ok(normalized)
+}
+
+fn model_usage(entry: &Value) -> Option<ModelUsage> {
+    let entry = entry.as_object()?;
+    let model = entry.get("modelName")?.as_str()?.trim();
+    if model.is_empty() {
+        return None;
+    }
+    let count = |field| entry.get(field).map_or(Some(0), count_value);
+    Some(ModelUsage {
+        model: model.to_owned(),
+        cost: entry.get("cost").map_or(Some(0.0), cost_value)?,
+        is_unpriced: entry.get("missingPricing") == Some(&Value::Bool(true)),
+        input_tokens: count("inputTokens")?.checked_add(count("cacheCreationTokens")?)?,
+        cache_tokens: count("cacheReadTokens")?,
+        output_tokens: count("outputTokens")?,
+    })
 }
 
 fn extract_timestamp(primary: Option<&Value>, fallback: Option<&Value>) -> Option<Timestamp> {

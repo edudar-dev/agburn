@@ -1,7 +1,7 @@
 use Agent::{Antigravity, Claude, Codex};
-use agburn::aggregate::{build_rows, select};
+use agburn::aggregate::{UNATTRIBUTED_MODEL, build_rows, select};
 use agburn::metadata::{Agent, Metadata, SessionKey, SessionMetadata};
-use agburn::pricing::session::PricedSession;
+use agburn::pricing::session::{ModelUsage, PricedSession};
 use agburn::timestamps::parse_timestamp;
 
 fn key(agent: Agent, id: &str) -> SessionKey {
@@ -20,6 +20,7 @@ fn priced(agent: Agent, id: &str, cost: f64) -> PricedSession {
         output_tokens: 3,
         started: None,
         updated: None,
+        models: Vec::new(),
     }
 }
 
@@ -573,4 +574,60 @@ fn compatibility_fixture_matches_expected_row_metrics() {
         assert_eq!(row.cache_pct(), exp["cache_pct"].as_f64());
         assert_eq!(row.share_pct, exp_share);
     }
+}
+
+fn usage(model: &str, cost: f64) -> ModelUsage {
+    ModelUsage {
+        model: model.into(),
+        cost,
+        is_unpriced: false,
+        input_tokens: 10,
+        cache_tokens: 20,
+        output_tokens: 3,
+    }
+}
+
+fn tree_models(parent: Vec<ModelUsage>, child: Vec<ModelUsage>) -> Vec<ModelUsage> {
+    let mut metadata = Metadata::default();
+    link(&mut metadata, &key(Claude, "child"), "root");
+    let sessions = [("root", parent), ("child", child)].map(|(id, models)| {
+        let mut session = priced(Claude, id, models.iter().map(|usage| usage.cost).sum());
+        session.models = models;
+        session
+    });
+    build_rows(&sessions, &metadata).unwrap()[0]
+        .models()
+        .to_vec()
+}
+
+#[test]
+fn models_are_summed_across_the_tree_costliest_first() {
+    let models = tree_models(vec![usage("small", 1.0)], vec![usage("large", 5.0)]);
+    assert_eq!(models, [usage("large", 5.0), usage("small", 1.0)]);
+
+    let shared = tree_models(vec![usage("same", 1.0)], vec![usage("same", 2.0)]);
+    assert_eq!(shared.len(), 1);
+    assert_eq!((shared[0].cost, shared[0].input_tokens), (3.0, 20));
+}
+
+#[test]
+fn usage_without_a_model_is_listed_as_unattributed() {
+    let models = tree_models(vec![usage("model-a", 1.0)], Vec::new());
+    assert_eq!(models.len(), 2);
+    let rest = &models[1];
+    assert_eq!(rest.model, UNATTRIBUTED_MODEL);
+    assert_eq!(
+        (
+            rest.cost,
+            rest.input_tokens,
+            rest.cache_tokens,
+            rest.output_tokens
+        ),
+        (0.0, 10, 20, 3)
+    );
+
+    let mut session = priced(Claude, "root", 3.0);
+    session.models = vec![usage("model-a", 1.0)];
+    let rows = build_rows(&[session], &Metadata::default()).unwrap();
+    assert_eq!(rows[0].models()[0].cost, 2.0);
 }
