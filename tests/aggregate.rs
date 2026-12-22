@@ -625,4 +625,9 @@ fn usage_without_a_model_is_listed_as_unattributed() {
         ),
         (0.0, 10, 20, 3)
     );
+
+    let mut session = priced(Claude, "root", 3.0);
+    session.models = vec![usage("model-a", 1.0)];
+    let rows = build_rows(&[session], &Metadata::default()).unwrap();
+    assert_eq!(rows[0].models()[0].cost, 2.0);
 }

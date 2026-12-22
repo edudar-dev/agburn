@@ -149,7 +149,7 @@ fn json_lines(values: impl Iterator<Item = Value>) -> Result<String, String> {
     Ok(rendered)
 }
 
-/// JSON or JSONL objects of [`row_to_json`] with a `models` array added.
+/// [`render_json`] with a `models` array added to each session object.
 pub fn render_json_by_model(
     rows: &[Row],
     show_pct: bool,
