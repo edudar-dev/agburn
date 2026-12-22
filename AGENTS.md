@@ -202,8 +202,8 @@ cargo test --offline --locked
 
 Run all three before every commit. Use process-level Rust integration tests for CLI
 behavior; keep their inputs synthetic and independent of real home directories and the
-network. Rust CI runs on `ubuntu-24.04`, `ubuntu-24.04-arm`, `xcode-27`, and
-`windows-2025` with the pinned toolchain (`1.100.1`). Then run the CLI on real data for
+network. Rust CI runs on `ubuntu-latest`, `ubuntu-24.04-arm`, `macos-latest`, and
+`windows-latest` with the pinned toolchain (`1.100.1`). Then run the CLI on real data for
 any change to collection, aggregation or output:
 
 ```bash
