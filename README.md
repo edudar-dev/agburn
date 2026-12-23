@@ -144,7 +144,7 @@ unified report, the only one with Codex cost per model.
 | Agent | Files |
 | --- | --- |
 | Claude Code | `~/.claude/projects/**/*.jsonl`, `~/.config/claude/projects/**/*.jsonl` |
-| Codex | `~/.codex/session_index.jsonl`, `~/.codex/sessions/**/*.jsonl` |
+| Codex | `~/.codex/session_index.jsonl`, `~/.codex/sessions/**/*.jsonl`, `*.jsonl.zst` |
 | Antigravity | `~/.gemini/antigravity*/{annotations,conversations,brain}/` |
 
 Output includes chat titles and the start of your first prompt; review it before sharing.

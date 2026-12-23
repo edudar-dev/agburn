@@ -1,12 +1,12 @@
 use std::collections::HashSet;
 use std::fs::{self, File};
-use std::io::{BufRead, BufReader, ErrorKind, Read, Seek, SeekFrom};
+use std::io::{self, BufRead, BufReader, ErrorKind, Read, Seek, SeekFrom};
 use std::path::Path;
 
 use serde_json::{Map, Value};
 
 use crate::metadata::{Agent, Metadata, SessionKey, SessionMetadata};
-use crate::providers::{collect_jsonl_files, stale};
+use crate::providers::{collect_files, stale};
 use crate::timestamps::{Timestamp, parse_timestamp};
 
 const TAIL_CHUNK_BYTES: u64 = 4096;
@@ -18,7 +18,7 @@ struct SessionHeader {
 }
 
 /// Collect Codex CLI session metadata from `~/.codex/session_index.jsonl` and
-/// `~/.codex/sessions/**/*.jsonl`, returning any degraded-metadata warnings.
+/// `~/.codex/sessions/**/*.jsonl{,.zst}`, returning any degraded-metadata warnings.
 pub fn collect_codex(home: &Path, since: Option<Timestamp>, meta: &mut Metadata) -> Vec<String> {
     let mut warnings = Vec::new();
     let index = home.join(".codex/session_index.jsonl");
@@ -39,7 +39,13 @@ pub fn collect_codex(home: &Path, since: Option<Timestamp>, meta: &mut Metadata)
     let sessions_dir = home.join(".codex/sessions");
     let mut paths = Vec::new();
     if sessions_dir.is_dir() {
-        collect_jsonl_files("codex", &sessions_dir, &mut paths, &mut warnings);
+        collect_files(
+            "codex",
+            &sessions_dir,
+            &is_rollout,
+            &mut paths,
+            &mut warnings,
+        );
     }
 
     let mut headers = Vec::with_capacity(paths.len());
@@ -64,7 +70,12 @@ pub fn collect_codex(home: &Path, since: Option<Timestamp>, meta: &mut Metadata)
     let active_roots: HashSet<SessionKey> = active_keys.iter().map(|k| meta.root_of(k)).collect();
     for (path, key, start) in headers {
         if active_roots.contains(&meta.root_of(&key)) {
-            let end = read_tail_timestamp(&path, &mut warnings).or(start);
+            let last_activity = if is_compressed(&path) {
+                read_compressed_tail_timestamp(&path, &mut warnings)
+            } else {
+                read_tail_timestamp(&path, &mut warnings)
+            };
+            let end = last_activity.or(start);
             let record = SessionMetadata {
                 started: start,
                 updated: end,
@@ -74,6 +85,26 @@ pub fn collect_codex(home: &Path, since: Option<Timestamp>, meta: &mut Metadata)
         }
     }
     warnings
+}
+
+/// Codex CLI compresses older rollouts to `*.jsonl.zst`.
+fn is_rollout(path: &Path) -> bool {
+    let is_jsonl = |path: &Path| path.extension().is_some_and(|ext| ext == "jsonl");
+    is_jsonl(path)
+        || (is_compressed(path) && path.file_stem().is_some_and(|s| is_jsonl(s.as_ref())))
+}
+
+fn is_compressed(path: &Path) -> bool {
+    path.extension().is_some_and(|ext| ext == "zst")
+}
+
+fn open_rollout(path: &Path) -> io::Result<Box<dyn BufRead>> {
+    let file = File::open(path)?;
+    Ok(if is_compressed(path) {
+        Box::new(BufReader::new(zstd::Decoder::new(file)?))
+    } else {
+        Box::new(BufReader::new(file))
+    })
 }
 
 fn read_index(path: &Path, meta: &mut Metadata, warnings: &mut Vec<String>) {
@@ -118,11 +149,11 @@ fn read_index(path: &Path, meta: &mut Metadata, warnings: &mut Vec<String>) {
 }
 
 fn read_header(path: &Path, warnings: &mut Vec<String>) -> Option<SessionHeader> {
-    let file = File::open(path)
+    let mut reader = open_rollout(path)
         .map_err(|e| warnings.push(format!("codex: failed to open {}: {e}", path.display())))
         .ok()?;
     let mut buf = Vec::new();
-    if let Err(err) = BufReader::new(file).read_until(b'\n', &mut buf) {
+    if let Err(err) = reader.read_until(b'\n', &mut buf) {
         warnings.push(format!("codex: failed to read {}: {err}", path.display()));
         return None;
     }
@@ -195,6 +226,19 @@ fn read_tail_timestamp(path: &Path, warnings: &mut Vec<String>) -> Option<Timest
         pos = read_start;
     }
     None
+}
+
+/// Zstandard streams cannot be read backwards, so the whole rollout is decompressed.
+/// A damaged file still yields the newest timestamp before the damage.
+fn read_compressed_tail_timestamp(path: &Path, warnings: &mut Vec<String>) -> Option<Timestamp> {
+    let mut reader = open_rollout(path)
+        .map_err(|e| warnings.push(format!("codex: failed to open {}: {e}", path.display())))
+        .ok()?;
+    let mut contents = Vec::new();
+    if let Err(err) = reader.read_to_end(&mut contents) {
+        warnings.push(format!("codex: failed to read {}: {err}", path.display()));
+    }
+    scan_lines_rev(&contents)
 }
 
 fn scan_lines_rev(slice: &[u8]) -> Option<Timestamp> {

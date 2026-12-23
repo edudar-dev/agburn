@@ -8,6 +8,8 @@
   release lookup fails.
 - Fixed: a resumed Codex session that ccusage reports as several records is counted in
   full, not just one of them.
+- Fixed: compressed Codex rollouts (`*.jsonl.zst`) are read, so their subagents fold into
+  parent sessions and their activity times are filled in.
 
 ## 0.3.0 — 2026-12-09
 

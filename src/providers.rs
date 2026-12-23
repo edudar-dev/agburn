@@ -19,6 +19,18 @@ pub(crate) fn collect_jsonl_files(
     paths: &mut Vec<PathBuf>,
     warnings: &mut Vec<String>,
 ) {
+    let is_jsonl = |path: &Path| path.extension().is_some_and(|ext| ext == "jsonl");
+    collect_files(provider, dir, &is_jsonl, paths, warnings);
+}
+
+/// Recursively collect the files under `dir` that `is_wanted` accepts.
+pub(crate) fn collect_files(
+    provider: &str,
+    dir: &Path,
+    is_wanted: &dyn Fn(&Path) -> bool,
+    paths: &mut Vec<PathBuf>,
+    warnings: &mut Vec<String>,
+) {
     let entries = match fs::read_dir(dir) {
         Ok(entries) => entries,
         Err(err) => {
@@ -52,8 +64,8 @@ pub(crate) fn collect_jsonl_files(
             }
         };
         if file_type.is_dir() {
-            collect_jsonl_files(provider, &path, paths, warnings);
-        } else if path.extension().and_then(|ext| ext.to_str()) == Some("jsonl") {
+            collect_files(provider, &path, is_wanted, paths, warnings);
+        } else if is_wanted(&path) {
             paths.push(path);
         }
     }
