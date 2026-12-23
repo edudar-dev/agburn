@@ -10,6 +10,8 @@
   release lookup fails.
 - Fixed: Antigravity `brain/` titles go to the right conversation when a parent folder's
   name contains a UUID.
+- Fixed: a resumed Codex session that ccusage reports as several records is counted in
+  full, not just one of them.
 
 ## 0.3.0 — 2026-12-09
 

@@ -82,15 +82,37 @@ fn colliding_root_and_child_ids_roll_up_independently_in_any_input_order() {
 }
 
 #[test]
-fn first_duplicate_wins_for_costs_and_tokens() {
-    let first = priced(Claude, "same", 2.0);
-    let mut duplicate = first.clone();
-    duplicate.cost = 99.0;
-    duplicate.input_tokens = u64::MAX;
-    let rows = build_rows(&[first, duplicate], &Metadata::default()).unwrap();
-    assert_eq!(rows[0].total_cost(), 2.0);
-    assert_eq!(rows[0].input_tokens, 10);
-    assert_eq!(rows[0].kids, 0);
+fn root_session_split_over_several_records_adds_them_up() {
+    let first = priced(Codex, "split", 2.0);
+    let continuation = priced(Codex, "split", 3.0);
+    let rows = build_rows(&[first, continuation], &Metadata::default()).unwrap();
+    assert_eq!((rows[0].main_cost(), rows[0].child_cost()), (5.0, 0.0));
+    assert_eq!(
+        (
+            rows[0].input_tokens,
+            rows[0].cache_tokens,
+            rows[0].output_tokens
+        ),
+        (20, 40, 6)
+    );
+}
+
+#[test]
+fn child_session_split_over_several_records_is_one_kid() {
+    let mut metadata = Metadata::default();
+    link(&mut metadata, &key(Codex, "child"), "root");
+    let first = priced(Codex, "child", 2.0);
+    let continuation = priced(Codex, "child", 3.0);
+    let rows = build_rows(&[first, continuation], &metadata).unwrap();
+    assert_eq!((rows[0].child_cost(), rows[0].kids), (5.0, 1));
+    assert_eq!(rows[0].input_tokens, 20);
+}
+
+#[test]
+fn repeated_identical_record_is_counted_once() {
+    let record = priced(Claude, "same", 2.0);
+    let rows = build_rows(&[record.clone(), record], &Metadata::default()).unwrap();
+    assert_eq!((rows[0].total_cost(), rows[0].input_tokens), (2.0, 10));
 }
 
 #[test]
@@ -280,10 +302,6 @@ fn tree_timestamps_merge_pricing_and_metadata_across_root_and_children() {
     let mut child_3 = priced(Claude, "child-3", 1.0);
     child_3.updated = parse_timestamp("2026-11-30T12:00:00-05:00");
 
-    let mut dup_child_3 = priced(Claude, "child-3", 99.0);
-    dup_child_3.started = parse_timestamp("2026-11-30T07:00:00Z");
-    dup_child_3.updated = parse_timestamp("2026-11-30T20:00:00Z");
-
     let mut start_only = priced(Codex, "start-only", 1.0);
     start_only.started = parse_timestamp("2026-11-29T10:00:00Z");
 
@@ -293,7 +311,6 @@ fn tree_timestamps_merge_pricing_and_metadata_across_root_and_children() {
             child_1,
             child_2,
             child_3,
-            dup_child_3,
             start_only,
             priced(Antigravity, "untimed", 1.0),
         ],
