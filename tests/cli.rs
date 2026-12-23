@@ -51,16 +51,23 @@ fn write_exec(path: &Path, body: &str) {
 }
 
 #[cfg(unix)]
-fn run_env(args: &[&str], home: &Path, ccusage: &Path) -> Output {
-    Command::new(env!("CARGO_BIN_EXE_agburn"))
-        .args(args)
+fn agburn_command(home: &Path, ccusage: &Path) -> Command {
+    let mut command = Command::new(env!("CARGO_BIN_EXE_agburn"));
+    command
         .env("HOME", home)
         .env("AGBURN_CCUSAGE", ccusage)
         // The developer's own values would point the run at their real agent data.
         .env_remove("XDG_CONFIG_HOME")
         .env_remove("ORCA_USER_DATA_PATH")
         .env_remove("T3CODE_HOME")
-        .env_remove("APPDATA")
+        .env_remove("APPDATA");
+    command
+}
+
+#[cfg(unix)]
+fn run_env(args: &[&str], home: &Path, ccusage: &Path) -> Output {
+    agburn_command(home, ccusage)
+        .args(args)
         .output()
         .expect("the built CLI should run")
 }
@@ -616,10 +623,8 @@ fn closed_stdout_pipe_exits_zero_without_stderr() {
         r#"awk 'BEGIN{printf "["; for(i=1;i<=2000;i++){if(i>1)printf ","; printf "{\"agent\":\"claude\",\"sessionId\":\"s%d\",\"totalCost\":1.0,\"inputTokens\":10,\"outputTokens\":5}", i} print "]"}'"#,
     );
 
-    let mut child = Command::new(env!("CARGO_BIN_EXE_agburn"))
+    let mut child = agburn_command(&home, &ccusage)
         .args(["-n", "2000"])
-        .env("HOME", &home)
-        .env("AGBURN_CCUSAGE", &ccusage)
         .stdout(Stdio::piped())
         .stderr(Stdio::piped())
         .spawn()
@@ -677,10 +682,8 @@ fn since_window_filters_and_defaults_to_unlimited_with_local_display_offset() {
     );
 
     let run_utc = |args: &[&str]| {
-        Command::new(env!("CARGO_BIN_EXE_agburn"))
+        agburn_command(&home, &ccusage)
             .args(args)
-            .env("HOME", &home)
-            .env("AGBURN_CCUSAGE", &ccusage)
             .env("TZ", "UTC")
             .output()
             .unwrap()
@@ -800,11 +803,9 @@ fn antigravity_reads_the_orca_folder_named_by_the_environment() {
 JSON"#,
     );
 
-    let out = Command::new(env!("CARGO_BIN_EXE_agburn"))
+    let out = agburn_command(&dir.0.join("home"), &ccusage)
         .args(["-a", "antigravity", "-f", "json"])
-        .env("HOME", dir.0.join("home"))
         .env("ORCA_USER_DATA_PATH", dir.0.join("orca"))
-        .env("AGBURN_CCUSAGE", ccusage)
         .output()
         .expect("the built CLI should run");
 
