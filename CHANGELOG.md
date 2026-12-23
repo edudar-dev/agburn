@@ -6,6 +6,8 @@
 - Packaging: update the bundled ccusage to 20.1.4.
 - Website: serve the latest release's installers, not those of an old release, when the
   release lookup fails.
+- Fixed: a resumed Codex session that ccusage reports as several records is counted in
+  full, not just one of them.
 
 ## 0.3.0 — 2026-12-09
 

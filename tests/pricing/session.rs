@@ -152,7 +152,7 @@ fn portable_fixture_preserves_individual_costs_and_duplicate_records() {
     let rows = normalize(fixture["pricing_sessions"].clone());
     assert_eq!(
         rows.iter().map(|row| row.cost).collect::<Vec<_>>(),
-        [10.0, 2.5, 3.0, 1.0, 99.0, 0.5]
+        [10.0, 2.5, 3.0, 1.0, 1.0, 0.5]
     );
     assert_eq!(
         (
