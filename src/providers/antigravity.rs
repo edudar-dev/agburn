@@ -353,8 +353,12 @@ fn collect_brain(root: &Path, meta: &mut Metadata, warnings: &mut Vec<String>) {
             if path.extension().and_then(|e| e.to_str()) != Some("md") {
                 continue;
             }
-            let path_str = path.to_string_lossy();
-            let Some(uuid) = extract_first_uuid(&path_str) else {
+            // Folders above `brain/` can carry UUIDs of their own, such as a host's slot ID.
+            let Ok(brain_path) = path.strip_prefix(&brain_dir) else {
+                continue;
+            };
+            let brain_path = brain_path.to_string_lossy();
+            let Some(uuid) = extract_first_uuid(&brain_path) else {
                 continue;
             };
             let key = SessionKey {

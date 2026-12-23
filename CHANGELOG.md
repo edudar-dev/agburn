@@ -6,6 +6,8 @@
 - Packaging: update the bundled ccusage to 20.1.4.
 - Website: serve the latest release's installers, not those of an old release, when the
   release lookup fails.
+- Fixed: Antigravity `brain/` titles go to the right conversation when a parent folder's
+  name contains a UUID.
 
 ## 0.3.0 — 2026-12-09
 

@@ -474,3 +474,22 @@ fn time_window_preserves_stale_antigravity_child_under_active_root() {
     assert_eq!(child_rec.title.as_deref(), Some("Swarm worker: stale-kid"));
     assert!(meta.get(&ag_key(unrelated_stale)).is_none());
 }
+
+#[test]
+fn brain_title_ignores_uuids_in_folders_above_the_brain_directory() {
+    const HOME_UUID: &str = "11111111-1111-4111-8111-111111111111";
+    const CONVERSATION: &str = "22222222-2222-4222-8222-222222222222";
+    let temp = TempHome::new("ag_brain_uuid");
+    let home = temp.path().join(HOME_UUID);
+    write_file(
+        &home.join(format!(".gemini/antigravity/brain/{CONVERSATION}/plan.md")),
+        b"# Planned work\n",
+    );
+
+    let mut meta = Metadata::default();
+    let warnings = collect_antigravity(&home, None, &mut meta);
+    assert!(warnings.is_empty(), "unexpected warnings: {warnings:?}");
+
+    let title = |id| meta.get(&ag_key(id)).and_then(|r| r.title.as_deref());
+    assert_eq!(title(CONVERSATION), Some("Planned work"));
+}
