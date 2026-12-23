@@ -511,18 +511,92 @@ fn collected_titles(home: &Path, hosts: &HostDirs, ids: &[&str]) -> Vec<String> 
 }
 
 #[test]
-fn reads_config_antigravity_folders() {
-    let home = TempHome::new("ag_config");
-    let moved = TempHome::new("ag_xdg");
-    annotate(&home.path().join(".config/antigravity"), "config");
-    annotate(&moved.path().join("antigravity"), "xdg");
+fn reads_orca_slots_in_every_platform_data_directory() {
+    let home = TempHome::new("ag_orca");
+    let slots = [
+        ("Library/Application Support/orca/agy-sessions/a", "mac"),
+        (".config/orca/agy-sessions/b", "linux"),
+        ("AppData/Roaming/orca/agy-sessions/c", "windows"),
+        (".gemini/sessions/d", "other-drive"),
+    ];
+    for (slot, id) in slots {
+        annotate(&home.path().join(slot), id);
+    }
+
+    let ids = slots.map(|(_, id)| id);
+    assert_eq!(
+        collected_titles(home.path(), &HostDirs::default(), &ids),
+        ids
+    );
+}
+
+#[test]
+fn reads_t3_code_profiles_and_config_antigravity() {
+    let home = TempHome::new("ag_t3");
+    let roots = [
+        (
+            ".t3/userdata/providers/antigravity/p/antigravity-acp",
+            "t3-user",
+        ),
+        (".t3/dev/providers/antigravity/p/antigravity-acp", "t3-dev"),
+        (".config/antigravity", "config"),
+    ];
+    for (root, id) in roots {
+        annotate(&home.path().join(root), id);
+    }
+
+    let ids = roots.map(|(_, id)| id);
+    assert_eq!(
+        collected_titles(home.path(), &HostDirs::default(), &ids),
+        ids
+    );
+}
+
+#[test]
+fn reads_folders_named_by_host_settings() {
+    let home = TempHome::new("ag_host_settings");
+    let moved = TempHome::new("ag_moved");
+    let roots = [
+        ("xdg/antigravity", "xdg"),
+        ("xdg/orca/agy-sessions/s", "xdg-orca"),
+        ("appdata/orca/agy-sessions/s", "appdata"),
+        ("orca-data/agy-sessions/s", "orca"),
+        ("t3/userdata/providers/antigravity/p/antigravity-acp", "t3"),
+    ];
+    for (root, id) in roots {
+        annotate(&moved.path().join(root), id);
+    }
     let hosts = HostDirs {
-        xdg_config_home: Some(moved.path().to_path_buf()),
+        xdg_config_home: Some(moved.path().join("xdg")),
+        app_data: Some(moved.path().join("appdata")),
+        orca_user_data: Some(moved.path().join("orca-data")),
+        t3code_home: Some(moved.path().join("t3")),
+    };
+
+    let ids = roots.map(|(_, id)| id);
+    assert_eq!(collected_titles(home.path(), &hosts, &ids), ids);
+}
+
+#[test]
+fn expands_a_leading_tilde_in_orca_and_t3_code_settings() {
+    let home = TempHome::new("ag_tilde");
+    annotate(&home.path().join("orca-data/agy-sessions/s"), "orca");
+    annotate(
+        &home
+            .path()
+            .join("t3/userdata/providers/antigravity/p/antigravity-acp"),
+        "t3",
+    );
+    let hosts = HostDirs {
+        orca_user_data: Some(PathBuf::from("~/orca-data")),
+        // T3 Code also accepts a backslash after the tilde.
+        t3code_home: Some(PathBuf::from(r"~\t3")),
+        ..HostDirs::default()
     };
 
     assert_eq!(
-        collected_titles(home.path(), &hosts, &["config", "xdg"]),
-        ["config", "xdg"]
+        collected_titles(home.path(), &hosts, &["orca", "t3"]),
+        ["orca", "t3"]
     );
 }
 

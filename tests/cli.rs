@@ -58,6 +58,9 @@ fn run_env(args: &[&str], home: &Path, ccusage: &Path) -> Output {
         .env("AGBURN_CCUSAGE", ccusage)
         // The developer's own values would point the run at their real agent data.
         .env_remove("XDG_CONFIG_HOME")
+        .env_remove("ORCA_USER_DATA_PATH")
+        .env_remove("T3CODE_HOME")
+        .env_remove("APPDATA")
         .output()
         .expect("the built CLI should run")
 }
@@ -780,4 +783,31 @@ fn by_model_applies_to_machine_formats() {
         let stdout = String::from_utf8(out.stdout).unwrap();
         assert!(stdout.contains("model-a"), "{format}: {stdout}");
     }
+}
+
+#[cfg(unix)]
+#[test]
+fn antigravity_reads_the_orca_folder_named_by_the_environment() {
+    let dir = TempDir::new("antigravity-orca-env");
+    let annotations = dir.0.join("orca/agy-sessions/slot/annotations");
+    fs::create_dir_all(&annotations).unwrap();
+    fs::write(annotations.join("ag-orca.pbtxt"), br#"title: "Orca Task""#).unwrap();
+    let ccusage = dir.0.join("ccusage");
+    write_exec(
+        &ccusage,
+        r#"cat <<'JSON'
+{"sessions":[{"agent":"antigravity","sessionId":"ag-orca","totalCost":1.0}]}
+JSON"#,
+    );
+
+    let out = Command::new(env!("CARGO_BIN_EXE_agburn"))
+        .args(["-a", "antigravity", "-f", "json"])
+        .env("HOME", dir.0.join("home"))
+        .env("ORCA_USER_DATA_PATH", dir.0.join("orca"))
+        .env("AGBURN_CCUSAGE", ccusage)
+        .output()
+        .expect("the built CLI should run");
+
+    let rows: Vec<Value> = serde_json::from_slice(&out.stdout).unwrap();
+    assert_eq!(rows[0]["title"], "Orca Task");
 }

@@ -240,6 +240,9 @@ fn resolve_host_dirs() -> HostDirs {
     };
     HostDirs {
         xdg_config_home: dir("XDG_CONFIG_HOME"),
+        app_data: dir("APPDATA"),
+        orca_user_data: dir("ORCA_USER_DATA_PATH"),
+        t3code_home: dir("T3CODE_HOME"),
     }
 }
 
