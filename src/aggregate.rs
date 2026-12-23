@@ -1,7 +1,7 @@
 use crate::metadata::{Metadata, SessionKey};
 use crate::pricing::session::{ModelUsage, PricedSession};
 use crate::timestamps::Timestamp;
-use std::collections::{HashMap, HashSet};
+use std::collections::HashMap;
 
 pub const UNATTRIBUTED_MODEL: &str = "(unattributed)";
 /// Smaller cost remainders are float noise: they round to zero in every output format.
@@ -110,18 +110,23 @@ fn round_tenths(value: f64) -> f64 {
     (value * 10.0).round() / 10.0
 }
 
-/// Fold complete same-agent trees, counting only the first priced record per key.
+/// Fold complete same-agent trees, adding up every priced record of a session: a resumed
+/// session is priced one record per file, each holding only that file's usage. A record
+/// equal to one already counted is skipped.
 /// Root titles preserve explicit empty strings; absent titles become `(untitled)`.
 /// Reject non-finite costs and overflowing cost/token sums without changing inputs.
 /// Merge activity timestamps across each tree and sort by descending `updated` instant
 /// (missing timestamps last), then descending root ID, then Claude, Codex, Antigravity.
 pub fn build_rows(sessions: &[PricedSession], metadata: &Metadata) -> Result<Vec<Row>, String> {
-    let mut seen = HashSet::new();
+    let mut counted: HashMap<&SessionKey, Vec<&PricedSession>> = HashMap::new();
     let mut roots = HashMap::new();
     for session in sessions {
-        if !seen.insert(&session.key) {
+        let records = counted.entry(&session.key).or_default();
+        if records.contains(&session) {
             continue;
         }
+        let is_first_record = records.is_empty();
+        records.push(session);
         if !session.cost.is_finite() {
             return Err(format!("non-finite cost for {:?}", session.key));
         }
@@ -144,10 +149,12 @@ pub fn build_rows(sessions: &[PricedSession], metadata: &Metadata) -> Result<Vec
             models: Vec::new(),
         });
         if session.key == row.key {
-            row.main_cost = session.cost;
+            row.main_cost = add_cost(row.main_cost, session.cost)?;
         } else {
             row.child_cost = add_cost(row.child_cost, session.cost)?;
-            row.kids = row.kids.checked_add(1).ok_or("child count exceeds usize")?;
+            if is_first_record {
+                row.kids = row.kids.checked_add(1).ok_or("child count exceeds usize")?;
+            }
         }
         add_cost(row.main_cost, row.child_cost)?;
         row.input_tokens = add_tokens(row.input_tokens, session.input_tokens, "input")?;

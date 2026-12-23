@@ -30,7 +30,8 @@
     {
       "agent": "codex",
       "sessionId": "33333333-3333-4333-8333-333333333333",
-      "cost": 99.0
+      "cost": 1.0,
+      "inputTokens": 10
     },
     {
       "agent": "antigravity",
