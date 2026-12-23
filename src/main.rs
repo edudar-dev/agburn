@@ -3,7 +3,7 @@ use agburn::metadata::{Agent, Metadata};
 use agburn::pricing::command::{PricingCommand, session_command_for_agent};
 use agburn::pricing::process::run_sessions;
 use agburn::pricing::session::{normalize_focused_sessions, normalize_unified_sessions};
-use agburn::providers::{collect_antigravity, collect_claude, collect_codex};
+use agburn::providers::{HostDirs, collect_antigravity, collect_claude, collect_codex};
 use agburn::render::{
     OutputFormat, render_csv, render_csv_by_model, render_json, render_json_by_model, render_jsonl,
     render_jsonl_by_model, render_pretty, render_pretty_by_model,
@@ -232,6 +232,17 @@ fn resolve_home() -> Result<PathBuf, String> {
     }
 }
 
+fn resolve_host_dirs() -> HostDirs {
+    let dir = |var| {
+        std::env::var_os(var)
+            .filter(|val| !val.is_empty())
+            .map(PathBuf::from)
+    };
+    HostDirs {
+        xdg_config_home: dir("XDG_CONFIG_HOME"),
+    }
+}
+
 fn resolve_pricing_command(agent: Option<Agent>) -> Result<PricingCommand, String> {
     let override_os = std::env::var_os("AGBURN_CCUSAGE");
     let override_str = match override_os.as_ref() {
@@ -283,7 +294,8 @@ fn run_report(
         warnings.extend(collect_codex(&home, cutoff, &mut meta));
     }
     if matches!(opts.agent, AgentFilter::All | AgentFilter::Antigravity) {
-        warnings.extend(collect_antigravity(&home, cutoff, &mut meta));
+        let hosts = resolve_host_dirs();
+        warnings.extend(collect_antigravity(&home, &hosts, cutoff, &mut meta));
     }
     for warning in warnings {
         let _ = writeln!(io::stderr().lock(), "agburn: warning: {warning}");

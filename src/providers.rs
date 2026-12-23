@@ -9,7 +9,7 @@ use chrono::{DateTime, Utc};
 
 use crate::timestamps::Timestamp;
 
-pub use antigravity::collect_antigravity;
+pub use antigravity::{HostDirs, collect_antigravity};
 pub use claude::collect_claude;
 pub use codex::collect_codex;
 

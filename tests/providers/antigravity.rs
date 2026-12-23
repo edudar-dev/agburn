@@ -5,7 +5,7 @@ use std::sync::atomic::{AtomicUsize, Ordering};
 use std::time::{Duration, SystemTime};
 
 use agburn::metadata::{Agent, Metadata, SessionKey};
-use agburn::providers::collect_antigravity;
+use agburn::providers::{HostDirs, collect_antigravity};
 use agburn::timestamps::parse_timestamp;
 
 static NEXT_TEMP_ID: AtomicUsize = AtomicUsize::new(0);
@@ -71,7 +71,7 @@ fn unescapes_pbtxt_titles_including_octal_hex_unicode_and_malformed() {
     );
 
     let mut meta = Metadata::default();
-    let warnings = collect_antigravity(home.path(), None, &mut meta);
+    let warnings = collect_antigravity(home.path(), &HostDirs::default(), None, &mut meta);
     assert!(warnings.is_empty(), "unexpected warnings: {warnings:?}");
 
     let title = |id| meta.get(&ag_key(id)).and_then(|r| r.title.as_deref());
@@ -115,7 +115,7 @@ fn enforces_annotation_over_cli_over_brain_precedence() {
     );
 
     let mut meta = Metadata::default();
-    let warnings = collect_antigravity(home.path(), None, &mut meta);
+    let warnings = collect_antigravity(home.path(), &HostDirs::default(), None, &mut meta);
     assert!(warnings.is_empty(), "unexpected warnings: {warnings:?}");
 
     let title = |id| meta.get(&ag_key(id)).and_then(|r| r.title.as_deref());
@@ -149,7 +149,7 @@ fn extracts_conversation_spans_and_filters_stale_databases() {
 
     let since = parse_timestamp("2025-11-29T00:00:00Z");
     let mut meta = Metadata::default();
-    let warnings = collect_antigravity(home.path(), since, &mut meta);
+    let warnings = collect_antigravity(home.path(), &HostDirs::default(), since, &mut meta);
     assert!(warnings.is_empty(), "unexpected warnings: {warnings:?}");
 
     let active_rec = meta.get(&ag_key("active-db")).unwrap();
@@ -174,7 +174,7 @@ fn clamps_started_to_updated_when_mtime_is_in_the_past() {
         .unwrap();
 
     let mut meta = Metadata::default();
-    let warnings = collect_antigravity(home.path(), None, &mut meta);
+    let warnings = collect_antigravity(home.path(), &HostDirs::default(), None, &mut meta);
     assert!(warnings.is_empty(), "unexpected warnings: {warnings:?}");
 
     let rec = meta.get(&ag_key("past-db")).unwrap();
@@ -216,7 +216,7 @@ fn unreadable_annotation_and_brain_files_warn_without_aborting() {
     }
 
     let mut meta = Metadata::default();
-    let warnings = collect_antigravity(home.path(), None, &mut meta);
+    let warnings = collect_antigravity(home.path(), &HostDirs::default(), None, &mut meta);
     assert_eq!(
         meta.get(&ag_key("good")).unwrap().title.as_deref(),
         Some("Good Annotation")
@@ -279,7 +279,7 @@ fn extracts_swarm_worker_title_from_sqlite_and_respects_precedence() {
     );
 
     let mut meta = Metadata::default();
-    let warnings = collect_antigravity(home.path(), None, &mut meta);
+    let warnings = collect_antigravity(home.path(), &HostDirs::default(), None, &mut meta);
     assert!(warnings.is_empty(), "unexpected warnings: {warnings:?}");
 
     let title = |id| meta.get(&ag_key(id)).and_then(|r| r.title.as_deref());
@@ -306,7 +306,7 @@ fn corrupt_and_missing_table_databases_retain_spans_without_aborting() {
     );
 
     let mut meta = Metadata::default();
-    let warnings = collect_antigravity(home.path(), None, &mut meta);
+    let warnings = collect_antigravity(home.path(), &HostDirs::default(), None, &mut meta);
     assert!(warnings.is_empty(), "unexpected warnings: {warnings:?}");
 
     for id in ["corrupt", "wrong-table", "valid-swarm"] {
@@ -393,7 +393,7 @@ fn extracts_parent_id_from_trajectory_metadata_blob_and_ignores_self_links() {
     );
 
     let mut meta = Metadata::default();
-    let warnings = collect_antigravity(home.path(), None, &mut meta);
+    let warnings = collect_antigravity(home.path(), &HostDirs::default(), None, &mut meta);
     assert!(warnings.is_empty(), "unexpected warnings: {warnings:?}");
 
     assert_eq!(meta.get(&ag_key(root)).unwrap().parent_id, None);
@@ -464,7 +464,7 @@ fn time_window_preserves_stale_antigravity_child_under_active_root() {
 
     let since = parse_timestamp("2025-11-29T00:00:00Z");
     let mut meta = Metadata::default();
-    let warnings = collect_antigravity(home.path(), since, &mut meta);
+    let warnings = collect_antigravity(home.path(), &HostDirs::default(), since, &mut meta);
     assert!(warnings.is_empty(), "unexpected warnings: {warnings:?}");
 
     let child_rec = meta.get(&ag_key(stale_child)).expect("stale child kept");
@@ -487,9 +487,59 @@ fn brain_title_ignores_uuids_in_folders_above_the_brain_directory() {
     );
 
     let mut meta = Metadata::default();
-    let warnings = collect_antigravity(&home, None, &mut meta);
+    let warnings = collect_antigravity(&home, &HostDirs::default(), None, &mut meta);
     assert!(warnings.is_empty(), "unexpected warnings: {warnings:?}");
 
     let title = |id| meta.get(&ag_key(id)).and_then(|r| r.title.as_deref());
     assert_eq!(title(CONVERSATION), Some("Planned work"));
+}
+
+fn annotate(root: &Path, id: &str) {
+    write_file(
+        &root.join(format!("annotations/{id}.pbtxt")),
+        format!("title: \"{id}\"").as_bytes(),
+    );
+}
+
+fn collected_titles(home: &Path, hosts: &HostDirs, ids: &[&str]) -> Vec<String> {
+    let mut meta = Metadata::default();
+    let warnings = collect_antigravity(home, hosts, None, &mut meta);
+    assert!(warnings.is_empty(), "unexpected warnings: {warnings:?}");
+    ids.iter()
+        .filter_map(|id| meta.get(&ag_key(id))?.title.clone())
+        .collect()
+}
+
+#[test]
+fn reads_config_antigravity_folders() {
+    let home = TempHome::new("ag_config");
+    let moved = TempHome::new("ag_xdg");
+    annotate(&home.path().join(".config/antigravity"), "config");
+    annotate(&moved.path().join("antigravity"), "xdg");
+    let hosts = HostDirs {
+        xdg_config_home: Some(moved.path().to_path_buf()),
+    };
+
+    assert_eq!(
+        collected_titles(home.path(), &hosts, &["config", "xdg"]),
+        ["config", "xdg"]
+    );
+}
+
+#[cfg(unix)]
+#[test]
+fn reads_a_root_reached_by_two_paths_only_once() {
+    let home = TempHome::new("ag_dedupe");
+    let annotations = home.path().join(".gemini/antigravity/annotations");
+    write_file(&annotations.join("broken.pbtxt/keep"), b"");
+    fs::create_dir_all(home.path().join(".config")).unwrap();
+    std::os::unix::fs::symlink(
+        home.path().join(".gemini/antigravity"),
+        home.path().join(".config/antigravity"),
+    )
+    .unwrap();
+
+    let mut meta = Metadata::default();
+    let warnings = collect_antigravity(home.path(), &HostDirs::default(), None, &mut meta);
+    assert_eq!(warnings.len(), 1, "one unreadable file: {warnings:?}");
 }

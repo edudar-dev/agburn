@@ -4,6 +4,8 @@
 
 - CLI: `--by-model` breaks each session's burn down by model.
 - Packaging: update the bundled ccusage to 20.1.4.
+- Providers: read Antigravity titles and parent links for sessions kept in
+  `~/.config/antigravity`.
 - Website: serve the latest release's installers, not those of an old release, when the
   release lookup fails.
 - Fixed: Antigravity `brain/` titles go to the right conversation when a parent folder's

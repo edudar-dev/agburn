@@ -56,6 +56,8 @@ fn run_env(args: &[&str], home: &Path, ccusage: &Path) -> Output {
         .args(args)
         .env("HOME", home)
         .env("AGBURN_CCUSAGE", ccusage)
+        // The developer's own values would point the run at their real agent data.
+        .env_remove("XDG_CONFIG_HOME")
         .output()
         .expect("the built CLI should run")
 }

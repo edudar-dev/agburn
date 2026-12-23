@@ -145,7 +145,14 @@ unified report, the only one with Codex cost per model.
 | --- | --- |
 | Claude Code | `~/.claude/projects/**/*.jsonl`, `~/.config/claude/projects/**/*.jsonl` |
 | Codex | `~/.codex/session_index.jsonl`, `~/.codex/sessions/**/*.jsonl` |
-| Antigravity | `~/.gemini/antigravity*/{annotations,conversations,brain}/` |
+| Antigravity | `{annotations,conversations,brain}/` in each Antigravity folder listed below |
+
+Antigravity folders are:
+
+- `~/.gemini/antigravity*/`
+- `~/.config/antigravity/` and `$XDG_CONFIG_HOME/antigravity/`
+
+`~` is `%USERPROFILE%` on Windows.
 
 Output includes chat titles and the start of your first prompt; review it before sharing.
 
