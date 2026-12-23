@@ -22,7 +22,7 @@ The `agburn` binary statically compiles the direct and transitive Rust crates pi
 - `serde_json` 1.0.154 (`MIT OR Apache-2.0`)
 - `zstd` 0.14.6 (`BSD-3-Clause`), with `zstd-safe` 8.5.0 (`BSD-3-Clause`) and `zstd-sys`
   2.2.1 (`BSD-3-Clause AND BSD-2-Clause`)
-  - Bundled Zstandard 1.6.0 C source: BSD license, reproduced below
+  - Crate and bundled Zstandard 1.6.0 C source licenses are reproduced below
 
 ### Transitive crates (by SPDX license expression)
 
@@ -31,8 +31,8 @@ The `agburn` binary statically compiles the direct and transitive Rust crates pi
   `android_system_properties`, `autocfg`, `bitflags`, `bumpalo`, `cc`, `cfg-if`,
   `core-foundation-sys`, `fallible-iterator`, `fallible-streaming-iterator`,
   `find-msvc-tools`, `futures-core`, `futures-task`, `futures-util`, `getrandom`,
-  `iana-time-zone`, `iana-time-zone-haiku`, `itoa`, `jobserver`, `js-sys`, `libc`, `log`, `num-traits`,
-  `pin-project-lite`, `pkg-config`, `proc-macro2`, `quote`, `rustversion`, `serde`,
+  `iana-time-zone`, `iana-time-zone-haiku`, `itoa`, `jobserver`, `js-sys`, `libc`, `log`,
+  `num-traits`, `pin-project-lite`, `pkg-config`, `proc-macro2`, `quote`, `rustversion`, `serde`,
   `serde_core`, `serde_derive`, `shlex`, `smallvec`, `syn`, `vcpkg`, `wasm-bindgen`,
   `wasm-bindgen-macro`, `wasm-bindgen-macro-support`, `wasm-bindgen-shared`,
   `windows-core`, `windows-implement`, `windows-interface`, `windows-link`,
@@ -41,7 +41,42 @@ The `agburn` binary statically compiles the direct and transitive Rust crates pi
 - `Unlicense OR MIT`: `memchr`
 - `(MIT OR Apache-2.0) AND Unicode-3.0`: `unicode-ident`
 
-## Zstandard License
+## Zstandard Licenses
+
+The `zstd`, `zstd-safe` and `zstd-sys` crates:
+
+```text
+BSD 3-Clause License
+
+Copyright (c) 2026, Alexandre Bury
+
+Redistribution and use in source and binary forms, with or without
+modification, are permitted provided that the following conditions are met:
+
+1. Redistributions of source code must retain the above copyright notice, this
+   list of conditions and the following disclaimer.
+
+2. Redistributions in binary form must reproduce the above copyright notice,
+   this list of conditions and the following disclaimer in the documentation
+   and/or other materials provided with the distribution.
+
+3. Neither the name of the copyright holder nor the names of its
+   contributors may be used to endorse or promote products derived from
+   this software without specific prior written permission.
+
+THIS SOFTWARE IS PROVIDED BY THE COPYRIGHT HOLDERS AND CONTRIBUTORS "AS IS"
+AND ANY EXPRESS OR IMPLIED WARRANTIES, INCLUDING, BUT NOT LIMITED TO, THE
+IMPLIED WARRANTIES OF MERCHANTABILITY AND FITNESS FOR A PARTICULAR PURPOSE ARE
+DISCLAIMED. IN NO EVENT SHALL THE COPYRIGHT HOLDER OR CONTRIBUTORS BE LIABLE
+FOR ANY DIRECT, INDIRECT, INCIDENTAL, SPECIAL, EXEMPLARY, OR CONSEQUENTIAL
+DAMAGES (INCLUDING, BUT NOT LIMITED TO, PROCUREMENT OF SUBSTITUTE GOODS OR
+SERVICES; LOSS OF USE, DATA, OR PROFITS; OR BUSINESS INTERRUPTION) HOWEVER
+CAUSED AND ON ANY THEORY OF LIABILITY, WHETHER IN CONTRACT, STRICT LIABILITY,
+OR TORT (INCLUDING NEGLIGENCE OR OTHERWISE) ARISING IN ANY WAY OUT OF THE USE
+OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
+```
+
+The bundled Zstandard C source:
 
 ```text
 BSD License

@@ -66,7 +66,8 @@ brew install edudar-dev/agburn/agburn
 
 **From source:**
 
-Building from source requires Rust 1.100.1+ and a C compiler/linker (for bundled SQLite):
+Building from source requires Rust 1.100.1+ and a C compiler/linker (for bundled SQLite and
+Zstandard):
 
 ```bash
 cargo install --path . --locked
@@ -157,7 +158,7 @@ filesystem birthtime (or mtime where unsupported) estimate.
 ## Development
 
 Requires Rust 1.100.1 (also the minimum supported version) and a C compiler/linker for
-bundled SQLite. Fetch locked crates first, then run the offline checks:
+bundled SQLite and Zstandard. Fetch locked crates first, then run the offline checks:
 
 ```bash
 cargo fetch --locked
@@ -181,7 +182,9 @@ its `num-traits`/build-time `autocfg` dependencies offer MIT or Apache-2.0 licen
 Antigravity SQLite state reading uses pinned `rusqlite` 0.43.0 with its `bundled` feature
 (MIT license for `rusqlite`, public domain for bundled SQLite), which compiles SQLite
 from source and requires a C compiler and native linker/build tools at build time with
-no separate runtime SQLite install. The project's own code is MIT licensed.
+no separate runtime SQLite install. Compressed Codex rollouts are read with pinned `zstd`
+0.14.6 without default features (BSD-3-Clause), which compiles the bundled Zstandard C
+library from source with the same build tools. The project's own code is MIT licensed.
 
 Adding an agent: create `src/providers/<name>.rs` to collect metadata, register the
 variant on `Agent` in `src/metadata.rs`, wire its pricing source in
