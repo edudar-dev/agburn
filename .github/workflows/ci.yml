@@ -57,7 +57,7 @@ jobs:
 
   coverage:
     name: Coverage report
-    runs-on: macos-latest
+    runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
       - uses: edudar-dev/covane/scripts/setup@v0.10.0
