@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+## 0.5.0 — 2026-12-23
+
 - Providers: read archived Codex sessions, so they have activity times and archived
   subagents are folded into their parent.
 
