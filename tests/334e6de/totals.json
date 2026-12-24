@@ -1,0 +1,359 @@
+{
+  "commit" : "334e6de",
+  "date" : "2026-12-24T02:13:26Z",
+  "formatVersion" : 1,
+  "hasTestsPage" : true,
+  "lines" : {
+    "covered" : 2149,
+    "total" : 2337
+  },
+  "modules" : [
+    {
+      "files" : [
+        {
+          "lines" : {
+            "covered" : 176,
+            "total" : 177
+          },
+          "path" : "aggregate.rs",
+          "regions" : {
+            "covered" : 245,
+            "total" : 255
+          }
+        }
+      ],
+      "lines" : {
+        "covered" : 176,
+        "total" : 177
+      },
+      "name" : "aggregate.rs",
+      "regions" : {
+        "covered" : 245,
+        "total" : 255
+      }
+    },
+    {
+      "files" : [
+        {
+          "lines" : {
+            "covered" : 244,
+            "total" : 288
+          },
+          "path" : "main.rs",
+          "regions" : {
+            "covered" : 333,
+            "total" : 404
+          }
+        }
+      ],
+      "lines" : {
+        "covered" : 244,
+        "total" : 288
+      },
+      "name" : "main.rs",
+      "regions" : {
+        "covered" : 333,
+        "total" : 404
+      }
+    },
+    {
+      "files" : [
+        {
+          "lines" : {
+            "covered" : 39,
+            "total" : 39
+          },
+          "path" : "metadata.rs",
+          "regions" : {
+            "covered" : 43,
+            "total" : 43
+          }
+        }
+      ],
+      "lines" : {
+        "covered" : 39,
+        "total" : 39
+      },
+      "name" : "metadata.rs",
+      "regions" : {
+        "covered" : 43,
+        "total" : 43
+      }
+    },
+    {
+      "files" : [
+        {
+          "lines" : {
+            "covered" : 86,
+            "total" : 87
+          },
+          "path" : "pricing/command.rs",
+          "regions" : {
+            "covered" : 82,
+            "total" : 83
+          }
+        },
+        {
+          "lines" : {
+            "covered" : 98,
+            "total" : 116
+          },
+          "path" : "pricing/process.rs",
+          "regions" : {
+            "covered" : 96,
+            "total" : 134
+          }
+        },
+        {
+          "lines" : {
+            "covered" : 117,
+            "total" : 118
+          },
+          "path" : "pricing/session.rs",
+          "regions" : {
+            "covered" : 137,
+            "total" : 144
+          }
+        }
+      ],
+      "lines" : {
+        "covered" : 301,
+        "total" : 321
+      },
+      "name" : "pricing",
+      "regions" : {
+        "covered" : 315,
+        "total" : 361
+      }
+    },
+    {
+      "files" : [
+        {
+          "lines" : {
+            "covered" : 82,
+            "total" : 82
+          },
+          "path" : "pricing.rs",
+          "regions" : {
+            "covered" : 91,
+            "total" : 91
+          }
+        }
+      ],
+      "lines" : {
+        "covered" : 82,
+        "total" : 82
+      },
+      "name" : "pricing.rs",
+      "regions" : {
+        "covered" : 91,
+        "total" : 91
+      }
+    },
+    {
+      "files" : [
+        {
+          "lines" : {
+            "covered" : 332,
+            "total" : 392
+          },
+          "path" : "providers/antigravity.rs",
+          "regions" : {
+            "covered" : 369,
+            "total" : 444
+          }
+        },
+        {
+          "lines" : {
+            "covered" : 70,
+            "total" : 73
+          },
+          "path" : "providers/antigravity/roots.rs",
+          "regions" : {
+            "covered" : 82,
+            "total" : 86
+          }
+        },
+        {
+          "lines" : {
+            "covered" : 141,
+            "total" : 146
+          },
+          "path" : "providers/claude.rs",
+          "regions" : {
+            "covered" : 147,
+            "total" : 154
+          }
+        },
+        {
+          "lines" : {
+            "covered" : 188,
+            "total" : 207
+          },
+          "path" : "providers/codex.rs",
+          "regions" : {
+            "covered" : 221,
+            "total" : 258
+          }
+        }
+      ],
+      "lines" : {
+        "covered" : 731,
+        "total" : 818
+      },
+      "name" : "providers",
+      "regions" : {
+        "covered" : 819,
+        "total" : 942
+      }
+    },
+    {
+      "files" : [
+        {
+          "lines" : {
+            "covered" : 36,
+            "total" : 54
+          },
+          "path" : "providers.rs",
+          "regions" : {
+            "covered" : 36,
+            "total" : 54
+          }
+        }
+      ],
+      "lines" : {
+        "covered" : 36,
+        "total" : 54
+      },
+      "name" : "providers.rs",
+      "regions" : {
+        "covered" : 36,
+        "total" : 54
+      }
+    },
+    {
+      "files" : [
+        {
+          "lines" : {
+            "covered" : 353,
+            "total" : 358
+          },
+          "path" : "render.rs",
+          "regions" : {
+            "covered" : 460,
+            "total" : 477
+          }
+        }
+      ],
+      "lines" : {
+        "covered" : 353,
+        "total" : 358
+      },
+      "name" : "render.rs",
+      "regions" : {
+        "covered" : 460,
+        "total" : 477
+      }
+    },
+    {
+      "files" : [
+        {
+          "lines" : {
+            "covered" : 73,
+            "total" : 74
+          },
+          "path" : "timestamps.rs",
+          "regions" : {
+            "covered" : 111,
+            "total" : 121
+          }
+        }
+      ],
+      "lines" : {
+        "covered" : 73,
+        "total" : 74
+      },
+      "name" : "timestamps.rs",
+      "regions" : {
+        "covered" : 111,
+        "total" : 121
+      }
+    },
+    {
+      "files" : [
+        {
+          "lines" : {
+            "covered" : 76,
+            "total" : 86
+          },
+          "path" : "watch.rs",
+          "regions" : {
+            "covered" : 48,
+            "total" : 69
+          }
+        }
+      ],
+      "lines" : {
+        "covered" : 76,
+        "total" : 86
+      },
+      "name" : "watch.rs",
+      "regions" : {
+        "covered" : 48,
+        "total" : 69
+      }
+    },
+    {
+      "files" : [
+        {
+          "lines" : {
+            "covered" : 38,
+            "total" : 40
+          },
+          "path" : "window.rs",
+          "regions" : {
+            "covered" : 41,
+            "total" : 47
+          }
+        }
+      ],
+      "lines" : {
+        "covered" : 38,
+        "total" : 40
+      },
+      "name" : "window.rs",
+      "regions" : {
+        "covered" : 41,
+        "total" : 47
+      }
+    }
+  ],
+  "regions" : {
+    "covered" : 2542,
+    "total" : 2864
+  },
+  "subject" : "Providers: read compressed Codex rollouts (#25)",
+  "testGroups" : [
+    {
+      "counts" : {
+        "failed" : 0,
+        "skipped" : 0,
+        "total" : 147
+      },
+      "label" : "unit"
+    },
+    {
+      "counts" : {
+        "failed" : 0,
+        "skipped" : 0,
+        "total" : 2
+      },
+      "label" : "smoke"
+    }
+  ],
+  "tests" : {
+    "failed" : 0,
+    "skipped" : 0,
+    "total" : 149
+  }
+}
