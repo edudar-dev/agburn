@@ -277,3 +277,77 @@ fn tail_handles_records_over_4096_bytes_and_truncated_final_lines() {
         parse_timestamp("2026-11-30T09:45:00Z")
     );
 }
+
+const COMPRESSED_FRAME_LEVEL: i32 = 0;
+
+fn write_compressed(path: &Path, bytes: &[u8]) {
+    write_file(
+        path,
+        &zstd::encode_all(bytes, COMPRESSED_FRAME_LEVEL).unwrap(),
+    );
+}
+
+#[test]
+fn compressed_rollouts_supply_parent_links_and_spans() {
+    let home = TempHome::new("zst");
+    write_compressed(
+        &home
+            .path()
+            .join(".codex/sessions/2026/11/30/child.jsonl.zst"),
+        concat!(
+            "{\"payload\":{\"id\":\"child\",\"parent_thread_id\":\"root\",",
+            "\"timestamp\":\"2026-11-30T09:00:00Z\"}}\n",
+            "{\"timestamp\":\"2026-11-30T09:30:00Z\"}\n",
+            "{\"timestamp\":\"2026-11-30T10:00:00Z\"}\n",
+        )
+        .as_bytes(),
+    );
+    let mut meta = Metadata::default();
+    let warnings = collect_codex(home.path(), None, &mut meta);
+    assert!(warnings.is_empty(), "unexpected warnings: {warnings:?}");
+    let child = meta.get(&codex_key("child")).unwrap();
+    assert_eq!(child.parent_id.as_deref(), Some("root"));
+    assert_eq!(child.started, parse_timestamp("2026-11-30T09:00:00Z"));
+    assert_eq!(child.updated, parse_timestamp("2026-11-30T10:00:00Z"));
+}
+
+#[test]
+fn corrupt_compressed_rollout_warns_and_keeps_other_sessions() {
+    let home = TempHome::new("zst_corrupt");
+    let dir = home.path().join(".codex/sessions/2026/11/30");
+    write_file(&dir.join("bad.jsonl.zst"), b"not a zstd frame\n");
+    write_file(
+        &dir.join("good.jsonl"),
+        b"{\"payload\":{\"id\":\"good\"}}\n",
+    );
+    let mut meta = Metadata::default();
+    let warnings = collect_codex(home.path(), None, &mut meta);
+    assert!(meta.get(&codex_key("good")).is_some());
+    assert_eq!(warnings.len(), 1, "expected 1 warning: {warnings:?}");
+    assert!(warnings[0].contains("bad.jsonl.zst"));
+}
+
+#[test]
+fn truncated_compressed_rollout_keeps_parent_link_and_start() {
+    let home = TempHome::new("zst_truncated");
+    let path = home.path().join(".codex/sessions/2026/11/30/cut.jsonl.zst");
+    let header = concat!(
+        "{\"payload\":{\"id\":\"cut\",\"parent_thread_id\":\"root\",",
+        "\"timestamp\":\"2026-11-30T09:00:00Z\"}}\n",
+    );
+    // Separate frames let the header survive while the second frame is cut off.
+    let mut bytes = zstd::encode_all(header.as_bytes(), COMPRESSED_FRAME_LEVEL).unwrap();
+    let tail = zstd::encode_all(
+        &b"{\"timestamp\":\"2026-11-30T10:00:00Z\"}\n"[..],
+        COMPRESSED_FRAME_LEVEL,
+    )
+    .unwrap();
+    bytes.extend_from_slice(&tail[..tail.len() / 2]);
+    write_file(&path, &bytes);
+    let mut meta = Metadata::default();
+    let warnings = collect_codex(home.path(), None, &mut meta);
+    let cut = meta.get(&codex_key("cut")).unwrap();
+    assert_eq!(cut.parent_id.as_deref(), Some("root"));
+    assert_eq!(cut.updated, parse_timestamp("2026-11-30T09:00:00Z"));
+    assert_eq!(warnings.len(), 1, "expected 1 warning: {warnings:?}");
+}
