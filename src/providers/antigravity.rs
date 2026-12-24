@@ -1,3 +1,5 @@
+mod roots;
+
 use std::collections::HashSet;
 use std::fs::{self, File};
 use std::io::Read;
@@ -10,6 +12,8 @@ use rusqlite::{Connection, OpenFlags, types::ValueRef};
 use crate::metadata::{Agent, Metadata, SessionKey, SessionMetadata};
 use crate::providers::stale;
 use crate::timestamps::Timestamp;
+
+pub use roots::HostDirs;
 
 const PBTXT_HEAD_BYTES: usize = 4096;
 const BRAIN_HEAD_BYTES: usize = 2048;
@@ -24,29 +28,16 @@ const UUID_HYPHENS: [usize; 4] = [8, 13, 18, 23];
 const PARENT_TAG: &[u8] = b"\x2a\x24";
 const ROOT_TAG: &[u8] = b"\x32\x24";
 
-/// Collect Antigravity IDE & CLI session metadata from `~/.gemini/antigravity*`,
-/// returning any degraded-metadata warnings.
+/// Collect Antigravity IDE & CLI session metadata from the home directory and the folders
+/// of the apps that run it, returning any degraded-metadata warnings.
 pub fn collect_antigravity(
     home: &Path,
+    hosts: &HostDirs,
     since: Option<Timestamp>,
     meta: &mut Metadata,
 ) -> Vec<String> {
     let mut warnings = Vec::new();
-    let gemini_dir = home.join(".gemini");
-    if !gemini_dir.is_dir() {
-        return warnings;
-    }
-    let roots: Vec<PathBuf> = read_dir_sorted(&gemini_dir, &mut warnings)
-        .into_iter()
-        .filter(|p| {
-            p.is_dir()
-                && p.file_name()
-                    .and_then(|n| n.to_str())
-                    .is_some_and(|n| n.starts_with("antigravity"))
-        })
-        .collect();
-
-    for root in roots {
+    for root in roots::data_roots(home, hosts, &mut warnings) {
         let is_cli = root
             .file_name()
             .and_then(|n| n.to_str())
@@ -353,8 +344,12 @@ fn collect_brain(root: &Path, meta: &mut Metadata, warnings: &mut Vec<String>) {
             if path.extension().and_then(|e| e.to_str()) != Some("md") {
                 continue;
             }
-            let path_str = path.to_string_lossy();
-            let Some(uuid) = extract_first_uuid(&path_str) else {
+            // Folders above `brain/` can carry UUIDs of their own, such as a host's slot ID.
+            let Ok(brain_path) = path.strip_prefix(&brain_dir) else {
+                continue;
+            };
+            let brain_path = brain_path.to_string_lossy();
+            let Some(uuid) = extract_first_uuid(&brain_path) else {
                 continue;
             };
             let key = SessionKey {

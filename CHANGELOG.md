@@ -4,8 +4,12 @@
 
 - CLI: `--by-model` breaks each session's burn down by model.
 - Packaging: update the bundled ccusage to 20.1.4.
+- Providers: read Antigravity titles and parent links for sessions from Orca, T3 Code and
+  `~/.config/antigravity`.
 - Website: serve the latest release's installers, not those of an old release, when the
   release lookup fails.
+- Fixed: Antigravity `brain/` titles go to the right conversation when a parent folder's
+  name contains a UUID.
 - Fixed: a resumed Codex session that ccusage reports as several records is counted in
   full, not just one of them.
 
