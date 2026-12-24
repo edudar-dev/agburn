@@ -51,11 +51,23 @@ fn write_exec(path: &Path, body: &str) {
 }
 
 #[cfg(unix)]
-fn run_env(args: &[&str], home: &Path, ccusage: &Path) -> Output {
-    Command::new(env!("CARGO_BIN_EXE_agburn"))
-        .args(args)
+fn agburn_command(home: &Path, ccusage: &Path) -> Command {
+    let mut command = Command::new(env!("CARGO_BIN_EXE_agburn"));
+    command
         .env("HOME", home)
         .env("AGBURN_CCUSAGE", ccusage)
+        // The developer's own values would point the run at their real agent data.
+        .env_remove("XDG_CONFIG_HOME")
+        .env_remove("ORCA_USER_DATA_PATH")
+        .env_remove("T3CODE_HOME")
+        .env_remove("APPDATA");
+    command
+}
+
+#[cfg(unix)]
+fn run_env(args: &[&str], home: &Path, ccusage: &Path) -> Output {
+    agburn_command(home, ccusage)
+        .args(args)
         .output()
         .expect("the built CLI should run")
 }
@@ -611,10 +623,8 @@ fn closed_stdout_pipe_exits_zero_without_stderr() {
         r#"awk 'BEGIN{printf "["; for(i=1;i<=2000;i++){if(i>1)printf ","; printf "{\"agent\":\"claude\",\"sessionId\":\"s%d\",\"totalCost\":1.0,\"inputTokens\":10,\"outputTokens\":5}", i} print "]"}'"#,
     );
 
-    let mut child = Command::new(env!("CARGO_BIN_EXE_agburn"))
+    let mut child = agburn_command(&home, &ccusage)
         .args(["-n", "2000"])
-        .env("HOME", &home)
-        .env("AGBURN_CCUSAGE", &ccusage)
         .stdout(Stdio::piped())
         .stderr(Stdio::piped())
         .spawn()
@@ -672,10 +682,8 @@ fn since_window_filters_and_defaults_to_unlimited_with_local_display_offset() {
     );
 
     let run_utc = |args: &[&str]| {
-        Command::new(env!("CARGO_BIN_EXE_agburn"))
+        agburn_command(&home, &ccusage)
             .args(args)
-            .env("HOME", &home)
-            .env("AGBURN_CCUSAGE", &ccusage)
             .env("TZ", "UTC")
             .output()
             .unwrap()
@@ -778,4 +786,29 @@ fn by_model_applies_to_machine_formats() {
         let stdout = String::from_utf8(out.stdout).unwrap();
         assert!(stdout.contains("model-a"), "{format}: {stdout}");
     }
+}
+
+#[cfg(unix)]
+#[test]
+fn antigravity_reads_the_orca_folder_named_by_the_environment() {
+    let dir = TempDir::new("antigravity-orca-env");
+    let annotations = dir.0.join("orca/agy-sessions/slot/annotations");
+    fs::create_dir_all(&annotations).unwrap();
+    fs::write(annotations.join("ag-orca.pbtxt"), br#"title: "Orca Task""#).unwrap();
+    let ccusage = dir.0.join("ccusage");
+    write_exec(
+        &ccusage,
+        r#"cat <<'JSON'
+{"sessions":[{"agent":"antigravity","sessionId":"ag-orca","totalCost":1.0}]}
+JSON"#,
+    );
+
+    let out = agburn_command(&dir.0.join("home"), &ccusage)
+        .args(["-a", "antigravity", "-f", "json"])
+        .env("ORCA_USER_DATA_PATH", dir.0.join("orca"))
+        .output()
+        .expect("the built CLI should run");
+
+    let rows: Vec<Value> = serde_json::from_slice(&out.stdout).unwrap();
+    assert_eq!(rows[0]["title"], "Orca Task");
 }

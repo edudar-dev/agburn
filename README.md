@@ -146,7 +146,21 @@ unified report, the only one with Codex cost per model.
 | --- | --- |
 | Claude Code | `~/.claude/projects/**/*.jsonl`, `~/.config/claude/projects/**/*.jsonl` |
 | Codex | `~/.codex/session_index.jsonl`, `~/.codex/sessions/**/*.jsonl`, `*.jsonl.zst` |
-| Antigravity | `~/.gemini/antigravity*/{annotations,conversations,brain}/` |
+| Antigravity | `{annotations,conversations,brain}/` in each Antigravity folder listed below |
+
+Antigravity folders are the ones ccusage reads by default, where `*` is every
+subfolder:
+
+- `~/.gemini/antigravity*/`
+- `~/.config/antigravity/` and `$XDG_CONFIG_HOME/antigravity/`
+- Orca: `agy-sessions/*/` in `~/Library/Application Support/orca/`,
+  `$XDG_CONFIG_HOME/orca/` (default `~/.config`), `%APPDATA%\orca\` and
+  `$ORCA_USER_DATA_PATH`; also `~/.gemini/sessions/*/`
+- T3 Code: `{userdata,dev}/providers/antigravity/*/antigravity-acp/` in `~/.t3/` and
+  `$T3CODE_HOME`
+
+`~` is `%USERPROFILE%` on Windows. agburn does not read ccusage's `ANTIGRAVITY_DATA_DIR`,
+so sessions from folders named there have no title or parent link.
 
 Output includes chat titles and the start of your first prompt; review it before sharing.
 
