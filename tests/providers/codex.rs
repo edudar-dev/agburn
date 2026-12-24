@@ -351,3 +351,24 @@ fn truncated_compressed_rollout_keeps_parent_link_and_start() {
     assert_eq!(cut.updated, parse_timestamp("2026-11-30T09:00:00Z"));
     assert_eq!(warnings.len(), 1, "expected 1 warning: {warnings:?}");
 }
+
+#[test]
+fn archived_rollouts_supply_parent_links_and_spans() {
+    let home = TempHome::new("archived");
+    write_file(
+        &home.path().join(".codex/archived_sessions/child.jsonl"),
+        concat!(
+            "{\"payload\":{\"id\":\"child\",\"parent_thread_id\":\"root\",",
+            "\"timestamp\":\"2026-11-30T09:00:00Z\"}}\n",
+            "{\"timestamp\":\"2026-11-30T10:00:00Z\"}\n",
+        )
+        .as_bytes(),
+    );
+    let mut meta = Metadata::default();
+    let warnings = collect_codex(home.path(), None, &mut meta);
+    assert!(warnings.is_empty(), "unexpected warnings: {warnings:?}");
+    let child = meta.get(&codex_key("child")).unwrap();
+    assert_eq!(child.parent_id.as_deref(), Some("root"));
+    assert_eq!(child.started, parse_timestamp("2026-11-30T09:00:00Z"));
+    assert_eq!(child.updated, parse_timestamp("2026-11-30T10:00:00Z"));
+}

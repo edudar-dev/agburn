@@ -145,7 +145,7 @@ unified report, the only one with Codex cost per model.
 | Agent | Files |
 | --- | --- |
 | Claude Code | `~/.claude/projects/**/*.jsonl`, `~/.config/claude/projects/**/*.jsonl` |
-| Codex | `~/.codex/session_index.jsonl`, `~/.codex/sessions/**/*.jsonl`, `*.jsonl.zst` |
+| Codex | `~/.codex/session_index.jsonl`, `~/.codex/{sessions,archived_sessions}/**/*.jsonl`, `*.jsonl.zst` |
 | Antigravity | `{annotations,conversations,brain}/` in each Antigravity folder listed below |
 
 Antigravity folders are the ones ccusage reads by default, where `*` is every

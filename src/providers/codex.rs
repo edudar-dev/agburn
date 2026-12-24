@@ -10,6 +10,8 @@ use crate::providers::{collect_files, stale};
 use crate::timestamps::{Timestamp, parse_timestamp};
 
 const TAIL_CHUNK_BYTES: u64 = 4096;
+/// Codex CLI moves archived rollouts out of `sessions`; ccusage prices both folders.
+const ROLLOUT_DIRS: [&str; 2] = [".codex/sessions", ".codex/archived_sessions"];
 
 struct SessionHeader {
     key: SessionKey,
@@ -18,7 +20,8 @@ struct SessionHeader {
 }
 
 /// Collect Codex CLI session metadata from `~/.codex/session_index.jsonl` and
-/// `~/.codex/sessions/**/*.jsonl{,.zst}`, returning any degraded-metadata warnings.
+/// `~/.codex/{sessions,archived_sessions}/**/*.jsonl{,.zst}`, returning any
+/// degraded-metadata warnings.
 pub fn collect_codex(home: &Path, since: Option<Timestamp>, meta: &mut Metadata) -> Vec<String> {
     let mut warnings = Vec::new();
     let index = home.join(".codex/session_index.jsonl");
@@ -36,16 +39,12 @@ pub fn collect_codex(home: &Path, since: Option<Timestamp>, meta: &mut Metadata)
         )),
     }
 
-    let sessions_dir = home.join(".codex/sessions");
     let mut paths = Vec::new();
-    if sessions_dir.is_dir() {
-        collect_files(
-            "codex",
-            &sessions_dir,
-            &is_rollout,
-            &mut paths,
-            &mut warnings,
-        );
+    for dir in ROLLOUT_DIRS {
+        let dir = home.join(dir);
+        if dir.is_dir() {
+            collect_files("codex", &dir, &is_rollout, &mut paths, &mut warnings);
+        }
     }
 
     let mut headers = Vec::with_capacity(paths.len());
