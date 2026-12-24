@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- Providers: read archived Codex sessions, so they have activity times and archived
+  subagents are folded into their parent.
+
 ## 0.4.0 — 2026-12-23
 
 - CLI: `--by-model` breaks each session's burn down by model.
