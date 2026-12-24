@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+## 0.4.0 — 2026-12-23
+
 - CLI: `--by-model` breaks each session's burn down by model.
 - Packaging: update the bundled ccusage to 20.1.4.
 - Providers: read Antigravity titles and parent links for sessions from Orca, T3 Code and
