@@ -1,0 +1,958 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Coverage · 7cf61f6 · CI: upgrade Covane to v0.12.0 · agburn</title>
+    
+    <link rel="stylesheet" href="report.css">
+  </head>
+  <body class="index-page has-baseline has-regions">
+    <div class="page">
+      <header class="page-header">
+        
+          <div class="identity">
+  
+  
+<svg class="covane-logo" aria-hidden="true" viewBox="0 0 64 64" width="64" height="64">
+  <rect width="64" height="64" rx="10" fill="#193043" />
+  <rect x="12" y="0" width="6" height="64" fill="#304556" />
+  <rect x="12" y="10" width="6" height="20" fill="#7DB1DD" />
+  <rect x="12" y="46" width="6" height="8" fill="#7DB1DD" />
+  <rect x="22" y="10" width="30" height="8" fill="#E6ECF1" />
+  <rect x="28" y="22" width="18" height="8" fill="#E6ECF1" />
+  <rect x="28" y="34" width="12" height="8" fill="#E6ECF1" />
+  <rect x="22" y="46" width="24" height="8" fill="#E6ECF1" />
+</svg>
+  <h1 class="site-title">agburn</h1>
+  <span class="subtitle">Test &amp; coverage report</span>
+</div>
+<nav class="tabs" aria-label="Report">
+  <a href="index.html" aria-current="page"><svg class="tab-icon" viewBox="0 0 16 16" aria-hidden="true"><path d="M8 2a6 6 0 1 0 6 6H8Z M10.5 1.8a5 5 0 0 1 3.7 3.7h-3.7Z"/></svg><span class="tab-label">Coverage</span></a><a href="tests.html"><svg class="tab-icon" viewBox="0 0 16 16" aria-hidden="true"><path d="M2 8a6 6 0 1 0 12 0a6 6 0 1 0-12 0Z M5.3 8.2l1.9 1.9 3.6-3.9"/></svg><span class="tab-label">Tests</span></a><a href="../index.html"><svg class="tab-icon" viewBox="0 0 16 16" aria-hidden="true"><path d="M2.5 8a5.5 5.5 0 1 0 1.8-4.1 M2.5 2v2.5H5 M8 5v3.2l2.2 1.4"/></svg><span class="tab-label">History</span></a>
+</nav>
+        
+      </header>
+      
+        <script>// Keeps the name and tabs on one line: the subtitle gives way first, then a long
+// name wraps between its words, and only then do icons replace the tab words.
+// Measured here because it depends on the project's name and on which tabs there are.
+(() => {
+  const header = document.querySelector(".page-header");
+  const title = header.querySelector(".site-title");
+  const overflows = () =>
+    header.scrollWidth > header.clientWidth || title.scrollWidth > title.clientWidth;
+  const fit = () => {
+    for (const level of ["full", "compact", "wrapped", "icons"]) {
+      header.dataset.fit = level;
+      if (!overflows()) break;
+    }
+  };
+  addEventListener("resize", fit);
+  addEventListener("pageshow", fit);
+  fit();
+})();</script>
+      
+      
+        
+  <div class="byline">
+    <span class="revision">7cf61f6</span>
+    <span class="subject">CI: upgrade Covane to v0.12.0</span>
+    <time class="stamp" datetime="2026-12-26T00:03:21Z">26 Dec 2026 · 00:03 UTC</time>
+  </div>
+
+      
+      
+      
+      <main>
+        
+  <p class="not-latest-notice" role="status" data-latest-url="../latest.json" data-history-url="../index.html" hidden></p>
+
+
+
+<div class="with-rail">
+  <div class="rail">
+    <section class="metrics" aria-label="Coverage summary">
+      <article class="metric">
+  <h2>Line coverage</h2>
+  <p class="value">91.9<span class="percent-unit">%</span></p>
+  <p class="detail"><span class="change flat">0.0 pp</span> since baseline</p>
+  <p class="detail">2,144 of 2,332 lines</p>
+  <svg
+  class="coverage-trend"
+  viewBox="0 0 120.0 32.0"
+  role="img"
+  aria-label="Coverage history">
+  <title>Coverage history</title>
+  <defs>
+    <linearGradient id="sparkline-lines" x2="0%" y2="100%">
+      <stop class="trend-lines" offset="0" stop-opacity=".22"/>
+      <stop class="trend-lines" offset="1" stop-opacity="0"/>
+    </linearGradient>
+  </defs>
+  
+    <path class="trend-area" fill="url(#sparkline-lines)" d="M 4.00,6.75 C 5.13,6.75 6.26,6.75 7.39,6.75 C 8.53,6.75 9.66,6.75 10.79,6.75 C 11.92,6.75 13.05,6.75 14.18,6.75 C 15.31,6.75 16.44,6.75 17.58,6.75 C 18.71,6.75 19.84,6.75 20.97,6.75 C 22.10,6.75 23.23,6.75 24.36,6.75 C 25.49,6.75 26.63,6.75 27.76,6.75 C 28.89,6.75 30.02,6.75 31.15,6.75 C 32.28,6.75 33.41,6.75 34.55,6.75 C 35.68,6.75 36.81,6.75 37.94,6.75 C 39.07,6.75 40.20,6.75 41.33,6.75 C 42.46,6.75 43.60,26.57 44.73,27.28 C 45.86,28.00 46.99,28.00 48.12,28.00 C 49.25,28.00 50.38,6.75 51.52,6.75 C 52.65,6.75 53.78,6.75 54.91,6.75 C 56.04,6.75 57.17,6.75 58.30,6.75 C 59.43,6.75 60.57,6.75 61.70,6.75 C 62.83,6.75 63.96,6.75 65.09,6.75 C 66.22,6.75 67.35,6.75 68.48,6.75 C 69.62,6.75 70.75,6.75 71.88,6.75 C 73.01,6.75 74.14,6.75 75.27,6.75 C 76.40,6.75 77.54,6.75 78.67,6.75 C 79.80,6.75 80.93,6.75 82.06,6.75 C 83.19,6.75 84.32,6.75 85.45,6.75 C 86.59,6.75 87.72,6.75 88.85,6.75 C 89.98,6.75 91.11,4.97 92.24,4.94 C 93.37,4.90 94.51,4.91 95.64,4.90 C 96.77,4.89 97.90,4.46 99.03,4.31 C 100.16,4.16 101.29,4.00 102.42,4.00 C 103.56,4.00 104.69,4.00 105.82,4.00 C 106.95,4.00 108.08,4.04 109.21,4.04 C 110.34,4.04 111.47,4.04 112.61,4.04 C 113.74,4.04 114.87,4.04 116.00,4.04 L 116.00,32.00 L 4.00,32.00 Z"/>
+  
+  
+    <path class="trend-lines trend-line" d="M 4.00,6.75 C 5.13,6.75 6.26,6.75 7.39,6.75 C 8.53,6.75 9.66,6.75 10.79,6.75 C 11.92,6.75 13.05,6.75 14.18,6.75 C 15.31,6.75 16.44,6.75 17.58,6.75 C 18.71,6.75 19.84,6.75 20.97,6.75 C 22.10,6.75 23.23,6.75 24.36,6.75 C 25.49,6.75 26.63,6.75 27.76,6.75 C 28.89,6.75 30.02,6.75 31.15,6.75 C 32.28,6.75 33.41,6.75 34.55,6.75 C 35.68,6.75 36.81,6.75 37.94,6.75 C 39.07,6.75 40.20,6.75 41.33,6.75 C 42.46,6.75 43.60,26.57 44.73,27.28 C 45.86,28.00 46.99,28.00 48.12,28.00 C 49.25,28.00 50.38,6.75 51.52,6.75 C 52.65,6.75 53.78,6.75 54.91,6.75 C 56.04,6.75 57.17,6.75 58.30,6.75 C 59.43,6.75 60.57,6.75 61.70,6.75 C 62.83,6.75 63.96,6.75 65.09,6.75 C 66.22,6.75 67.35,6.75 68.48,6.75 C 69.62,6.75 70.75,6.75 71.88,6.75 C 73.01,6.75 74.14,6.75 75.27,6.75 C 76.40,6.75 77.54,6.75 78.67,6.75 C 79.80,6.75 80.93,6.75 82.06,6.75 C 83.19,6.75 84.32,6.75 85.45,6.75 C 86.59,6.75 87.72,6.75 88.85,6.75 C 89.98,6.75 91.11,4.97 92.24,4.94 C 93.37,4.90 94.51,4.91 95.64,4.90 C 96.77,4.89 97.90,4.46 99.03,4.31 C 100.16,4.16 101.29,4.00 102.42,4.00 C 103.56,4.00 104.69,4.00 105.82,4.00 C 106.95,4.00 108.08,4.04 109.21,4.04 C 110.34,4.04 111.47,4.04 112.61,4.04 C 113.74,4.04 114.87,4.04 116.00,4.04"/>
+  
+</svg>
+</article><article class="metric">
+  <h2>Region coverage</h2>
+  <p class="value">88.8<span class="percent-unit">%</span></p>
+  <p class="detail"><span class="change flat">0.0 pp</span> since baseline</p>
+  <p class="detail">2,543 of 2,865 regions</p>
+  <svg
+  class="coverage-trend"
+  viewBox="0 0 120.0 32.0"
+  role="img"
+  aria-label="Coverage history">
+  <title>Coverage history</title>
+  <defs>
+    <linearGradient id="sparkline-regions" x2="0%" y2="100%">
+      <stop class="trend-regions" offset="0" stop-opacity=".22"/>
+      <stop class="trend-regions" offset="1" stop-opacity="0"/>
+    </linearGradient>
+  </defs>
+  
+    <path class="trend-area" fill="url(#sparkline-regions)" d="M 4.00,6.66 C 5.13,6.66 6.26,6.66 7.39,6.66 C 8.53,6.66 9.66,6.66 10.79,6.66 C 11.92,6.66 13.05,6.66 14.18,6.66 C 15.31,6.66 16.44,6.66 17.58,6.66 C 18.71,6.66 19.84,6.66 20.97,6.66 C 22.10,6.66 23.23,6.66 24.36,6.66 C 25.49,6.66 26.63,6.66 27.76,6.66 C 28.89,6.66 30.02,6.66 31.15,6.66 C 32.28,6.66 33.41,6.66 34.55,6.66 C 35.68,6.66 36.81,6.66 37.94,6.66 C 39.07,6.66 40.20,6.66 41.33,6.66 C 42.46,6.66 43.60,26.74 44.73,27.37 C 45.86,28.00 46.99,28.00 48.12,28.00 C 49.25,28.00 50.38,6.66 51.52,6.66 C 52.65,6.66 53.78,6.66 54.91,6.66 C 56.04,6.66 57.17,6.66 58.30,6.66 C 59.43,6.66 60.57,6.66 61.70,6.66 C 62.83,6.66 63.96,6.66 65.09,6.66 C 66.22,6.66 67.35,6.66 68.48,6.66 C 69.62,6.66 70.75,6.66 71.88,6.66 C 73.01,6.66 74.14,6.66 75.27,6.66 C 76.40,6.66 77.54,6.66 78.67,6.66 C 79.80,6.66 80.93,6.66 82.06,6.66 C 83.19,6.66 84.32,6.66 85.45,6.66 C 86.59,6.66 87.72,6.66 88.85,6.66 C 89.98,6.66 91.11,4.86 92.24,4.86 C 93.37,4.86 94.51,4.87 95.64,4.87 C 96.77,4.87 97.90,4.43 99.03,4.29 C 100.16,4.15 101.29,4.01 102.42,4.01 C 103.56,4.01 104.69,4.01 105.82,4.01 C 106.95,4.01 108.08,4.00 109.21,4.00 C 110.34,4.00 111.47,4.00 112.61,4.00 C 113.74,4.00 114.87,4.00 116.00,4.00 L 116.00,32.00 L 4.00,32.00 Z"/>
+  
+  
+    <path class="trend-regions trend-line" d="M 4.00,6.66 C 5.13,6.66 6.26,6.66 7.39,6.66 C 8.53,6.66 9.66,6.66 10.79,6.66 C 11.92,6.66 13.05,6.66 14.18,6.66 C 15.31,6.66 16.44,6.66 17.58,6.66 C 18.71,6.66 19.84,6.66 20.97,6.66 C 22.10,6.66 23.23,6.66 24.36,6.66 C 25.49,6.66 26.63,6.66 27.76,6.66 C 28.89,6.66 30.02,6.66 31.15,6.66 C 32.28,6.66 33.41,6.66 34.55,6.66 C 35.68,6.66 36.81,6.66 37.94,6.66 C 39.07,6.66 40.20,6.66 41.33,6.66 C 42.46,6.66 43.60,26.74 44.73,27.37 C 45.86,28.00 46.99,28.00 48.12,28.00 C 49.25,28.00 50.38,6.66 51.52,6.66 C 52.65,6.66 53.78,6.66 54.91,6.66 C 56.04,6.66 57.17,6.66 58.30,6.66 C 59.43,6.66 60.57,6.66 61.70,6.66 C 62.83,6.66 63.96,6.66 65.09,6.66 C 66.22,6.66 67.35,6.66 68.48,6.66 C 69.62,6.66 70.75,6.66 71.88,6.66 C 73.01,6.66 74.14,6.66 75.27,6.66 C 76.40,6.66 77.54,6.66 78.67,6.66 C 79.80,6.66 80.93,6.66 82.06,6.66 C 83.19,6.66 84.32,6.66 85.45,6.66 C 86.59,6.66 87.72,6.66 88.85,6.66 C 89.98,6.66 91.11,4.86 92.24,4.86 C 93.37,4.86 94.51,4.87 95.64,4.87 C 96.77,4.87 97.90,4.43 99.03,4.29 C 100.16,4.15 101.29,4.01 102.42,4.01 C 103.56,4.01 104.69,4.01 105.82,4.01 C 106.95,4.01 108.08,4.00 109.21,4.00 C 110.34,4.00 111.47,4.00 112.61,4.00 C 113.74,4.00 114.87,4.00 116.00,4.00"/>
+  
+</svg>
+</article>
+    </section>
+    <section class="strip" aria-label="Coverage counts">
+      <div class="count">
+  <h2>Missed lines</h2>
+  <p class="value">188</p>
+  <p class="detail"><span class="change flat">0 since baseline</span></p>
+</div><div class="count">
+  <h2>Missed regions</h2>
+  <p class="value">322</p>
+  <p class="detail"><span class="change flat">0 since baseline</span></p>
+</div><div class="count">
+  <h2>Files</h2>
+  <p class="value">16</p>
+  <p class="detail">0 new since baseline</p>
+</div>
+    </section>
+    
+  </div>
+  <div class="rail-body">
+    <section class="files" aria-labelledby="files-heading">
+      <div class="files-head">
+        <h2 id="files-heading">Files</h2>
+        <p class="legend"><span class="key high"></span>90% and up <span class="key medium"></span>75% and up <span class="key low"></span>below 75%</p>
+        <div class="toolbar" data-needs-script hidden>
+          <input id="filter" type="search" placeholder="Filter files" aria-label="Filter files">
+          <label class="compact-toggle"><input id="compact" type="checkbox"> Compact</label>
+        </div>
+      </div>
+      <div class="row columns" data-needs-script hidden>
+        <button type="button" data-sort="name" data-first="ascending">File</button>
+        
+          <button type="button" class="bar" data-sort="overall" data-first="ascending">Overall</button>
+        
+        
+        <button type="button" data-sort="percent" data-first="ascending">Lines</button>
+        <button type="button" data-sort="missed" data-first="descending">Missed</button>
+        
+          <button type="button" class="change" data-sort="change" data-first="ascending">Change</button>
+        
+        
+          <button type="button" class="regions" data-sort="regionPercent" data-first="ascending">Regions</button>
+          <button type="button" class="regions-missed" data-sort="regionMissed" data-first="descending">Missed</button>
+          
+            <button type="button" class="regions-change" data-sort="regionChange" data-first="ascending">Change</button>
+          
+        
+        
+        
+      </div>
+      <p id="file-filter-status" role="status"></p>
+      <div class="modules">
+        
+  
+    <details class="module" data-name="pricing"
+ data-percent="93.77"
+ data-missed="20"
+ data-lines="321"
+ data-change="0.00"
+ 
+   data-region-percent="87.26"
+   data-region-missed="46"
+ 
+ data-region-change="0.00"
+ data-overall="90.51" data-folder-path="pricing" open>
+      <summary class="row"><span class="name">pricing</span>
+<span class="bar" title="Overall 90.5%: lines 93.8%, regions 87.3%">
+  <span class="fill high" style="width: 90.5%"></span>
+</span>
+<span class="percent high">93.8%</span>
+<span class="missed">20</span>
+<span class="change flat">0.0</span>
+
+  <span class="regions"><span class="percent medium">87.3%</span></span>
+  <span class="regions-missed">46</span>
+  
+    <span class="regions-change"><span class="change flat">0.0</span></span>
+  
+
+
+</summary>
+      
+  
+  
+    <a class="row file" href="coverage/pricing/command.rs.html" data-name="command.rs"
+ data-percent="98.85"
+ data-missed="1"
+ data-lines="87"
+ data-change="0.00"
+ 
+   data-region-percent="98.80"
+   data-region-missed="1"
+ 
+ data-region-change="0.00"
+ data-overall="98.82" style="--depth: 1"><span class="name">command.rs</span>
+<span class="bar" title="Overall 98.8%: lines 98.9%, regions 98.8%">
+  <span class="fill high" style="width: 98.8%"></span>
+</span>
+<span class="percent high">98.9%</span>
+<span class="missed">1</span>
+<span class="change flat">0.0</span>
+
+  <span class="regions"><span class="percent high">98.8%</span></span>
+  <span class="regions-missed">1</span>
+  
+    <span class="regions-change"><span class="change flat">0.0</span></span>
+  
+
+
+</a>
+  
+
+  
+  
+    <a class="row file" href="coverage/pricing/process.rs.html" data-name="process.rs"
+ data-percent="84.48"
+ data-missed="18"
+ data-lines="116"
+ data-change="0.00"
+ 
+   data-region-percent="71.64"
+   data-region-missed="38"
+ 
+ data-region-change="0.00"
+ data-overall="78.06" style="--depth: 1"><span class="name">process.rs</span>
+<span class="bar" title="Overall 78.1%: lines 84.5%, regions 71.6%">
+  <span class="fill medium" style="width: 78.1%"></span>
+</span>
+<span class="percent medium">84.5%</span>
+<span class="missed">18</span>
+<span class="change flat">0.0</span>
+
+  <span class="regions"><span class="percent low">71.6%</span></span>
+  <span class="regions-missed">38</span>
+  
+    <span class="regions-change"><span class="change flat">0.0</span></span>
+  
+
+
+</a>
+  
+
+  
+  
+    <a class="row file" href="coverage/pricing/session.rs.html" data-name="session.rs"
+ data-percent="99.15"
+ data-missed="1"
+ data-lines="118"
+ data-change="0.00"
+ 
+   data-region-percent="95.14"
+   data-region-missed="7"
+ 
+ data-region-change="0.00"
+ data-overall="97.15" style="--depth: 1"><span class="name">session.rs</span>
+<span class="bar" title="Overall 97.1%: lines 99.2%, regions 95.1%">
+  <span class="fill high" style="width: 97.1%"></span>
+</span>
+<span class="percent high">99.2%</span>
+<span class="missed">1</span>
+<span class="change flat">0.0</span>
+
+  <span class="regions"><span class="percent high">95.1%</span></span>
+  <span class="regions-missed">7</span>
+  
+    <span class="regions-change"><span class="change flat">0.0</span></span>
+  
+
+
+</a>
+  
+
+    </details>
+  
+  
+
+  
+    <details class="module" data-name="providers"
+ data-percent="89.30"
+ data-missed="87"
+ data-lines="813"
+ data-change="0.00"
+ 
+   data-region-percent="86.96"
+   data-region-missed="123"
+ 
+ data-region-change="0.00"
+ data-overall="88.13" data-folder-path="providers">
+      <summary class="row"><span class="name">providers</span>
+<span class="bar" title="Overall 88.1%: lines 89.3%, regions 87.0%">
+  <span class="fill medium" style="width: 88.1%"></span>
+</span>
+<span class="percent medium">89.3%</span>
+<span class="missed">87</span>
+<span class="change flat">0.0</span>
+
+  <span class="regions"><span class="percent medium">87.0%</span></span>
+  <span class="regions-missed">123</span>
+  
+    <span class="regions-change"><span class="change flat">0.0</span></span>
+  
+
+
+</summary>
+      
+  
+    <details class="module" data-name="antigravity"
+ data-percent="95.89"
+ data-missed="3"
+ data-lines="73"
+ data-change="0.00"
+ 
+   data-region-percent="95.35"
+   data-region-missed="4"
+ 
+ data-region-change="0.00"
+ data-overall="95.62" style="--depth: 1" data-folder-path="providers/antigravity">
+      <summary class="row"><span class="name">antigravity</span>
+<span class="bar" title="Overall 95.6%: lines 95.9%, regions 95.3%">
+  <span class="fill high" style="width: 95.6%"></span>
+</span>
+<span class="percent high">95.9%</span>
+<span class="missed">3</span>
+<span class="change flat">0.0</span>
+
+  <span class="regions"><span class="percent high">95.3%</span></span>
+  <span class="regions-missed">4</span>
+  
+    <span class="regions-change"><span class="change flat">0.0</span></span>
+  
+
+
+</summary>
+      
+  
+  
+    <a class="row file" href="coverage/providers/antigravity/roots.rs.html" data-name="roots.rs"
+ data-percent="95.89"
+ data-missed="3"
+ data-lines="73"
+ data-change="0.00"
+ 
+   data-region-percent="95.35"
+   data-region-missed="4"
+ 
+ data-region-change="0.00"
+ data-overall="95.62" style="--depth: 2"><span class="name">roots.rs</span>
+<span class="bar" title="Overall 95.6%: lines 95.9%, regions 95.3%">
+  <span class="fill high" style="width: 95.6%"></span>
+</span>
+<span class="percent high">95.9%</span>
+<span class="missed">3</span>
+<span class="change flat">0.0</span>
+
+  <span class="regions"><span class="percent high">95.3%</span></span>
+  <span class="regions-missed">4</span>
+  
+    <span class="regions-change"><span class="change flat">0.0</span></span>
+  
+
+
+</a>
+  
+
+    </details>
+  
+  
+
+  
+  
+    <a class="row file" href="coverage/providers/antigravity.rs.html" data-name="antigravity.rs"
+ data-percent="84.69"
+ data-missed="60"
+ data-lines="392"
+ data-change="0.00"
+ 
+   data-region-percent="83.11"
+   data-region-missed="75"
+ 
+ data-region-change="0.00"
+ data-overall="83.90" style="--depth: 1"><span class="name">antigravity.rs</span>
+<span class="bar" title="Overall 83.9%: lines 84.7%, regions 83.1%">
+  <span class="fill medium" style="width: 83.9%"></span>
+</span>
+<span class="percent medium">84.7%</span>
+<span class="missed">60</span>
+<span class="change flat">0.0</span>
+
+  <span class="regions"><span class="percent medium">83.1%</span></span>
+  <span class="regions-missed">75</span>
+  
+    <span class="regions-change"><span class="change flat">0.0</span></span>
+  
+
+
+</a>
+  
+
+  
+  
+    <a class="row file" href="coverage/providers/claude.rs.html" data-name="claude.rs"
+ data-percent="96.58"
+ data-missed="5"
+ data-lines="146"
+ data-change="0.00"
+ 
+   data-region-percent="95.45"
+   data-region-missed="7"
+ 
+ data-region-change="0.00"
+ data-overall="96.01" style="--depth: 1"><span class="name">claude.rs</span>
+<span class="bar" title="Overall 96.0%: lines 96.6%, regions 95.5%">
+  <span class="fill high" style="width: 96.0%"></span>
+</span>
+<span class="percent high">96.6%</span>
+<span class="missed">5</span>
+<span class="change flat">0.0</span>
+
+  <span class="regions"><span class="percent high">95.5%</span></span>
+  <span class="regions-missed">7</span>
+  
+    <span class="regions-change"><span class="change flat">0.0</span></span>
+  
+
+
+</a>
+  
+
+  
+  
+    <a class="row file" href="coverage/providers/codex.rs.html" data-name="codex.rs"
+ data-percent="90.59"
+ data-missed="19"
+ data-lines="202"
+ data-change="0.00"
+ 
+   data-region-percent="85.71"
+   data-region-missed="37"
+ 
+ data-region-change="0.00"
+ data-overall="88.15" style="--depth: 1"><span class="name">codex.rs</span>
+<span class="bar" title="Overall 88.2%: lines 90.6%, regions 85.7%">
+  <span class="fill medium" style="width: 88.2%"></span>
+</span>
+<span class="percent high">90.6%</span>
+<span class="missed">19</span>
+<span class="change flat">0.0</span>
+
+  <span class="regions"><span class="percent medium">85.7%</span></span>
+  <span class="regions-missed">37</span>
+  
+    <span class="regions-change"><span class="change flat">0.0</span></span>
+  
+
+
+</a>
+  
+
+    </details>
+  
+  
+
+  
+  
+    <a class="row file" href="coverage/aggregate.rs.html" data-name="aggregate.rs"
+ data-percent="99.44"
+ data-missed="1"
+ data-lines="177"
+ data-change="0.00"
+ 
+   data-region-percent="96.08"
+   data-region-missed="10"
+ 
+ data-region-change="0.00"
+ data-overall="97.76"><span class="name">aggregate.rs</span>
+<span class="bar" title="Overall 97.8%: lines 99.4%, regions 96.1%">
+  <span class="fill high" style="width: 97.8%"></span>
+</span>
+<span class="percent high">99.4%</span>
+<span class="missed">1</span>
+<span class="change flat">0.0</span>
+
+  <span class="regions"><span class="percent high">96.1%</span></span>
+  <span class="regions-missed">10</span>
+  
+    <span class="regions-change"><span class="change flat">0.0</span></span>
+  
+
+
+</a>
+  
+
+  
+  
+    <a class="row file" href="coverage/main.rs.html" data-name="main.rs"
+ data-percent="84.72"
+ data-missed="44"
+ data-lines="288"
+ data-change="0.00"
+ 
+   data-region-percent="82.43"
+   data-region-missed="71"
+ 
+ data-region-change="0.00"
+ data-overall="83.57"><span class="name">main.rs</span>
+<span class="bar" title="Overall 83.6%: lines 84.7%, regions 82.4%">
+  <span class="fill medium" style="width: 83.6%"></span>
+</span>
+<span class="percent medium">84.7%</span>
+<span class="missed">44</span>
+<span class="change flat">0.0</span>
+
+  <span class="regions"><span class="percent medium">82.4%</span></span>
+  <span class="regions-missed">71</span>
+  
+    <span class="regions-change"><span class="change flat">0.0</span></span>
+  
+
+
+</a>
+  
+
+  
+  
+    <a class="row file" href="coverage/metadata.rs.html" data-name="metadata.rs"
+ data-percent="100.00"
+ data-missed="0"
+ data-lines="39"
+ data-change="0.00"
+ 
+   data-region-percent="100.00"
+   data-region-missed="0"
+ 
+ data-region-change="0.00"
+ data-overall="100.00"><span class="name">metadata.rs</span>
+<span class="bar" title="Overall 100.0%: lines 100.0%, regions 100.0%">
+  <span class="fill high" style="width: 100.0%"></span>
+</span>
+<span class="percent high">100.0%</span>
+<span class="missed">0</span>
+<span class="change flat">0.0</span>
+
+  <span class="regions"><span class="percent high">100.0%</span></span>
+  <span class="regions-missed">0</span>
+  
+    <span class="regions-change"><span class="change flat">0.0</span></span>
+  
+
+
+</a>
+  
+
+  
+  
+    <a class="row file" href="coverage/pricing.rs.html" data-name="pricing.rs"
+ data-percent="100.00"
+ data-missed="0"
+ data-lines="82"
+ data-change="0.00"
+ 
+   data-region-percent="100.00"
+   data-region-missed="0"
+ 
+ data-region-change="0.00"
+ data-overall="100.00"><span class="name">pricing.rs</span>
+<span class="bar" title="Overall 100.0%: lines 100.0%, regions 100.0%">
+  <span class="fill high" style="width: 100.0%"></span>
+</span>
+<span class="percent high">100.0%</span>
+<span class="missed">0</span>
+<span class="change flat">0.0</span>
+
+  <span class="regions"><span class="percent high">100.0%</span></span>
+  <span class="regions-missed">0</span>
+  
+    <span class="regions-change"><span class="change flat">0.0</span></span>
+  
+
+
+</a>
+  
+
+  
+  
+    <a class="row file" href="coverage/providers.rs.html" data-name="providers.rs"
+ data-percent="66.67"
+ data-missed="18"
+ data-lines="54"
+ data-change="0.00"
+ 
+   data-region-percent="66.67"
+   data-region-missed="18"
+ 
+ data-region-change="0.00"
+ data-overall="66.67"><span class="name">providers.rs</span>
+<span class="bar" title="Overall 66.7%: lines 66.7%, regions 66.7%">
+  <span class="fill low" style="width: 66.7%"></span>
+</span>
+<span class="percent low">66.7%</span>
+<span class="missed">18</span>
+<span class="change flat">0.0</span>
+
+  <span class="regions"><span class="percent low">66.7%</span></span>
+  <span class="regions-missed">18</span>
+  
+    <span class="regions-change"><span class="change flat">0.0</span></span>
+  
+
+
+</a>
+  
+
+  
+  
+    <a class="row file" href="coverage/render.rs.html" data-name="render.rs"
+ data-percent="98.60"
+ data-missed="5"
+ data-lines="358"
+ data-change="0.00"
+ 
+   data-region-percent="96.44"
+   data-region-missed="17"
+ 
+ data-region-change="0.00"
+ data-overall="97.52"><span class="name">render.rs</span>
+<span class="bar" title="Overall 97.5%: lines 98.6%, regions 96.4%">
+  <span class="fill high" style="width: 97.5%"></span>
+</span>
+<span class="percent high">98.6%</span>
+<span class="missed">5</span>
+<span class="change flat">0.0</span>
+
+  <span class="regions"><span class="percent high">96.4%</span></span>
+  <span class="regions-missed">17</span>
+  
+    <span class="regions-change"><span class="change flat">0.0</span></span>
+  
+
+
+</a>
+  
+
+  
+  
+    <a class="row file" href="coverage/timestamps.rs.html" data-name="timestamps.rs"
+ data-percent="98.65"
+ data-missed="1"
+ data-lines="74"
+ data-change="0.00"
+ 
+   data-region-percent="91.74"
+   data-region-missed="10"
+ 
+ data-region-change="0.00"
+ data-overall="95.19"><span class="name">timestamps.rs</span>
+<span class="bar" title="Overall 95.2%: lines 98.6%, regions 91.7%">
+  <span class="fill high" style="width: 95.2%"></span>
+</span>
+<span class="percent high">98.6%</span>
+<span class="missed">1</span>
+<span class="change flat">0.0</span>
+
+  <span class="regions"><span class="percent high">91.7%</span></span>
+  <span class="regions-missed">10</span>
+  
+    <span class="regions-change"><span class="change flat">0.0</span></span>
+  
+
+
+</a>
+  
+
+  
+  
+    <a class="row file" href="coverage/watch.rs.html" data-name="watch.rs"
+ data-percent="88.37"
+ data-missed="10"
+ data-lines="86"
+ data-change="0.00"
+ 
+   data-region-percent="69.57"
+   data-region-missed="21"
+ 
+ data-region-change="0.00"
+ data-overall="78.97"><span class="name">watch.rs</span>
+<span class="bar" title="Overall 79.0%: lines 88.4%, regions 69.6%">
+  <span class="fill medium" style="width: 79.0%"></span>
+</span>
+<span class="percent medium">88.4%</span>
+<span class="missed">10</span>
+<span class="change flat">0.0</span>
+
+  <span class="regions"><span class="percent low">69.6%</span></span>
+  <span class="regions-missed">21</span>
+  
+    <span class="regions-change"><span class="change flat">0.0</span></span>
+  
+
+
+</a>
+  
+
+  
+  
+    <a class="row file" href="coverage/window.rs.html" data-name="window.rs"
+ data-percent="95.00"
+ data-missed="2"
+ data-lines="40"
+ data-change="0.00"
+ 
+   data-region-percent="87.23"
+   data-region-missed="6"
+ 
+ data-region-change="0.00"
+ data-overall="91.12"><span class="name">window.rs</span>
+<span class="bar" title="Overall 91.1%: lines 95.0%, regions 87.2%">
+  <span class="fill high" style="width: 91.1%"></span>
+</span>
+<span class="percent high">95.0%</span>
+<span class="missed">2</span>
+<span class="change flat">0.0</span>
+
+  <span class="regions"><span class="percent medium">87.2%</span></span>
+  <span class="regions-missed">6</span>
+  
+    <span class="regions-change"><span class="change flat">0.0</span></span>
+  
+
+
+</a>
+  
+
+      </div>
+    </section>
+  </div>
+</div>
+      </main>
+      <footer class="page-footer">
+        <p>
+<svg class="covane-logo covane-logo-tight" aria-hidden="true" viewBox="0 0 64 64" width="64" height="64">
+  <rect x="4" y="4" width="8" height="56" fill="#263A4B" />
+  <rect x="4" y="4" width="8" height="26" class="logo-accent" fill="#76B1E3" />
+  <rect x="4" y="50" width="8" height="10" class="logo-accent" fill="#76B1E3" />
+  <rect x="18" y="4" width="42" height="10" class="logo-bars" fill="#E5ECF3" />
+  <rect x="26" y="19.3" width="26" height="10" class="logo-bars" fill="#E5ECF3" />
+  <rect x="26" y="34.7" width="18" height="10" class="logo-bars" fill="#E5ECF3" />
+  <rect x="18" y="50" width="34" height="10" class="logo-bars" fill="#E5ECF3" />
+</svg><span>Generated by <a href="https://covane.edudar.dev">covane</a></span></p>
+      </footer>
+    </div>
+    
+    
+      <script>(() => {
+  const format = new Intl.DateTimeFormat(undefined, { dateStyle: "short", timeStyle: "short" });
+  for (const time of document.querySelectorAll("time[datetime]")) {
+    time.textContent = format.format(new Date(time.dateTime));
+  }
+})();</script>
+    
+    
+      <script>(() => {
+  const list = document.querySelector(".modules");
+  const buttons = [...document.querySelectorAll("button[data-sort]")];
+  const filter = document.getElementById("filter");
+  const status = document.getElementById("file-filter-status");
+  document.querySelectorAll("[data-needs-script]").forEach(element => element.hidden = false);
+  let key = "name";
+  let ascending = true;
+  const value = row => key === "name" ? row.dataset.name.toLowerCase() : parseFloat(row.dataset[key]);
+  const order = (a, b) => {
+    if (key === "name") {
+      const foldersFirst = Number(b.matches("details.module")) - Number(a.matches("details.module"));
+      if (foldersFirst !== 0) return foldersFirst;
+    }
+    const [x, y] = [value(a), value(b)];
+    // Rows without the value go last, whichever way the rest are sorted.
+    if (Number.isNaN(x) || Number.isNaN(y)) return Number.isNaN(x) - Number.isNaN(y);
+    return (x < y ? -1 : x > y ? 1 : 0) * (ascending ? 1 : -1);
+  };
+  const sortContainer = container => {
+    const children = [...container.children].filter(child => !child.matches("summary"));
+    for (const child of children.sort(order)) {
+      if (child.matches("details.module")) {
+        sortContainer(child);
+      }
+      container.append(child);
+    }
+  };
+  const sort = () => {
+    sortContainer(list);
+    for (const button of buttons) {
+      button.dataset.direction = button.dataset.sort === key ? (ascending ? "ascending" : "descending") : "";
+    }
+  };
+  for (const button of buttons) {
+    button.addEventListener("click", () => {
+      ascending = button.dataset.sort === key ? !ascending : button.dataset.first === "ascending";
+      key = button.dataset.sort;
+      sort();
+    });
+  }
+  const folders = [...list.querySelectorAll("details.module")];
+  // Both the directory URL and its index.html identify the same report.
+  const expansionKey = "covane.expanded:" + location.pathname.replace(/[^/]*$/, "");
+  const expandedPaths = () => new Set(folders.filter(folder => folder.open).map(folder => folder.dataset.folderPath));
+  let manualExpansion = expandedPaths();
+  const restoreExpansion = () => {
+    for (const folder of folders) folder.open = manualExpansion.has(folder.dataset.folderPath);
+  };
+  try {
+    const saved = JSON.parse(localStorage.getItem(expansionKey));
+    if (Array.isArray(saved) && saved.every(path => typeof path === "string")) {
+      manualExpansion = new Set(saved);
+      restoreExpansion();
+    }
+  } catch {} // Storage may be blocked or malformed; retain the HTML defaults.
+  let searching = false;
+  const rememberExpansion = () => {
+    if (searching) return;
+    manualExpansion = expandedPaths();
+    try { localStorage.setItem(expansionKey, JSON.stringify([...manualExpansion])); } catch {}
+  };
+  for (const folder of folders) folder.addEventListener("toggle", rememberExpansion);
+  // A navigation can happen before the asynchronously dispatched toggle event.
+  window.addEventListener("pagehide", rememberExpansion);
+  const filterContainer = (container, prefix, query) => {
+    let hasMatch = false;
+    for (const child of container.children) {
+      if (child.matches("summary")) continue;
+      const name = child.dataset.name;
+      const path = prefix ? prefix + "/" + name : name;
+      if (child.matches("details.module")) {
+        const childMatches = filterContainer(child, path, query);
+        child.hidden = !childMatches;
+        if (query !== "") child.open = childMatches;
+        hasMatch = hasMatch || childMatches;
+      } else {
+        child.hidden = query !== "" && !path.toLowerCase().includes(query);
+        hasMatch = hasMatch || !child.hidden;
+      }
+    }
+    return hasMatch;
+  };
+  filter.addEventListener("input", () => {
+    const query = filter.value.trim().toLowerCase();
+    if (!searching) rememberExpansion();
+    searching = query !== "";
+    const hasMatch = filterContainer(list, "", query);
+    if (!searching) restoreExpansion();
+    const message = query !== "" && !hasMatch ? "No matching files" : "";
+    if (status.textContent !== message) status.textContent = message;
+  });
+  const shareColumns = { overall: "percent", missed: "percent", change: "percent", regionMissed: "regionPercent", regionChange: "regionPercent" };
+  const fallbackIfHidden = () => {
+    const active = buttons.find(button => button.dataset.sort === key);
+    if (key in shareColumns && getComputedStyle(active).display === "none") {
+      key = shareColumns[key];
+      ascending = true;
+      sort();
+    }
+  };
+  window.addEventListener("resize", fallbackIfHidden);
+  const compact = document.getElementById("compact");
+  if (compact) {
+    const storageKey = "covane.compact";
+    // Browsers may refuse storage; the view then just starts out normal.
+    try { compact.checked = localStorage.getItem(storageKey) === "true"; } catch {}
+    const apply = () => {
+      document.body.classList.toggle("compact", compact.checked);
+      // Never leave the rows ordered by a column the compact view hides.
+      fallbackIfHidden();
+    };
+    compact.addEventListener("change", () => {
+      try { localStorage.setItem(storageKey, compact.checked); } catch {}
+      apply();
+    });
+    apply();
+  }
+  sort();
+})();</script>
+    
+      <script>(() => {
+  const notice = document.querySelector(".not-latest-notice");
+  if (!notice) return;
+  const { latestUrl, historyUrl } = notice.dataset;
+  if (!latestUrl || typeof fetch !== "function") return;
+  const pathname = location.pathname;
+  const trimmed = pathname.endsWith("/")
+    ? pathname.slice(0, -1)
+    : pathname.slice(0, pathname.lastIndexOf("/"));
+  const rawFolder = trimmed.slice(trimmed.lastIndexOf("/") + 1);
+  if (!rawFolder) return;
+  let currentFolder;
+  try {
+    currentFolder = decodeURIComponent(rawFolder);
+  } catch {
+    return;
+  }
+  const basePath = historyUrl ? historyUrl.slice(0, historyUrl.lastIndexOf("/") + 1) : "../";
+  fetch(latestUrl, { cache: "no-cache" })
+    .then(response => (response.ok ? response.json() : null))
+    .then(latest => {
+      if (
+        !latest || typeof latest.folder !== "string" || !latest.folder ||
+        latest.folder.includes("/") || latest.folder === "." || latest.folder === ".." ||
+        latest.folder === currentFolder
+      ) {
+        return;
+      }
+      const strong = document.createElement("strong");
+      strong.textContent = "Not the latest commit.";
+      const detail = document.createElement("span");
+      const label = latest.commit || latest.folder;
+      detail.textContent = latest.unavailable
+        ? `Latest commit ${label} has no coverage data (${latest.unavailable}).`
+        : `Viewing an earlier commit; latest is ${label}.`;
+      const links = document.createElement("span");
+      links.className = "notice-links";
+      const latestLink = document.createElement("a");
+      latestLink.href = `${basePath}${encodeURIComponent(latest.folder)}/index.html`;
+      latestLink.textContent = "View latest commit";
+      links.append(latestLink);
+      if (historyUrl) {
+        const historyLink = document.createElement("a");
+        historyLink.href = historyUrl;
+        historyLink.textContent = "View history";
+        links.append(historyLink);
+      }
+      notice.replaceChildren(strong, detail, links);
+      notice.hidden = false;
+    })
+    .catch(() => {});
+})();</script>
+    
+  </body>
+</html>

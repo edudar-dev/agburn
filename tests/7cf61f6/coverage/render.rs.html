@@ -1,0 +1,3084 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>render.rs · Coverage · 7cf61f6 · CI: upgrade Covane to v0.12.0 · agburn</title>
+    
+    <link rel="stylesheet" href="../report.css">
+  </head>
+  <body class="source-page has-gaps">
+    <div class="page">
+      <header class="page-header">
+        
+          <div class="identity">
+  
+  
+<svg class="covane-logo" aria-hidden="true" viewBox="0 0 64 64" width="64" height="64">
+  <rect width="64" height="64" rx="10" fill="#193043" />
+  <rect x="12" y="0" width="6" height="64" fill="#304556" />
+  <rect x="12" y="10" width="6" height="20" fill="#7DB1DD" />
+  <rect x="12" y="46" width="6" height="8" fill="#7DB1DD" />
+  <rect x="22" y="10" width="30" height="8" fill="#E6ECF1" />
+  <rect x="28" y="22" width="18" height="8" fill="#E6ECF1" />
+  <rect x="28" y="34" width="12" height="8" fill="#E6ECF1" />
+  <rect x="22" y="46" width="24" height="8" fill="#E6ECF1" />
+</svg>
+  <h1 class="site-title">agburn</h1>
+  <span class="subtitle">Test &amp; coverage report</span>
+</div>
+<nav class="tabs" aria-label="Report">
+  <a href="../index.html" aria-current="page"><svg class="tab-icon" viewBox="0 0 16 16" aria-hidden="true"><path d="M8 2a6 6 0 1 0 6 6H8Z M10.5 1.8a5 5 0 0 1 3.7 3.7h-3.7Z"/></svg><span class="tab-label">Coverage</span></a><a href="../tests.html"><svg class="tab-icon" viewBox="0 0 16 16" aria-hidden="true"><path d="M2 8a6 6 0 1 0 12 0a6 6 0 1 0-12 0Z M5.3 8.2l1.9 1.9 3.6-3.9"/></svg><span class="tab-label">Tests</span></a><a href="../../index.html"><svg class="tab-icon" viewBox="0 0 16 16" aria-hidden="true"><path d="M2.5 8a5.5 5.5 0 1 0 1.8-4.1 M2.5 2v2.5H5 M8 5v3.2l2.2 1.4"/></svg><span class="tab-label">History</span></a>
+</nav>
+        
+      </header>
+      
+        <script>// Keeps the name and tabs on one line: the subtitle gives way first, then a long
+// name wraps between its words, and only then do icons replace the tab words.
+// Measured here because it depends on the project's name and on which tabs there are.
+(() => {
+  const header = document.querySelector(".page-header");
+  const title = header.querySelector(".site-title");
+  const overflows = () =>
+    header.scrollWidth > header.clientWidth || title.scrollWidth > title.clientWidth;
+  const fit = () => {
+    for (const level of ["full", "compact", "wrapped", "icons"]) {
+      header.dataset.fit = level;
+      if (!overflows()) break;
+    }
+  };
+  addEventListener("resize", fit);
+  addEventListener("pageshow", fit);
+  fit();
+})();</script>
+      
+      
+        
+  <div class="byline">
+    <span class="revision">7cf61f6</span>
+    <span class="subject">CI: upgrade Covane to v0.12.0</span>
+    <time class="stamp" datetime="2026-12-26T00:03:21Z">26 Dec 2026 · 00:03 UTC</time>
+  </div>
+
+      
+      
+        <div class="file-heading">
+          
+<div class="file-head">
+  <a class="back" href="../index.html">&larr; All files</a>
+  <h2 class="path"><span class="file">render.rs</span></h2>
+</div>
+<section class="file-totals" aria-label="File coverage">
+  <div class="total">
+    <h3>Lines</h3>
+    <p class="value percent high">98.6%</p>
+    <p class="detail">353 of 358 lines · 5 missed · 4 partly covered</p>
+  </div>
+  
+    <div class="total">
+      <h3>Regions</h3>
+      <p class="value percent high">96.4%</p>
+      <p class="detail">460 of 477 regions · 17 missed</p>
+    </div>
+  
+</section>
+        </div>
+      
+      
+        <div class="gap-bar" role="group" aria-label="Gaps in this file">
+  <p class="gap-count">8 gaps</p>
+  
+    <button type="button" class="gap-button" data-gap="previous" aria-keyshortcuts="p" hidden>Previous <kbd>P</kbd></button>
+    <button type="button" class="gap-button" data-gap="next" aria-keyshortcuts="n" hidden>Next <kbd>N</kbd></button>
+  
+</div>
+      
+      <main>
+        <table class="source" style="--line-digits: 3">
+  <tbody>
+    
+      <tr id="L1" class="plain">
+        <td class="number"><a href="#L1">1</a></td>
+        <td class="count"></td>
+        <td class="code"><code>use crate::aggregate::Row;</code></td>
+      </tr>
+    
+      <tr id="L2" class="plain">
+        <td class="number"><a href="#L2">2</a></td>
+        <td class="count"></td>
+        <td class="code"><code>use crate::metadata::Agent;</code></td>
+      </tr>
+    
+      <tr id="L3" class="plain">
+        <td class="number"><a href="#L3">3</a></td>
+        <td class="count"></td>
+        <td class="code"><code>use crate::timestamps::Timestamp;</code></td>
+      </tr>
+    
+      <tr id="L4" class="plain">
+        <td class="number"><a href="#L4">4</a></td>
+        <td class="count"></td>
+        <td class="code"><code>use chrono::{FixedOffset, SecondsFormat};</code></td>
+      </tr>
+    
+      <tr id="L5" class="plain">
+        <td class="number"><a href="#L5">5</a></td>
+        <td class="count"></td>
+        <td class="code"><code>use serde_json::{Map, Value, json};</code></td>
+      </tr>
+    
+      <tr id="L6" class="plain">
+        <td class="number"><a href="#L6">6</a></td>
+        <td class="count"></td>
+        <td class="code"><code>use std::fmt::Write;</code></td>
+      </tr>
+    
+      <tr id="L7" class="plain">
+        <td class="number"><a href="#L7">7</a></td>
+        <td class="count"></td>
+        <td class="code"><code></code></td>
+      </tr>
+    
+      <tr id="L8" class="plain">
+        <td class="number"><a href="#L8">8</a></td>
+        <td class="count"></td>
+        <td class="code"><code>const SECONDS_PER_MINUTE: u64 = 60;</code></td>
+      </tr>
+    
+      <tr id="L9" class="plain">
+        <td class="number"><a href="#L9">9</a></td>
+        <td class="count"></td>
+        <td class="code"><code>const SECONDS_PER_HOUR: u64 = 3600;</code></td>
+      </tr>
+    
+      <tr id="L10" class="plain">
+        <td class="number"><a href="#L10">10</a></td>
+        <td class="count"></td>
+        <td class="code"><code>const SECONDS_PER_DAY: u64 = 86400;</code></td>
+      </tr>
+    
+      <tr id="L11" class="plain">
+        <td class="number"><a href="#L11">11</a></td>
+        <td class="count"></td>
+        <td class="code"><code>const SHORT_ID_CHARS: usize = 8;</code></td>
+      </tr>
+    
+      <tr id="L12" class="plain">
+        <td class="number"><a href="#L12">12</a></td>
+        <td class="count"></td>
+        <td class="code"><code>const COST_ROUND_FACTOR: f64 = 1_000_000.0;</code></td>
+      </tr>
+    
+      <tr id="L13" class="plain">
+        <td class="number"><a href="#L13">13</a></td>
+        <td class="count"></td>
+        <td class="code"><code></code></td>
+      </tr>
+    
+      <tr id="L14" class="plain">
+        <td class="number"><a href="#L14">14</a></td>
+        <td class="count"></td>
+        <td class="code"><code>const TOKENS_PER_THOUSAND: u64 = 1_000;</code></td>
+      </tr>
+    
+      <tr id="L15" class="plain">
+        <td class="number"><a href="#L15">15</a></td>
+        <td class="count"></td>
+        <td class="code"><code>const TOKENS_PER_MILLION: u64 = 1_000_000;</code></td>
+      </tr>
+    
+      <tr id="L16" class="plain">
+        <td class="number"><a href="#L16">16</a></td>
+        <td class="count"></td>
+        <td class="code"><code>const PRETTY_COST_DECIMALS: usize = 3;</code></td>
+      </tr>
+    
+      <tr id="L17" class="plain">
+        <td class="number"><a href="#L17">17</a></td>
+        <td class="count"></td>
+        <td class="code"><code>const PRETTY_SEPARATOR_EXTRA: usize = 25;</code></td>
+      </tr>
+    
+      <tr id="L18" class="plain">
+        <td class="number"><a href="#L18">18</a></td>
+        <td class="count"></td>
+        <td class="code"><code>/// Spans the AGENT through DUR columns, so a model line's cost sits under TOTAL.</code></td>
+      </tr>
+    
+      <tr id="L19" class="plain">
+        <td class="number"><a href="#L19">19</a></td>
+        <td class="count"></td>
+        <td class="code"><code>const PRETTY_MODEL_WIDTH: usize = 57;</code></td>
+      </tr>
+    
+      <tr id="L20" class="plain">
+        <td class="number"><a href="#L20">20</a></td>
+        <td class="count"></td>
+        <td class="code"><code></code></td>
+      </tr>
+    
+      <tr id="L21" class="plain">
+        <td class="number"><a href="#L21">21</a></td>
+        <td class="count"></td>
+        <td class="code"><code>/// Output serialization format.</code></td>
+      </tr>
+    
+      <tr id="L22" class="plain">
+        <td class="number"><a href="#L22">22</a></td>
+        <td class="count"></td>
+        <td class="code"><code>#[derive(Clone, Copy, Debug, PartialEq, Eq)]</code></td>
+      </tr>
+    
+      <tr id="L23" class="plain">
+        <td class="number"><a href="#L23">23</a></td>
+        <td class="count"></td>
+        <td class="code"><code>pub enum OutputFormat {</code></td>
+      </tr>
+    
+      <tr id="L24" class="plain">
+        <td class="number"><a href="#L24">24</a></td>
+        <td class="count"></td>
+        <td class="code"><code>    Pretty,</code></td>
+      </tr>
+    
+      <tr id="L25" class="plain">
+        <td class="number"><a href="#L25">25</a></td>
+        <td class="count"></td>
+        <td class="code"><code>    Csv,</code></td>
+      </tr>
+    
+      <tr id="L26" class="plain">
+        <td class="number"><a href="#L26">26</a></td>
+        <td class="count"></td>
+        <td class="code"><code>    Json,</code></td>
+      </tr>
+    
+      <tr id="L27" class="plain">
+        <td class="number"><a href="#L27">27</a></td>
+        <td class="count"></td>
+        <td class="code"><code>    Jsonl,</code></td>
+      </tr>
+    
+      <tr id="L28" class="plain">
+        <td class="number"><a href="#L28">28</a></td>
+        <td class="count"></td>
+        <td class="code"><code>}</code></td>
+      </tr>
+    
+      <tr id="L29" class="plain">
+        <td class="number"><a href="#L29">29</a></td>
+        <td class="count"></td>
+        <td class="code"><code></code></td>
+      </tr>
+    
+      <tr id="L30" class="plain">
+        <td class="number"><a href="#L30">30</a></td>
+        <td class="count"></td>
+        <td class="code"><code>/// Format a token count using compact pretty-table units (`k`, `M`).</code></td>
+      </tr>
+    
+      <tr id="L31" class="covered">
+        <td class="number"><a href="#L31">31</a></td>
+        <td class="count">6039</td>
+        <td class="code"><code>pub fn fmt_tokens(n: u64) -&gt; String {</code></td>
+      </tr>
+    
+      <tr id="L32" class="covered">
+        <td class="number"><a href="#L32">32</a></td>
+        <td class="count">6039</td>
+        <td class="code"><code>    if n &gt;= TOKENS_PER_MILLION {</code></td>
+      </tr>
+    
+      <tr id="L33" class="covered">
+        <td class="number"><a href="#L33">33</a></td>
+        <td class="count">5</td>
+        <td class="code"><code>        format!(&quot;{:.2}M&quot;, n as f64 / TOKENS_PER_MILLION as f64)</code></td>
+      </tr>
+    
+      <tr id="L34" class="covered">
+        <td class="number"><a href="#L34">34</a></td>
+        <td class="count">6034</td>
+        <td class="code"><code>    } else if n &gt;= TOKENS_PER_THOUSAND {</code></td>
+      </tr>
+    
+      <tr id="L35" class="covered">
+        <td class="number"><a href="#L35">35</a></td>
+        <td class="count">16</td>
+        <td class="code"><code>        format!(&quot;{:.1}k&quot;, n as f64 / TOKENS_PER_THOUSAND as f64)</code></td>
+      </tr>
+    
+      <tr id="L36" class="plain">
+        <td class="number"><a href="#L36">36</a></td>
+        <td class="count"></td>
+        <td class="code"><code>    } else {</code></td>
+      </tr>
+    
+      <tr id="L37" class="covered">
+        <td class="number"><a href="#L37">37</a></td>
+        <td class="count">6018</td>
+        <td class="code"><code>        n.to_string()</code></td>
+      </tr>
+    
+      <tr id="L38" class="plain">
+        <td class="number"><a href="#L38">38</a></td>
+        <td class="count"></td>
+        <td class="code"><code>    }</code></td>
+      </tr>
+    
+      <tr id="L39" class="covered">
+        <td class="number"><a href="#L39">39</a></td>
+        <td class="count">6039</td>
+        <td class="code"><code>}</code></td>
+      </tr>
+    
+      <tr id="L40" class="plain">
+        <td class="number"><a href="#L40">40</a></td>
+        <td class="count"></td>
+        <td class="code"><code></code></td>
+      </tr>
+    
+      <tr id="L41" class="plain">
+        <td class="number"><a href="#L41">41</a></td>
+        <td class="count"></td>
+        <td class="code"><code>/// Format a USD cost rounded to 6 decimals, displaying 2 or 3 decimal places.</code></td>
+      </tr>
+    
+      <tr id="L42" class="covered">
+        <td class="number"><a href="#L42">42</a></td>
+        <td class="count">6032</td>
+        <td class="code"><code>pub fn fmt_usd(amount: f64) -&gt; String {</code></td>
+      </tr>
+    
+      <tr id="L43" class="covered">
+        <td class="number"><a href="#L43">43</a></td>
+        <td class="count">6032</td>
+        <td class="code"><code>    let formatted = format!(&quot;${:.PRETTY_COST_DECIMALS$}&quot;, round_cost(amount));</code></td>
+      </tr>
+    
+      <tr id="L44" class="covered">
+        <td class="number"><a href="#L44">44</a></td>
+        <td class="count">6032</td>
+        <td class="code"><code>    formatted</code></td>
+      </tr>
+    
+      <tr id="L45" class="covered">
+        <td class="number"><a href="#L45">45</a></td>
+        <td class="count">6032</td>
+        <td class="code"><code>        .strip_suffix('0')</code></td>
+      </tr>
+    
+      <tr id="L46" class="covered">
+        <td class="number"><a href="#L46">46</a></td>
+        <td class="count">6032</td>
+        <td class="code"><code>        .map_or(formatted.clone(), ToString::to_string)</code></td>
+      </tr>
+    
+      <tr id="L47" class="covered">
+        <td class="number"><a href="#L47">47</a></td>
+        <td class="count">6032</td>
+        <td class="code"><code>}</code></td>
+      </tr>
+    
+      <tr id="L48" class="plain">
+        <td class="number"><a href="#L48">48</a></td>
+        <td class="count"></td>
+        <td class="code"><code></code></td>
+      </tr>
+    
+      <tr id="L49" class="plain">
+        <td class="number"><a href="#L49">49</a></td>
+        <td class="count"></td>
+        <td class="code"><code>/// Format elapsed seconds using the compact pretty/JSON display units.</code></td>
+      </tr>
+    
+      <tr id="L50" class="covered">
+        <td class="number"><a href="#L50">50</a></td>
+        <td class="count">2083</td>
+        <td class="code"><code>pub fn fmt_duration(seconds: Option&lt;u64&gt;) -&gt; String {</code></td>
+      </tr>
+    
+      <tr id="L51" class="covered">
+        <td class="number"><a href="#L51">51</a></td>
+        <td class="count">2083</td>
+        <td class="code"><code>    let Some(s) = seconds else {</code></td>
+      </tr>
+    
+      <tr id="L52" class="covered">
+        <td class="number"><a href="#L52">52</a></td>
+        <td class="count">2022</td>
+        <td class="code"><code>        return &quot;-&quot;.into();</code></td>
+      </tr>
+    
+      <tr id="L53" class="plain">
+        <td class="number"><a href="#L53">53</a></td>
+        <td class="count"></td>
+        <td class="code"><code>    };</code></td>
+      </tr>
+    
+      <tr id="L54" class="covered">
+        <td class="number"><a href="#L54">54</a></td>
+        <td class="count">61</td>
+        <td class="code"><code>    if s &lt; SECONDS_PER_MINUTE {</code></td>
+      </tr>
+    
+      <tr id="L55" class="covered">
+        <td class="number"><a href="#L55">55</a></td>
+        <td class="count">38</td>
+        <td class="code"><code>        format!(&quot;{s}s&quot;)</code></td>
+      </tr>
+    
+      <tr id="L56" class="covered">
+        <td class="number"><a href="#L56">56</a></td>
+        <td class="count">23</td>
+        <td class="code"><code>    } else if s &lt; SECONDS_PER_HOUR {</code></td>
+      </tr>
+    
+      <tr id="L57" class="covered">
+        <td class="number"><a href="#L57">57</a></td>
+        <td class="count">8</td>
+        <td class="code"><code>        format!(&quot;{}m&quot;, s / SECONDS_PER_MINUTE)</code></td>
+      </tr>
+    
+      <tr id="L58" class="covered">
+        <td class="number"><a href="#L58">58</a></td>
+        <td class="count">15</td>
+        <td class="code"><code>    } else if s &lt; SECONDS_PER_DAY {</code></td>
+      </tr>
+    
+      <tr id="L59" class="covered">
+        <td class="number"><a href="#L59">59</a></td>
+        <td class="count">13</td>
+        <td class="code"><code>        let hours = s / SECONDS_PER_HOUR;</code></td>
+      </tr>
+    
+      <tr id="L60" class="covered">
+        <td class="number"><a href="#L60">60</a></td>
+        <td class="count">13</td>
+        <td class="code"><code>        let minutes = (s % SECONDS_PER_HOUR) / SECONDS_PER_MINUTE;</code></td>
+      </tr>
+    
+      <tr id="L61" class="covered">
+        <td class="number"><a href="#L61">61</a></td>
+        <td class="count">13</td>
+        <td class="code"><code>        format!(&quot;{hours}h{minutes:02}m&quot;)</code></td>
+      </tr>
+    
+      <tr id="L62" class="plain">
+        <td class="number"><a href="#L62">62</a></td>
+        <td class="count"></td>
+        <td class="code"><code>    } else {</code></td>
+      </tr>
+    
+      <tr id="L63" class="covered">
+        <td class="number"><a href="#L63">63</a></td>
+        <td class="count">2</td>
+        <td class="code"><code>        let days = s / SECONDS_PER_DAY;</code></td>
+      </tr>
+    
+      <tr id="L64" class="covered">
+        <td class="number"><a href="#L64">64</a></td>
+        <td class="count">2</td>
+        <td class="code"><code>        let hours = (s % SECONDS_PER_DAY) / SECONDS_PER_HOUR;</code></td>
+      </tr>
+    
+      <tr id="L65" class="covered">
+        <td class="number"><a href="#L65">65</a></td>
+        <td class="count">2</td>
+        <td class="code"><code>        format!(&quot;{days}d{hours}h&quot;)</code></td>
+      </tr>
+    
+      <tr id="L66" class="plain">
+        <td class="number"><a href="#L66">66</a></td>
+        <td class="count"></td>
+        <td class="code"><code>    }</code></td>
+      </tr>
+    
+      <tr id="L67" class="covered">
+        <td class="number"><a href="#L67">67</a></td>
+        <td class="count">2083</td>
+        <td class="code"><code>}</code></td>
+      </tr>
+    
+      <tr id="L68" class="plain">
+        <td class="number"><a href="#L68">68</a></td>
+        <td class="count"></td>
+        <td class="code"><code></code></td>
+      </tr>
+    
+      <tr id="L69" class="plain">
+        <td class="number"><a href="#L69">69</a></td>
+        <td class="count"></td>
+        <td class="code"><code>/// Convert an aggregated session row into its JSON object representation.</code></td>
+      </tr>
+    
+      <tr id="L70" class="covered">
+        <td class="number"><a href="#L70">70</a></td>
+        <td class="count">66</td>
+        <td class="code"><code>pub fn row_to_json(row: &amp;Row, show_pct: bool, display_offset: Option&lt;FixedOffset&gt;) -&gt; Value {</code></td>
+      </tr>
+    
+      <tr id="L71" class="covered">
+        <td class="number"><a href="#L71">71</a></td>
+        <td class="count">66</td>
+        <td class="code"><code>    let (started, started_fmt) = format_timestamp_pair(row.started, display_offset);</code></td>
+      </tr>
+    
+      <tr id="L72" class="covered">
+        <td class="number"><a href="#L72">72</a></td>
+        <td class="count">66</td>
+        <td class="code"><code>    let (updated, updated_fmt) = format_timestamp_pair(row.updated, display_offset);</code></td>
+      </tr>
+    
+      <tr id="L73" class="covered">
+        <td class="number"><a href="#L73">73</a></td>
+        <td class="count">66</td>
+        <td class="code"><code>    let duration_seconds = row.duration_seconds();</code></td>
+      </tr>
+    
+      <tr id="L74" class="covered">
+        <td class="number"><a href="#L74">74</a></td>
+        <td class="count">66</td>
+        <td class="code"><code>    let cache_pct = row.cache_pct();</code></td>
+      </tr>
+    
+      <tr id="L75" class="covered">
+        <td class="number"><a href="#L75">75</a></td>
+        <td class="count">66</td>
+        <td class="code"><code>    let cache_pct_fmt = match cache_pct {</code></td>
+      </tr>
+    
+      <tr id="L76" class="covered">
+        <td class="number"><a href="#L76">76</a></td>
+        <td class="count">61</td>
+        <td class="code"><code>        Some(pct) =&gt; format!(&quot;{pct:.0}%&quot;),</code></td>
+      </tr>
+    
+      <tr id="L77" class="covered">
+        <td class="number"><a href="#L77">77</a></td>
+        <td class="count">5</td>
+        <td class="code"><code>        None =&gt; &quot;-&quot;.into(),</code></td>
+      </tr>
+    
+      <tr id="L78" class="plain">
+        <td class="number"><a href="#L78">78</a></td>
+        <td class="count"></td>
+        <td class="code"><code>    };</code></td>
+      </tr>
+    
+      <tr id="L79" class="covered">
+        <td class="number"><a href="#L79">79</a></td>
+        <td class="count">66</td>
+        <td class="code"><code>    let short_id: String = row.key.id.chars().take(SHORT_ID_CHARS).collect();</code></td>
+      </tr>
+    
+      <tr id="L80" class="plain">
+        <td class="number"><a href="#L80">80</a></td>
+        <td class="count"></td>
+        <td class="code"><code></code></td>
+      </tr>
+    
+      <tr id="L81" class="covered">
+        <td class="number"><a href="#L81">81</a></td>
+        <td class="count">66</td>
+        <td class="code"><code>    let mut obj = Map::new();</code></td>
+      </tr>
+    
+      <tr id="L82" class="covered">
+        <td class="number"><a href="#L82">82</a></td>
+        <td class="count">66</td>
+        <td class="code"><code>    obj.insert(&quot;agent&quot;.into(), json!(agent_name(row.key.agent)));</code></td>
+      </tr>
+    
+      <tr id="L83" class="covered">
+        <td class="number"><a href="#L83">83</a></td>
+        <td class="count">66</td>
+        <td class="code"><code>    obj.insert(&quot;id&quot;.into(), json!(row.key.id));</code></td>
+      </tr>
+    
+      <tr id="L84" class="covered">
+        <td class="number"><a href="#L84">84</a></td>
+        <td class="count">66</td>
+        <td class="code"><code>    obj.insert(&quot;short_id&quot;.into(), json!(short_id));</code></td>
+      </tr>
+    
+      <tr id="L85" class="covered">
+        <td class="number"><a href="#L85">85</a></td>
+        <td class="count">66</td>
+        <td class="code"><code>    obj.insert(&quot;started&quot;.into(), json!(started));</code></td>
+      </tr>
+    
+      <tr id="L86" class="covered">
+        <td class="number"><a href="#L86">86</a></td>
+        <td class="count">66</td>
+        <td class="code"><code>    obj.insert(&quot;updated&quot;.into(), json!(updated));</code></td>
+      </tr>
+    
+      <tr id="L87" class="covered">
+        <td class="number"><a href="#L87">87</a></td>
+        <td class="count">66</td>
+        <td class="code"><code>    obj.insert(&quot;started_fmt&quot;.into(), json!(started_fmt));</code></td>
+      </tr>
+    
+      <tr id="L88" class="covered">
+        <td class="number"><a href="#L88">88</a></td>
+        <td class="count">66</td>
+        <td class="code"><code>    obj.insert(&quot;updated_fmt&quot;.into(), json!(updated_fmt));</code></td>
+      </tr>
+    
+      <tr id="L89" class="covered">
+        <td class="number"><a href="#L89">89</a></td>
+        <td class="count">66</td>
+        <td class="code"><code>    obj.insert(&quot;duration_seconds&quot;.into(), json!(duration_seconds));</code></td>
+      </tr>
+    
+      <tr id="L90" class="covered">
+        <td class="number"><a href="#L90">90</a></td>
+        <td class="count">66</td>
+        <td class="code"><code>    obj.insert(&quot;duration_fmt&quot;.into(), json!(fmt_duration(duration_seconds)));</code></td>
+      </tr>
+    
+      <tr id="L91" class="covered">
+        <td class="number"><a href="#L91">91</a></td>
+        <td class="count">66</td>
+        <td class="code"><code>    obj.insert(&quot;total_cost&quot;.into(), json!(round_cost(row.total_cost())));</code></td>
+      </tr>
+    
+      <tr id="L92" class="covered">
+        <td class="number"><a href="#L92">92</a></td>
+        <td class="count">66</td>
+        <td class="code"><code>    obj.insert(&quot;main_cost&quot;.into(), json!(round_cost(row.main_cost())));</code></td>
+      </tr>
+    
+      <tr id="L93" class="covered">
+        <td class="number"><a href="#L93">93</a></td>
+        <td class="count">66</td>
+        <td class="code"><code>    obj.insert(&quot;child_cost&quot;.into(), json!(round_cost(row.child_cost())));</code></td>
+      </tr>
+    
+      <tr id="L94" class="covered">
+        <td class="number"><a href="#L94">94</a></td>
+        <td class="count">66</td>
+        <td class="code"><code>    if show_pct {</code></td>
+      </tr>
+    
+      <tr id="L95" class="covered">
+        <td class="number"><a href="#L95">95</a></td>
+        <td class="count">11</td>
+        <td class="code"><code>        obj.insert(&quot;share_pct&quot;.into(), json!(row.share_pct));</code></td>
+      </tr>
+    
+      <tr id="L96" class="covered">
+        <td class="number"><a href="#L96">96</a></td>
+        <td class="count">11</td>
+        <td class="code"><code>        obj.insert(</code></td>
+      </tr>
+    
+      <tr id="L97" class="covered">
+        <td class="number"><a href="#L97">97</a></td>
+        <td class="count">11</td>
+        <td class="code"><code>            &quot;share_pct_fmt&quot;.into(),</code></td>
+      </tr>
+    
+      <tr id="L98" class="covered">
+        <td class="number"><a href="#L98">98</a></td>
+        <td class="count">11</td>
+        <td class="code"><code>            json!(format!(&quot;{:.1}%&quot;, row.share_pct)),</code></td>
+      </tr>
+    
+      <tr id="L99" class="covered">
+        <td class="number"><a href="#L99">99</a></td>
+        <td class="count">11</td>
+        <td class="code"><code>        );</code></td>
+      </tr>
+    
+      <tr id="L100" class="covered">
+        <td class="number"><a href="#L100">100</a></td>
+        <td class="count">55</td>
+        <td class="code"><code>    }</code></td>
+      </tr>
+    
+      <tr id="L101" class="covered">
+        <td class="number"><a href="#L101">101</a></td>
+        <td class="count">66</td>
+        <td class="code"><code>    obj.insert(&quot;kids&quot;.into(), json!(row.kids));</code></td>
+      </tr>
+    
+      <tr id="L102" class="covered">
+        <td class="number"><a href="#L102">102</a></td>
+        <td class="count">66</td>
+        <td class="code"><code>    obj.insert(&quot;input_tokens&quot;.into(), json!(row.input_tokens));</code></td>
+      </tr>
+    
+      <tr id="L103" class="covered">
+        <td class="number"><a href="#L103">103</a></td>
+        <td class="count">66</td>
+        <td class="code"><code>    obj.insert(&quot;cache_tokens&quot;.into(), json!(row.cache_tokens));</code></td>
+      </tr>
+    
+      <tr id="L104" class="covered">
+        <td class="number"><a href="#L104">104</a></td>
+        <td class="count">66</td>
+        <td class="code"><code>    obj.insert(&quot;output_tokens&quot;.into(), json!(row.output_tokens));</code></td>
+      </tr>
+    
+      <tr id="L105" class="covered">
+        <td class="number"><a href="#L105">105</a></td>
+        <td class="count">66</td>
+        <td class="code"><code>    obj.insert(&quot;cache_pct&quot;.into(), json!(cache_pct));</code></td>
+      </tr>
+    
+      <tr id="L106" class="covered">
+        <td class="number"><a href="#L106">106</a></td>
+        <td class="count">66</td>
+        <td class="code"><code>    obj.insert(&quot;cache_pct_fmt&quot;.into(), json!(cache_pct_fmt));</code></td>
+      </tr>
+    
+      <tr id="L107" class="covered">
+        <td class="number"><a href="#L107">107</a></td>
+        <td class="count">66</td>
+        <td class="code"><code>    obj.insert(&quot;title&quot;.into(), json!(row.title));</code></td>
+      </tr>
+    
+      <tr id="L108" class="covered">
+        <td class="number"><a href="#L108">108</a></td>
+        <td class="count">66</td>
+        <td class="code"><code>    Value::Object(obj)</code></td>
+      </tr>
+    
+      <tr id="L109" class="covered">
+        <td class="number"><a href="#L109">109</a></td>
+        <td class="count">66</td>
+        <td class="code"><code>}</code></td>
+      </tr>
+    
+      <tr id="L110" class="plain">
+        <td class="number"><a href="#L110">110</a></td>
+        <td class="count"></td>
+        <td class="code"><code></code></td>
+      </tr>
+    
+      <tr id="L111" class="plain">
+        <td class="number"><a href="#L111">111</a></td>
+        <td class="count"></td>
+        <td class="code"><code>/// Render aggregated rows as a pretty-printed JSON array with a trailing newline.</code></td>
+      </tr>
+    
+      <tr id="L112" class="covered">
+        <td class="number"><a href="#L112">112</a></td>
+        <td class="count">12</td>
+        <td class="code"><code>pub fn render_json(</code></td>
+      </tr>
+    
+      <tr id="L113" class="covered">
+        <td class="number"><a href="#L113">113</a></td>
+        <td class="count">12</td>
+        <td class="code"><code>    rows: &amp;[Row],</code></td>
+      </tr>
+    
+      <tr id="L114" class="covered">
+        <td class="number"><a href="#L114">114</a></td>
+        <td class="count">12</td>
+        <td class="code"><code>    show_pct: bool,</code></td>
+      </tr>
+    
+      <tr id="L115" class="covered">
+        <td class="number"><a href="#L115">115</a></td>
+        <td class="count">12</td>
+        <td class="code"><code>    display_offset: Option&lt;FixedOffset&gt;,</code></td>
+      </tr>
+    
+      <tr id="L116" class="covered">
+        <td class="number"><a href="#L116">116</a></td>
+        <td class="count">12</td>
+        <td class="code"><code>) -&gt; Result&lt;String, String&gt; {</code></td>
+      </tr>
+    
+      <tr id="L117" class="covered">
+        <td class="number"><a href="#L117">117</a></td>
+        <td class="count">12</td>
+        <td class="code"><code>    json_array(</code></td>
+      </tr>
+    
+      <tr id="L118" class="covered">
+        <td class="number"><a href="#L118">118</a></td>
+        <td class="count">12</td>
+        <td class="code"><code>        rows.iter()</code></td>
+      </tr>
+    
+      <tr id="L119" class="covered">
+        <td class="number"><a href="#L119">119</a></td>
+        <td class="count">45</td>
+        <td class="code"><code>            .map(|row| row_to_json(row, show_pct, display_offset)),</code></td>
+      </tr>
+    
+      <tr id="L120" class="plain">
+        <td class="number"><a href="#L120">120</a></td>
+        <td class="count"></td>
+        <td class="code"><code>    )</code></td>
+      </tr>
+    
+      <tr id="L121" class="covered">
+        <td class="number"><a href="#L121">121</a></td>
+        <td class="count">12</td>
+        <td class="code"><code>}</code></td>
+      </tr>
+    
+      <tr id="L122" class="plain">
+        <td class="number"><a href="#L122">122</a></td>
+        <td class="count"></td>
+        <td class="code"><code></code></td>
+      </tr>
+    
+      <tr id="L123" class="plain">
+        <td class="number"><a href="#L123">123</a></td>
+        <td class="count"></td>
+        <td class="code"><code>/// Render aggregated rows as newline-delimited compact JSON objects.</code></td>
+      </tr>
+    
+      <tr id="L124" class="covered">
+        <td class="number"><a href="#L124">124</a></td>
+        <td class="count">5</td>
+        <td class="code"><code>pub fn render_jsonl(</code></td>
+      </tr>
+    
+      <tr id="L125" class="covered">
+        <td class="number"><a href="#L125">125</a></td>
+        <td class="count">5</td>
+        <td class="code"><code>    rows: &amp;[Row],</code></td>
+      </tr>
+    
+      <tr id="L126" class="covered">
+        <td class="number"><a href="#L126">126</a></td>
+        <td class="count">5</td>
+        <td class="code"><code>    show_pct: bool,</code></td>
+      </tr>
+    
+      <tr id="L127" class="covered">
+        <td class="number"><a href="#L127">127</a></td>
+        <td class="count">5</td>
+        <td class="code"><code>    display_offset: Option&lt;FixedOffset&gt;,</code></td>
+      </tr>
+    
+      <tr id="L128" class="covered">
+        <td class="number"><a href="#L128">128</a></td>
+        <td class="count">5</td>
+        <td class="code"><code>) -&gt; Result&lt;String, String&gt; {</code></td>
+      </tr>
+    
+      <tr id="L129" class="covered">
+        <td class="number"><a href="#L129">129</a></td>
+        <td class="count">5</td>
+        <td class="code"><code>    json_lines(</code></td>
+      </tr>
+    
+      <tr id="L130" class="covered">
+        <td class="number"><a href="#L130">130</a></td>
+        <td class="count">5</td>
+        <td class="code"><code>        rows.iter()</code></td>
+      </tr>
+    
+      <tr id="L131" class="covered">
+        <td class="number"><a href="#L131">131</a></td>
+        <td class="count">6</td>
+        <td class="code"><code>            .map(|row| row_to_json(row, show_pct, display_offset)),</code></td>
+      </tr>
+    
+      <tr id="L132" class="plain">
+        <td class="number"><a href="#L132">132</a></td>
+        <td class="count"></td>
+        <td class="code"><code>    )</code></td>
+      </tr>
+    
+      <tr id="L133" class="covered">
+        <td class="number"><a href="#L133">133</a></td>
+        <td class="count">5</td>
+        <td class="code"><code>}</code></td>
+      </tr>
+    
+      <tr id="L134" class="plain">
+        <td class="number"><a href="#L134">134</a></td>
+        <td class="count"></td>
+        <td class="code"><code></code></td>
+      </tr>
+    
+      <tr id="L135" class="covered">
+        <td class="number"><a href="#L135">135</a></td>
+        <td class="count">14</td>
+        <td class="code"><code>fn json_array(values: impl Iterator&lt;Item = Value&gt;) -&gt; Result&lt;String, String&gt; {</code></td>
+      </tr>
+    
+      <tr id="L136" class="covered">
+        <td class="number"><a href="#L136">136</a></td>
+        <td class="count">14</td>
+        <td class="code"><code>    let values: Vec&lt;Value&gt; = values.collect();</code></td>
+      </tr>
+    
+      <tr id="L137" class="partly">
+        <td class="number"><a href="#L137">137</a></td>
+        <td class="count">14</td>
+        <td class="code"><code>    let mut rendered = serde_json::to_string_pretty(&amp;values).map_err(|err| <span class="unrun">err</span>.to_string())<span class="unrun">?</span>;</code></td>
+      </tr>
+    
+      <tr id="L138" class="covered">
+        <td class="number"><a href="#L138">138</a></td>
+        <td class="count">14</td>
+        <td class="code"><code>    rendered.push('\n');</code></td>
+      </tr>
+    
+      <tr id="L139" class="covered">
+        <td class="number"><a href="#L139">139</a></td>
+        <td class="count">14</td>
+        <td class="code"><code>    Ok(rendered)</code></td>
+      </tr>
+    
+      <tr id="L140" class="covered">
+        <td class="number"><a href="#L140">140</a></td>
+        <td class="count">14</td>
+        <td class="code"><code>}</code></td>
+      </tr>
+    
+      <tr id="L141" class="plain">
+        <td class="number"><a href="#L141">141</a></td>
+        <td class="count"></td>
+        <td class="code"><code></code></td>
+      </tr>
+    
+      <tr id="L142" class="covered">
+        <td class="number"><a href="#L142">142</a></td>
+        <td class="count">7</td>
+        <td class="code"><code>fn json_lines(values: impl Iterator&lt;Item = Value&gt;) -&gt; Result&lt;String, String&gt; {</code></td>
+      </tr>
+    
+      <tr id="L143" class="covered">
+        <td class="number"><a href="#L143">143</a></td>
+        <td class="count">7</td>
+        <td class="code"><code>    let mut rendered = String::new();</code></td>
+      </tr>
+    
+      <tr id="L144" class="covered">
+        <td class="number"><a href="#L144">144</a></td>
+        <td class="count">7</td>
+        <td class="code"><code>    for value in values {</code></td>
+      </tr>
+    
+      <tr id="L145" class="partly">
+        <td class="number"><a href="#L145">145</a></td>
+        <td class="count">9</td>
+        <td class="code"><code>        let line = serde_json::to_string(&amp;value).map_err(|err| <span class="unrun">err</span>.to_string())<span class="unrun">?</span>;</code></td>
+      </tr>
+    
+      <tr id="L146" class="covered">
+        <td class="number"><a href="#L146">146</a></td>
+        <td class="count">9</td>
+        <td class="code"><code>        rendered.push_str(&amp;line);</code></td>
+      </tr>
+    
+      <tr id="L147" class="covered">
+        <td class="number"><a href="#L147">147</a></td>
+        <td class="count">9</td>
+        <td class="code"><code>        rendered.push('\n');</code></td>
+      </tr>
+    
+      <tr id="L148" class="plain">
+        <td class="number"><a href="#L148">148</a></td>
+        <td class="count"></td>
+        <td class="code"><code>    }</code></td>
+      </tr>
+    
+      <tr id="L149" class="covered">
+        <td class="number"><a href="#L149">149</a></td>
+        <td class="count">7</td>
+        <td class="code"><code>    Ok(rendered)</code></td>
+      </tr>
+    
+      <tr id="L150" class="covered">
+        <td class="number"><a href="#L150">150</a></td>
+        <td class="count">7</td>
+        <td class="code"><code>}</code></td>
+      </tr>
+    
+      <tr id="L151" class="plain">
+        <td class="number"><a href="#L151">151</a></td>
+        <td class="count"></td>
+        <td class="code"><code></code></td>
+      </tr>
+    
+      <tr id="L152" class="plain">
+        <td class="number"><a href="#L152">152</a></td>
+        <td class="count"></td>
+        <td class="code"><code>/// [`render_json`] with a `models` array added to each session object.</code></td>
+      </tr>
+    
+      <tr id="L153" class="covered">
+        <td class="number"><a href="#L153">153</a></td>
+        <td class="count">2</td>
+        <td class="code"><code>pub fn render_json_by_model(</code></td>
+      </tr>
+    
+      <tr id="L154" class="covered">
+        <td class="number"><a href="#L154">154</a></td>
+        <td class="count">2</td>
+        <td class="code"><code>    rows: &amp;[Row],</code></td>
+      </tr>
+    
+      <tr id="L155" class="covered">
+        <td class="number"><a href="#L155">155</a></td>
+        <td class="count">2</td>
+        <td class="code"><code>    show_pct: bool,</code></td>
+      </tr>
+    
+      <tr id="L156" class="covered">
+        <td class="number"><a href="#L156">156</a></td>
+        <td class="count">2</td>
+        <td class="code"><code>    display_offset: Option&lt;FixedOffset&gt;,</code></td>
+      </tr>
+    
+      <tr id="L157" class="covered">
+        <td class="number"><a href="#L157">157</a></td>
+        <td class="count">2</td>
+        <td class="code"><code>) -&gt; Result&lt;String, String&gt; {</code></td>
+      </tr>
+    
+      <tr id="L158" class="covered">
+        <td class="number"><a href="#L158">158</a></td>
+        <td class="count">2</td>
+        <td class="code"><code>    json_array(</code></td>
+      </tr>
+    
+      <tr id="L159" class="covered">
+        <td class="number"><a href="#L159">159</a></td>
+        <td class="count">2</td>
+        <td class="code"><code>        rows.iter()</code></td>
+      </tr>
+    
+      <tr id="L160" class="covered">
+        <td class="number"><a href="#L160">160</a></td>
+        <td class="count">3</td>
+        <td class="code"><code>            .map(|row| row_to_json_by_model(row, show_pct, display_offset)),</code></td>
+      </tr>
+    
+      <tr id="L161" class="plain">
+        <td class="number"><a href="#L161">161</a></td>
+        <td class="count"></td>
+        <td class="code"><code>    )</code></td>
+      </tr>
+    
+      <tr id="L162" class="covered">
+        <td class="number"><a href="#L162">162</a></td>
+        <td class="count">2</td>
+        <td class="code"><code>}</code></td>
+      </tr>
+    
+      <tr id="L163" class="plain">
+        <td class="number"><a href="#L163">163</a></td>
+        <td class="count"></td>
+        <td class="code"><code></code></td>
+      </tr>
+    
+      <tr id="L164" class="plain">
+        <td class="number"><a href="#L164">164</a></td>
+        <td class="count"></td>
+        <td class="code"><code>/// [`render_json_by_model`] as one compact object per line.</code></td>
+      </tr>
+    
+      <tr id="L165" class="covered">
+        <td class="number"><a href="#L165">165</a></td>
+        <td class="count">2</td>
+        <td class="code"><code>pub fn render_jsonl_by_model(</code></td>
+      </tr>
+    
+      <tr id="L166" class="covered">
+        <td class="number"><a href="#L166">166</a></td>
+        <td class="count">2</td>
+        <td class="code"><code>    rows: &amp;[Row],</code></td>
+      </tr>
+    
+      <tr id="L167" class="covered">
+        <td class="number"><a href="#L167">167</a></td>
+        <td class="count">2</td>
+        <td class="code"><code>    show_pct: bool,</code></td>
+      </tr>
+    
+      <tr id="L168" class="covered">
+        <td class="number"><a href="#L168">168</a></td>
+        <td class="count">2</td>
+        <td class="code"><code>    display_offset: Option&lt;FixedOffset&gt;,</code></td>
+      </tr>
+    
+      <tr id="L169" class="covered">
+        <td class="number"><a href="#L169">169</a></td>
+        <td class="count">2</td>
+        <td class="code"><code>) -&gt; Result&lt;String, String&gt; {</code></td>
+      </tr>
+    
+      <tr id="L170" class="covered">
+        <td class="number"><a href="#L170">170</a></td>
+        <td class="count">2</td>
+        <td class="code"><code>    json_lines(</code></td>
+      </tr>
+    
+      <tr id="L171" class="covered">
+        <td class="number"><a href="#L171">171</a></td>
+        <td class="count">2</td>
+        <td class="code"><code>        rows.iter()</code></td>
+      </tr>
+    
+      <tr id="L172" class="covered">
+        <td class="number"><a href="#L172">172</a></td>
+        <td class="count">3</td>
+        <td class="code"><code>            .map(|row| row_to_json_by_model(row, show_pct, display_offset)),</code></td>
+      </tr>
+    
+      <tr id="L173" class="plain">
+        <td class="number"><a href="#L173">173</a></td>
+        <td class="count"></td>
+        <td class="code"><code>    )</code></td>
+      </tr>
+    
+      <tr id="L174" class="covered">
+        <td class="number"><a href="#L174">174</a></td>
+        <td class="count">2</td>
+        <td class="code"><code>}</code></td>
+      </tr>
+    
+      <tr id="L175" class="plain">
+        <td class="number"><a href="#L175">175</a></td>
+        <td class="count"></td>
+        <td class="code"><code></code></td>
+      </tr>
+    
+      <tr id="L176" class="covered">
+        <td class="number"><a href="#L176">176</a></td>
+        <td class="count">6</td>
+        <td class="code"><code>fn row_to_json_by_model(row: &amp;Row, show_pct: bool, display_offset: Option&lt;FixedOffset&gt;) -&gt; Value {</code></td>
+      </tr>
+    
+      <tr id="L177" class="covered">
+        <td class="number"><a href="#L177">177</a></td>
+        <td class="count">6</td>
+        <td class="code"><code>    let models: Vec&lt;Value&gt; = row</code></td>
+      </tr>
+    
+      <tr id="L178" class="covered">
+        <td class="number"><a href="#L178">178</a></td>
+        <td class="count">6</td>
+        <td class="code"><code>        .models()</code></td>
+      </tr>
+    
+      <tr id="L179" class="covered">
+        <td class="number"><a href="#L179">179</a></td>
+        <td class="count">6</td>
+        <td class="code"><code>        .iter()</code></td>
+      </tr>
+    
+      <tr id="L180" class="covered">
+        <td class="number"><a href="#L180">180</a></td>
+        <td class="count">6</td>
+        <td class="code"><code>        .map(|usage| {</code></td>
+      </tr>
+    
+      <tr id="L181" class="covered">
+        <td class="number"><a href="#L181">181</a></td>
+        <td class="count">6</td>
+        <td class="code"><code>            json!({</code></td>
+      </tr>
+    
+      <tr id="L182" class="covered">
+        <td class="number"><a href="#L182">182</a></td>
+        <td class="count">6</td>
+        <td class="code"><code>                &quot;model&quot;: usage.model,</code></td>
+      </tr>
+    
+      <tr id="L183" class="covered">
+        <td class="number"><a href="#L183">183</a></td>
+        <td class="count">6</td>
+        <td class="code"><code>                &quot;cost&quot;: usage.known_cost().map(round_cost),</code></td>
+      </tr>
+    
+      <tr id="L184" class="covered">
+        <td class="number"><a href="#L184">184</a></td>
+        <td class="count">6</td>
+        <td class="code"><code>                &quot;input_tokens&quot;: usage.input_tokens,</code></td>
+      </tr>
+    
+      <tr id="L185" class="covered">
+        <td class="number"><a href="#L185">185</a></td>
+        <td class="count">6</td>
+        <td class="code"><code>                &quot;cache_tokens&quot;: usage.cache_tokens,</code></td>
+      </tr>
+    
+      <tr id="L186" class="covered">
+        <td class="number"><a href="#L186">186</a></td>
+        <td class="count">6</td>
+        <td class="code"><code>                &quot;output_tokens&quot;: usage.output_tokens,</code></td>
+      </tr>
+    
+      <tr id="L187" class="covered">
+        <td class="number"><a href="#L187">187</a></td>
+        <td class="count">6</td>
+        <td class="code"><code>                &quot;cache_pct&quot;: usage.cache_pct(),</code></td>
+      </tr>
+    
+      <tr id="L188" class="plain">
+        <td class="number"><a href="#L188">188</a></td>
+        <td class="count"></td>
+        <td class="code"><code>            })</code></td>
+      </tr>
+    
+      <tr id="L189" class="covered">
+        <td class="number"><a href="#L189">189</a></td>
+        <td class="count">6</td>
+        <td class="code"><code>        })</code></td>
+      </tr>
+    
+      <tr id="L190" class="plain">
+        <td class="number"><a href="#L190">190</a></td>
+        <td class="count"></td>
+        <td class="code"><code>        .collect();</code></td>
+      </tr>
+    
+      <tr id="L191" class="covered">
+        <td class="number"><a href="#L191">191</a></td>
+        <td class="count">6</td>
+        <td class="code"><code>    let mut value = row_to_json(row, show_pct, display_offset);</code></td>
+      </tr>
+    
+      <tr id="L192" class="covered">
+        <td class="number"><a href="#L192">192</a></td>
+        <td class="count">6</td>
+        <td class="code"><code>    value[&quot;models&quot;] = Value::Array(models);</code></td>
+      </tr>
+    
+      <tr id="L193" class="covered">
+        <td class="number"><a href="#L193">193</a></td>
+        <td class="count">6</td>
+        <td class="code"><code>    value</code></td>
+      </tr>
+    
+      <tr id="L194" class="covered">
+        <td class="number"><a href="#L194">194</a></td>
+        <td class="count">6</td>
+        <td class="code"><code>}</code></td>
+      </tr>
+    
+      <tr id="L195" class="plain">
+        <td class="number"><a href="#L195">195</a></td>
+        <td class="count"></td>
+        <td class="code"><code></code></td>
+      </tr>
+    
+      <tr id="L196" class="plain">
+        <td class="number"><a href="#L196">196</a></td>
+        <td class="count"></td>
+        <td class="code"><code>/// CSV with one line per session and model. Cost and token columns are the model's;</code></td>
+      </tr>
+    
+      <tr id="L197" class="plain">
+        <td class="number"><a href="#L197">197</a></td>
+        <td class="count"></td>
+        <td class="code"><code>/// `main_cost`, `child_cost` and `share_pct` have no per-model value and stay empty.</code></td>
+      </tr>
+    
+      <tr id="L198" class="plain">
+        <td class="number"><a href="#L198">198</a></td>
+        <td class="count"></td>
+        <td class="code"><code>/// A session without model usage keeps one line with its own totals.</code></td>
+      </tr>
+    
+      <tr id="L199" class="covered">
+        <td class="number"><a href="#L199">199</a></td>
+        <td class="count">3</td>
+        <td class="code"><code>pub fn render_csv_by_model(</code></td>
+      </tr>
+    
+      <tr id="L200" class="covered">
+        <td class="number"><a href="#L200">200</a></td>
+        <td class="count">3</td>
+        <td class="code"><code>    rows: &amp;[Row],</code></td>
+      </tr>
+    
+      <tr id="L201" class="covered">
+        <td class="number"><a href="#L201">201</a></td>
+        <td class="count">3</td>
+        <td class="code"><code>    show_pct: bool,</code></td>
+      </tr>
+    
+      <tr id="L202" class="covered">
+        <td class="number"><a href="#L202">202</a></td>
+        <td class="count">3</td>
+        <td class="code"><code>    display_offset: Option&lt;FixedOffset&gt;,</code></td>
+      </tr>
+    
+      <tr id="L203" class="covered">
+        <td class="number"><a href="#L203">203</a></td>
+        <td class="count">3</td>
+        <td class="code"><code>    include_header: bool,</code></td>
+      </tr>
+    
+      <tr id="L204" class="covered">
+        <td class="number"><a href="#L204">204</a></td>
+        <td class="count">3</td>
+        <td class="code"><code>) -&gt; String {</code></td>
+      </tr>
+    
+      <tr id="L205" class="covered">
+        <td class="number"><a href="#L205">205</a></td>
+        <td class="count">3</td>
+        <td class="code"><code>    let mut out = String::new();</code></td>
+      </tr>
+    
+      <tr id="L206" class="covered">
+        <td class="number"><a href="#L206">206</a></td>
+        <td class="count">3</td>
+        <td class="code"><code>    if include_header {</code></td>
+      </tr>
+    
+      <tr id="L207" class="covered">
+        <td class="number"><a href="#L207">207</a></td>
+        <td class="count">2</td>
+        <td class="code"><code>        let share_hdr = if show_pct { &quot;share_pct,&quot; } else { &quot;&quot; };</code></td>
+      </tr>
+    
+      <tr id="L208" class="covered">
+        <td class="number"><a href="#L208">208</a></td>
+        <td class="count">2</td>
+        <td class="code"><code>        let _ = writeln!(</code></td>
+      </tr>
+    
+      <tr id="L209" class="covered">
+        <td class="number"><a href="#L209">209</a></td>
+        <td class="count">2</td>
+        <td class="code"><code>            out,</code></td>
+      </tr>
+    
+      <tr id="L210" class="plain">
+        <td class="number"><a href="#L210">210</a></td>
+        <td class="count"></td>
+        <td class="code"><code>            &quot;agent,id,model,started,updated,duration_seconds,total_cost,main_cost,child_cost,\</code></td>
+      </tr>
+    
+      <tr id="L211" class="covered">
+        <td class="number"><a href="#L211">211</a></td>
+        <td class="count">2</td>
+        <td class="code"><code>             {share_hdr}kids,input_tokens,cache_tokens,output_tokens,cache_pct,title&quot;</code></td>
+      </tr>
+    
+      <tr id="L212" class="plain">
+        <td class="number"><a href="#L212">212</a></td>
+        <td class="count"></td>
+        <td class="code"><code>        );</code></td>
+      </tr>
+    
+      <tr id="L213" class="covered">
+        <td class="number"><a href="#L213">213</a></td>
+        <td class="count">1</td>
+        <td class="code"><code>    }</code></td>
+      </tr>
+    
+      <tr id="L214" class="covered">
+        <td class="number"><a href="#L214">214</a></td>
+        <td class="count">3</td>
+        <td class="code"><code>    let share = if show_pct { &quot;,&quot; } else { &quot;&quot; };</code></td>
+      </tr>
+    
+      <tr id="L215" class="covered">
+        <td class="number"><a href="#L215">215</a></td>
+        <td class="count">3</td>
+        <td class="code"><code>    let number = |value: Option&lt;f64&gt;| value.map_or_else(String::new, |v| v.to_string());</code></td>
+      </tr>
+    
+      <tr id="L216" class="covered">
+        <td class="number"><a href="#L216">216</a></td>
+        <td class="count">3</td>
+        <td class="code"><code>    let percent = |value: Option&lt;f64&gt;| value.map_or_else(String::new, |v| format!(&quot;{v:.1}&quot;));</code></td>
+      </tr>
+    
+      <tr id="L217" class="covered">
+        <td class="number"><a href="#L217">217</a></td>
+        <td class="count">3</td>
+        <td class="code"><code>    for row in rows {</code></td>
+      </tr>
+    
+      <tr id="L218" class="covered">
+        <td class="number"><a href="#L218">218</a></td>
+        <td class="count">3</td>
+        <td class="code"><code>        let (started, _) = format_timestamp_pair(row.started, display_offset);</code></td>
+      </tr>
+    
+      <tr id="L219" class="covered">
+        <td class="number"><a href="#L219">219</a></td>
+        <td class="count">3</td>
+        <td class="code"><code>        let (updated, _) = format_timestamp_pair(row.updated, display_offset);</code></td>
+      </tr>
+    
+      <tr id="L220" class="covered">
+        <td class="number"><a href="#L220">220</a></td>
+        <td class="count">3</td>
+        <td class="code"><code>        let session = format!(&quot;{},{}&quot;, agent_name(row.key.agent), csv_escape(&amp;row.key.id));</code></td>
+      </tr>
+    
+      <tr id="L221" class="covered">
+        <td class="number"><a href="#L221">221</a></td>
+        <td class="count">3</td>
+        <td class="code"><code>        let span = format!(</code></td>
+      </tr>
+    
+      <tr id="L222" class="plain">
+        <td class="number"><a href="#L222">222</a></td>
+        <td class="count"></td>
+        <td class="code"><code>            &quot;{},{},{}&quot;,</code></td>
+      </tr>
+    
+      <tr id="L223" class="covered">
+        <td class="number"><a href="#L223">223</a></td>
+        <td class="count">3</td>
+        <td class="code"><code>            csv_escape(&amp;started),</code></td>
+      </tr>
+    
+      <tr id="L224" class="covered">
+        <td class="number"><a href="#L224">224</a></td>
+        <td class="count">3</td>
+        <td class="code"><code>            csv_escape(&amp;updated),</code></td>
+      </tr>
+    
+      <tr id="L225" class="covered">
+        <td class="number"><a href="#L225">225</a></td>
+        <td class="count">3</td>
+        <td class="code"><code>            row.duration_seconds()</code></td>
+      </tr>
+    
+      <tr id="L226" class="partly">
+        <td class="number"><a href="#L226">226</a></td>
+        <td class="count">3</td>
+        <td class="code"><code>                .map_or_else(String::new, |s| <span class="unrun">s</span>.to_string()),</code></td>
+      </tr>
+    
+      <tr id="L227" class="plain">
+        <td class="number"><a href="#L227">227</a></td>
+        <td class="count"></td>
+        <td class="code"><code>        );</code></td>
+      </tr>
+    
+      <tr id="L228" class="covered">
+        <td class="number"><a href="#L228">228</a></td>
+        <td class="count">3</td>
+        <td class="code"><code>        let title = csv_escape(&amp;row.title);</code></td>
+      </tr>
+    
+      <tr id="L229" class="covered">
+        <td class="number"><a href="#L229">229</a></td>
+        <td class="count">3</td>
+        <td class="code"><code>        let mut line = |model: &amp;str, cost, tokens: [u64; 3], cache| {</code></td>
+      </tr>
+    
+      <tr id="L230" class="covered">
+        <td class="number"><a href="#L230">230</a></td>
+        <td class="count">3</td>
+        <td class="code"><code>            let [input, cached, output] = tokens;</code></td>
+      </tr>
+    
+      <tr id="L231" class="covered">
+        <td class="number"><a href="#L231">231</a></td>
+        <td class="count">3</td>
+        <td class="code"><code>            let _ = writeln!(</code></td>
+      </tr>
+    
+      <tr id="L232" class="covered">
+        <td class="number"><a href="#L232">232</a></td>
+        <td class="count">3</td>
+        <td class="code"><code>                out,</code></td>
+      </tr>
+    
+      <tr id="L233" class="covered">
+        <td class="number"><a href="#L233">233</a></td>
+        <td class="count">3</td>
+        <td class="code"><code>                &quot;{session},{},{span},{},,,{share}{},{input},{cached},{output},{},{title}&quot;,</code></td>
+      </tr>
+    
+      <tr id="L234" class="covered">
+        <td class="number"><a href="#L234">234</a></td>
+        <td class="count">3</td>
+        <td class="code"><code>                csv_escape(model),</code></td>
+      </tr>
+    
+      <tr id="L235" class="covered">
+        <td class="number"><a href="#L235">235</a></td>
+        <td class="count">3</td>
+        <td class="code"><code>                number(cost),</code></td>
+      </tr>
+    
+      <tr id="L236" class="covered">
+        <td class="number"><a href="#L236">236</a></td>
+        <td class="count">3</td>
+        <td class="code"><code>                row.kids,</code></td>
+      </tr>
+    
+      <tr id="L237" class="covered">
+        <td class="number"><a href="#L237">237</a></td>
+        <td class="count">3</td>
+        <td class="code"><code>                percent(cache),</code></td>
+      </tr>
+    
+      <tr id="L238" class="plain">
+        <td class="number"><a href="#L238">238</a></td>
+        <td class="count"></td>
+        <td class="code"><code>            );</code></td>
+      </tr>
+    
+      <tr id="L239" class="covered">
+        <td class="number"><a href="#L239">239</a></td>
+        <td class="count">3</td>
+        <td class="code"><code>        };</code></td>
+      </tr>
+    
+      <tr id="L240" class="covered">
+        <td class="number"><a href="#L240">240</a></td>
+        <td class="count">3</td>
+        <td class="code"><code>        if row.models().is_empty() {</code></td>
+      </tr>
+    
+      <tr id="L241" class="covered">
+        <td class="number"><a href="#L241">241</a></td>
+        <td class="count">1</td>
+        <td class="code"><code>            let tokens = [row.input_tokens, row.cache_tokens, row.output_tokens];</code></td>
+      </tr>
+    
+      <tr id="L242" class="covered">
+        <td class="number"><a href="#L242">242</a></td>
+        <td class="count">1</td>
+        <td class="code"><code>            let cost = Some(round_cost(row.total_cost()));</code></td>
+      </tr>
+    
+      <tr id="L243" class="covered">
+        <td class="number"><a href="#L243">243</a></td>
+        <td class="count">1</td>
+        <td class="code"><code>            line(&quot;&quot;, cost, tokens, row.cache_pct());</code></td>
+      </tr>
+    
+      <tr id="L244" class="covered">
+        <td class="number"><a href="#L244">244</a></td>
+        <td class="count">2</td>
+        <td class="code"><code>        }</code></td>
+      </tr>
+    
+      <tr id="L245" class="covered">
+        <td class="number"><a href="#L245">245</a></td>
+        <td class="count">3</td>
+        <td class="code"><code>        for usage in row.models() {</code></td>
+      </tr>
+    
+      <tr id="L246" class="covered">
+        <td class="number"><a href="#L246">246</a></td>
+        <td class="count">2</td>
+        <td class="code"><code>            let tokens = [usage.input_tokens, usage.cache_tokens, usage.output_tokens];</code></td>
+      </tr>
+    
+      <tr id="L247" class="covered">
+        <td class="number"><a href="#L247">247</a></td>
+        <td class="count">2</td>
+        <td class="code"><code>            let cost = usage.known_cost().map(round_cost);</code></td>
+      </tr>
+    
+      <tr id="L248" class="covered">
+        <td class="number"><a href="#L248">248</a></td>
+        <td class="count">2</td>
+        <td class="code"><code>            line(&amp;usage.model, cost, tokens, usage.cache_pct());</code></td>
+      </tr>
+    
+      <tr id="L249" class="plain">
+        <td class="number"><a href="#L249">249</a></td>
+        <td class="count"></td>
+        <td class="code"><code>        }</code></td>
+      </tr>
+    
+      <tr id="L250" class="plain">
+        <td class="number"><a href="#L250">250</a></td>
+        <td class="count"></td>
+        <td class="code"><code>    }</code></td>
+      </tr>
+    
+      <tr id="L251" class="covered">
+        <td class="number"><a href="#L251">251</a></td>
+        <td class="count">3</td>
+        <td class="code"><code>    out</code></td>
+      </tr>
+    
+      <tr id="L252" class="covered">
+        <td class="number"><a href="#L252">252</a></td>
+        <td class="count">3</td>
+        <td class="code"><code>}</code></td>
+      </tr>
+    
+      <tr id="L253" class="plain">
+        <td class="number"><a href="#L253">253</a></td>
+        <td class="count"></td>
+        <td class="code"><code></code></td>
+      </tr>
+    
+      <tr id="L254" class="plain">
+        <td class="number"><a href="#L254">254</a></td>
+        <td class="count"></td>
+        <td class="code"><code>/// Render aggregated rows as CSV with optional header and percentage column.</code></td>
+      </tr>
+    
+      <tr id="L255" class="covered">
+        <td class="number"><a href="#L255">255</a></td>
+        <td class="count">7</td>
+        <td class="code"><code>pub fn render_csv(</code></td>
+      </tr>
+    
+      <tr id="L256" class="covered">
+        <td class="number"><a href="#L256">256</a></td>
+        <td class="count">7</td>
+        <td class="code"><code>    rows: &amp;[Row],</code></td>
+      </tr>
+    
+      <tr id="L257" class="covered">
+        <td class="number"><a href="#L257">257</a></td>
+        <td class="count">7</td>
+        <td class="code"><code>    show_pct: bool,</code></td>
+      </tr>
+    
+      <tr id="L258" class="covered">
+        <td class="number"><a href="#L258">258</a></td>
+        <td class="count">7</td>
+        <td class="code"><code>    display_offset: Option&lt;FixedOffset&gt;,</code></td>
+      </tr>
+    
+      <tr id="L259" class="covered">
+        <td class="number"><a href="#L259">259</a></td>
+        <td class="count">7</td>
+        <td class="code"><code>    include_header: bool,</code></td>
+      </tr>
+    
+      <tr id="L260" class="covered">
+        <td class="number"><a href="#L260">260</a></td>
+        <td class="count">7</td>
+        <td class="code"><code>) -&gt; String {</code></td>
+      </tr>
+    
+      <tr id="L261" class="covered">
+        <td class="number"><a href="#L261">261</a></td>
+        <td class="count">7</td>
+        <td class="code"><code>    let mut out = String::new();</code></td>
+      </tr>
+    
+      <tr id="L262" class="covered">
+        <td class="number"><a href="#L262">262</a></td>
+        <td class="count">7</td>
+        <td class="code"><code>    if include_header {</code></td>
+      </tr>
+    
+      <tr id="L263" class="covered">
+        <td class="number"><a href="#L263">263</a></td>
+        <td class="count">4</td>
+        <td class="code"><code>        let share_hdr = if show_pct { &quot;share_pct,&quot; } else { &quot;&quot; };</code></td>
+      </tr>
+    
+      <tr id="L264" class="covered">
+        <td class="number"><a href="#L264">264</a></td>
+        <td class="count">4</td>
+        <td class="code"><code>        let _ = writeln!(</code></td>
+      </tr>
+    
+      <tr id="L265" class="covered">
+        <td class="number"><a href="#L265">265</a></td>
+        <td class="count">4</td>
+        <td class="code"><code>            out,</code></td>
+      </tr>
+    
+      <tr id="L266" class="covered">
+        <td class="number"><a href="#L266">266</a></td>
+        <td class="count">4</td>
+        <td class="code"><code>            &quot;agent,id,started,updated,duration_seconds,total_cost,main_cost,child_cost,{share_hdr}\</code></td>
+      </tr>
+    
+      <tr id="L267" class="plain">
+        <td class="number"><a href="#L267">267</a></td>
+        <td class="count"></td>
+        <td class="code"><code>             kids,input_tokens,cache_tokens,output_tokens,cache_pct,title&quot;</code></td>
+      </tr>
+    
+      <tr id="L268" class="plain">
+        <td class="number"><a href="#L268">268</a></td>
+        <td class="count"></td>
+        <td class="code"><code>        );</code></td>
+      </tr>
+    
+      <tr id="L269" class="covered">
+        <td class="number"><a href="#L269">269</a></td>
+        <td class="count">3</td>
+        <td class="code"><code>    }</code></td>
+      </tr>
+    
+      <tr id="L270" class="covered">
+        <td class="number"><a href="#L270">270</a></td>
+        <td class="count">7</td>
+        <td class="code"><code>    for row in rows {</code></td>
+      </tr>
+    
+      <tr id="L271" class="covered">
+        <td class="number"><a href="#L271">271</a></td>
+        <td class="count">4</td>
+        <td class="code"><code>        let (started, _) = format_timestamp_pair(row.started, display_offset);</code></td>
+      </tr>
+    
+      <tr id="L272" class="covered">
+        <td class="number"><a href="#L272">272</a></td>
+        <td class="count">4</td>
+        <td class="code"><code>        let (updated, _) = format_timestamp_pair(row.updated, display_offset);</code></td>
+      </tr>
+    
+      <tr id="L273" class="covered">
+        <td class="number"><a href="#L273">273</a></td>
+        <td class="count">4</td>
+        <td class="code"><code>        let dur = row</code></td>
+      </tr>
+    
+      <tr id="L274" class="covered">
+        <td class="number"><a href="#L274">274</a></td>
+        <td class="count">4</td>
+        <td class="code"><code>            .duration_seconds()</code></td>
+      </tr>
+    
+      <tr id="L275" class="covered">
+        <td class="number"><a href="#L275">275</a></td>
+        <td class="count">4</td>
+        <td class="code"><code>            .map_or_else(String::new, |s| s.to_string());</code></td>
+      </tr>
+    
+      <tr id="L276" class="covered">
+        <td class="number"><a href="#L276">276</a></td>
+        <td class="count">4</td>
+        <td class="code"><code>        let cache = row</code></td>
+      </tr>
+    
+      <tr id="L277" class="covered">
+        <td class="number"><a href="#L277">277</a></td>
+        <td class="count">4</td>
+        <td class="code"><code>            .cache_pct()</code></td>
+      </tr>
+    
+      <tr id="L278" class="covered">
+        <td class="number"><a href="#L278">278</a></td>
+        <td class="count">4</td>
+        <td class="code"><code>            .map_or_else(String::new, |p| format!(&quot;{p:.1}&quot;));</code></td>
+      </tr>
+    
+      <tr id="L279" class="covered">
+        <td class="number"><a href="#L279">279</a></td>
+        <td class="count">4</td>
+        <td class="code"><code>        let share = if show_pct {</code></td>
+      </tr>
+    
+      <tr id="L280" class="covered">
+        <td class="number"><a href="#L280">280</a></td>
+        <td class="count">2</td>
+        <td class="code"><code>            format!(&quot;{:.1},&quot;, row.share_pct)</code></td>
+      </tr>
+    
+      <tr id="L281" class="plain">
+        <td class="number"><a href="#L281">281</a></td>
+        <td class="count"></td>
+        <td class="code"><code>        } else {</code></td>
+      </tr>
+    
+      <tr id="L282" class="covered">
+        <td class="number"><a href="#L282">282</a></td>
+        <td class="count">2</td>
+        <td class="code"><code>            String::new()</code></td>
+      </tr>
+    
+      <tr id="L283" class="plain">
+        <td class="number"><a href="#L283">283</a></td>
+        <td class="count"></td>
+        <td class="code"><code>        };</code></td>
+      </tr>
+    
+      <tr id="L284" class="covered">
+        <td class="number"><a href="#L284">284</a></td>
+        <td class="count">4</td>
+        <td class="code"><code>        let _ = writeln!(</code></td>
+      </tr>
+    
+      <tr id="L285" class="covered">
+        <td class="number"><a href="#L285">285</a></td>
+        <td class="count">4</td>
+        <td class="code"><code>            out,</code></td>
+      </tr>
+    
+      <tr id="L286" class="covered">
+        <td class="number"><a href="#L286">286</a></td>
+        <td class="count">4</td>
+        <td class="code"><code>            &quot;{},{},{},{},{dur},{},{},{},{share}{},{},{},{},{cache},{}&quot;,</code></td>
+      </tr>
+    
+      <tr id="L287" class="covered">
+        <td class="number"><a href="#L287">287</a></td>
+        <td class="count">4</td>
+        <td class="code"><code>            agent_name(row.key.agent),</code></td>
+      </tr>
+    
+      <tr id="L288" class="covered">
+        <td class="number"><a href="#L288">288</a></td>
+        <td class="count">4</td>
+        <td class="code"><code>            csv_escape(&amp;row.key.id),</code></td>
+      </tr>
+    
+      <tr id="L289" class="covered">
+        <td class="number"><a href="#L289">289</a></td>
+        <td class="count">4</td>
+        <td class="code"><code>            csv_escape(&amp;started),</code></td>
+      </tr>
+    
+      <tr id="L290" class="covered">
+        <td class="number"><a href="#L290">290</a></td>
+        <td class="count">4</td>
+        <td class="code"><code>            csv_escape(&amp;updated),</code></td>
+      </tr>
+    
+      <tr id="L291" class="covered">
+        <td class="number"><a href="#L291">291</a></td>
+        <td class="count">4</td>
+        <td class="code"><code>            round_cost(row.total_cost()),</code></td>
+      </tr>
+    
+      <tr id="L292" class="covered">
+        <td class="number"><a href="#L292">292</a></td>
+        <td class="count">4</td>
+        <td class="code"><code>            round_cost(row.main_cost()),</code></td>
+      </tr>
+    
+      <tr id="L293" class="covered">
+        <td class="number"><a href="#L293">293</a></td>
+        <td class="count">4</td>
+        <td class="code"><code>            round_cost(row.child_cost()),</code></td>
+      </tr>
+    
+      <tr id="L294" class="covered">
+        <td class="number"><a href="#L294">294</a></td>
+        <td class="count">4</td>
+        <td class="code"><code>            row.kids,</code></td>
+      </tr>
+    
+      <tr id="L295" class="covered">
+        <td class="number"><a href="#L295">295</a></td>
+        <td class="count">4</td>
+        <td class="code"><code>            row.input_tokens,</code></td>
+      </tr>
+    
+      <tr id="L296" class="covered">
+        <td class="number"><a href="#L296">296</a></td>
+        <td class="count">4</td>
+        <td class="code"><code>            row.cache_tokens,</code></td>
+      </tr>
+    
+      <tr id="L297" class="covered">
+        <td class="number"><a href="#L297">297</a></td>
+        <td class="count">4</td>
+        <td class="code"><code>            row.output_tokens,</code></td>
+      </tr>
+    
+      <tr id="L298" class="covered">
+        <td class="number"><a href="#L298">298</a></td>
+        <td class="count">4</td>
+        <td class="code"><code>            csv_escape(&amp;row.title),</code></td>
+      </tr>
+    
+      <tr id="L299" class="plain">
+        <td class="number"><a href="#L299">299</a></td>
+        <td class="count"></td>
+        <td class="code"><code>        );</code></td>
+      </tr>
+    
+      <tr id="L300" class="plain">
+        <td class="number"><a href="#L300">300</a></td>
+        <td class="count"></td>
+        <td class="code"><code>    }</code></td>
+      </tr>
+    
+      <tr id="L301" class="covered">
+        <td class="number"><a href="#L301">301</a></td>
+        <td class="count">7</td>
+        <td class="code"><code>    out</code></td>
+      </tr>
+    
+      <tr id="L302" class="covered">
+        <td class="number"><a href="#L302">302</a></td>
+        <td class="count">7</td>
+        <td class="code"><code>}</code></td>
+      </tr>
+    
+      <tr id="L303" class="plain">
+        <td class="number"><a href="#L303">303</a></td>
+        <td class="count"></td>
+        <td class="code"><code></code></td>
+      </tr>
+    
+      <tr id="L304" class="plain">
+        <td class="number"><a href="#L304">304</a></td>
+        <td class="count"></td>
+        <td class="code"><code>/// [`render_pretty`] with one indented line per model below each session.</code></td>
+      </tr>
+    
+      <tr id="L305" class="covered">
+        <td class="number"><a href="#L305">305</a></td>
+        <td class="count">3</td>
+        <td class="code"><code>pub fn render_pretty_by_model(</code></td>
+      </tr>
+    
+      <tr id="L306" class="covered">
+        <td class="number"><a href="#L306">306</a></td>
+        <td class="count">3</td>
+        <td class="code"><code>    rows: &amp;[Row],</code></td>
+      </tr>
+    
+      <tr id="L307" class="covered">
+        <td class="number"><a href="#L307">307</a></td>
+        <td class="count">3</td>
+        <td class="code"><code>    show_pct: bool,</code></td>
+      </tr>
+    
+      <tr id="L308" class="covered">
+        <td class="number"><a href="#L308">308</a></td>
+        <td class="count">3</td>
+        <td class="code"><code>    display_offset: Option&lt;FixedOffset&gt;,</code></td>
+      </tr>
+    
+      <tr id="L309" class="covered">
+        <td class="number"><a href="#L309">309</a></td>
+        <td class="count">3</td>
+        <td class="code"><code>) -&gt; String {</code></td>
+      </tr>
+    
+      <tr id="L310" class="covered">
+        <td class="number"><a href="#L310">310</a></td>
+        <td class="count">3</td>
+        <td class="code"><code>    pretty_table(rows, show_pct, display_offset, |out, row| {</code></td>
+      </tr>
+    
+      <tr id="L311" class="covered">
+        <td class="number"><a href="#L311">311</a></td>
+        <td class="count">3</td>
+        <td class="code"><code>        let pct = if show_pct { &quot; |       &quot; } else { &quot;&quot; };</code></td>
+      </tr>
+    
+      <tr id="L312" class="covered">
+        <td class="number"><a href="#L312">312</a></td>
+        <td class="count">3</td>
+        <td class="code"><code>        for usage in row.models() {</code></td>
+      </tr>
+    
+      <tr id="L313" class="covered">
+        <td class="number"><a href="#L313">313</a></td>
+        <td class="count">3</td>
+        <td class="code"><code>            let cost = usage.known_cost().map_or_else(|| &quot;-&quot;.into(), fmt_usd);</code></td>
+      </tr>
+    
+      <tr id="L314" class="covered">
+        <td class="number"><a href="#L314">314</a></td>
+        <td class="count">3</td>
+        <td class="code"><code>            let cache = usage</code></td>
+      </tr>
+    
+      <tr id="L315" class="covered">
+        <td class="number"><a href="#L315">315</a></td>
+        <td class="count">3</td>
+        <td class="code"><code>                .cache_pct()</code></td>
+      </tr>
+    
+      <tr id="L316" class="covered">
+        <td class="number"><a href="#L316">316</a></td>
+        <td class="count">2</td>
+        <td class="code"><code>                .map_or_else(|| &quot;-&quot;.into(), |p| format!(&quot;{p:.0}%&quot;));</code></td>
+      </tr>
+    
+      <tr id="L317" class="covered">
+        <td class="number"><a href="#L317">317</a></td>
+        <td class="count">3</td>
+        <td class="code"><code>            let _ = writeln!(</code></td>
+      </tr>
+    
+      <tr id="L318" class="covered">
+        <td class="number"><a href="#L318">318</a></td>
+        <td class="count">3</td>
+        <td class="code"><code>                out,</code></td>
+      </tr>
+    
+      <tr id="L319" class="covered">
+        <td class="number"><a href="#L319">319</a></td>
+        <td class="count">3</td>
+        <td class="code"><code>                &quot;  {:&lt;PRETTY_MODEL_WIDTH$} | {cost:&gt;7} | {:&gt;7} | {:&gt;7}{pct} | {:&gt;4} | \</code></td>
+      </tr>
+    
+      <tr id="L320" class="covered">
+        <td class="number"><a href="#L320">320</a></td>
+        <td class="count">3</td>
+        <td class="code"><code>                 {:&gt;7} | {:&gt;8} | {:&gt;7} | {cache:&gt;6} |&quot;,</code></td>
+      </tr>
+    
+      <tr id="L321" class="covered">
+        <td class="number"><a href="#L321">321</a></td>
+        <td class="count">3</td>
+        <td class="code"><code>                sanitize_pretty_title(&amp;usage.model),</code></td>
+      </tr>
+    
+      <tr id="L322" class="covered">
+        <td class="number"><a href="#L322">322</a></td>
+        <td class="count">3</td>
+        <td class="code"><code>                &quot;&quot;,</code></td>
+      </tr>
+    
+      <tr id="L323" class="covered">
+        <td class="number"><a href="#L323">323</a></td>
+        <td class="count">3</td>
+        <td class="code"><code>                &quot;&quot;,</code></td>
+      </tr>
+    
+      <tr id="L324" class="covered">
+        <td class="number"><a href="#L324">324</a></td>
+        <td class="count">3</td>
+        <td class="code"><code>                &quot;&quot;,</code></td>
+      </tr>
+    
+      <tr id="L325" class="covered">
+        <td class="number"><a href="#L325">325</a></td>
+        <td class="count">3</td>
+        <td class="code"><code>                fmt_tokens(usage.input_tokens),</code></td>
+      </tr>
+    
+      <tr id="L326" class="covered">
+        <td class="number"><a href="#L326">326</a></td>
+        <td class="count">3</td>
+        <td class="code"><code>                fmt_tokens(usage.cache_tokens),</code></td>
+      </tr>
+    
+      <tr id="L327" class="covered">
+        <td class="number"><a href="#L327">327</a></td>
+        <td class="count">3</td>
+        <td class="code"><code>                fmt_tokens(usage.output_tokens),</code></td>
+      </tr>
+    
+      <tr id="L328" class="plain">
+        <td class="number"><a href="#L328">328</a></td>
+        <td class="count"></td>
+        <td class="code"><code>            );</code></td>
+      </tr>
+    
+      <tr id="L329" class="plain">
+        <td class="number"><a href="#L329">329</a></td>
+        <td class="count"></td>
+        <td class="code"><code>        }</code></td>
+      </tr>
+    
+      <tr id="L330" class="covered">
+        <td class="number"><a href="#L330">330</a></td>
+        <td class="count">3</td>
+        <td class="code"><code>    })</code></td>
+      </tr>
+    
+      <tr id="L331" class="covered">
+        <td class="number"><a href="#L331">331</a></td>
+        <td class="count">3</td>
+        <td class="code"><code>}</code></td>
+      </tr>
+    
+      <tr id="L332" class="plain">
+        <td class="number"><a href="#L332">332</a></td>
+        <td class="count"></td>
+        <td class="code"><code></code></td>
+      </tr>
+    
+      <tr id="L333" class="plain">
+        <td class="number"><a href="#L333">333</a></td>
+        <td class="count"></td>
+        <td class="code"><code>/// Render aggregated rows as a human-readable table with sanitized titles.</code></td>
+      </tr>
+    
+      <tr id="L334" class="covered">
+        <td class="number"><a href="#L334">334</a></td>
+        <td class="count">8</td>
+        <td class="code"><code>pub fn render_pretty(rows: &amp;[Row], show_pct: bool, display_offset: Option&lt;FixedOffset&gt;) -&gt; String {</code></td>
+      </tr>
+    
+      <tr id="L335" class="covered">
+        <td class="number"><a href="#L335">335</a></td>
+        <td class="count">2005</td>
+        <td class="code"><code>    pretty_table(rows, show_pct, display_offset, |_, _| {})</code></td>
+      </tr>
+    
+      <tr id="L336" class="covered">
+        <td class="number"><a href="#L336">336</a></td>
+        <td class="count">8</td>
+        <td class="code"><code>}</code></td>
+      </tr>
+    
+      <tr id="L337" class="plain">
+        <td class="number"><a href="#L337">337</a></td>
+        <td class="count"></td>
+        <td class="code"><code></code></td>
+      </tr>
+    
+      <tr id="L338" class="covered">
+        <td class="number"><a href="#L338">338</a></td>
+        <td class="count">11</td>
+        <td class="code"><code>fn pretty_table(</code></td>
+      </tr>
+    
+      <tr id="L339" class="covered">
+        <td class="number"><a href="#L339">339</a></td>
+        <td class="count">11</td>
+        <td class="code"><code>    rows: &amp;[Row],</code></td>
+      </tr>
+    
+      <tr id="L340" class="covered">
+        <td class="number"><a href="#L340">340</a></td>
+        <td class="count">11</td>
+        <td class="code"><code>    show_pct: bool,</code></td>
+      </tr>
+    
+      <tr id="L341" class="covered">
+        <td class="number"><a href="#L341">341</a></td>
+        <td class="count">11</td>
+        <td class="code"><code>    display_offset: Option&lt;FixedOffset&gt;,</code></td>
+      </tr>
+    
+      <tr id="L342" class="covered">
+        <td class="number"><a href="#L342">342</a></td>
+        <td class="count">11</td>
+        <td class="code"><code>    after_row: impl Fn(&amp;mut String, &amp;Row),</code></td>
+      </tr>
+    
+      <tr id="L343" class="covered">
+        <td class="number"><a href="#L343">343</a></td>
+        <td class="count">11</td>
+        <td class="code"><code>) -&gt; String {</code></td>
+      </tr>
+    
+      <tr id="L344" class="covered">
+        <td class="number"><a href="#L344">344</a></td>
+        <td class="count">11</td>
+        <td class="code"><code>    let pct_hdr = if show_pct { &quot; |  SHARE&quot; } else { &quot;&quot; };</code></td>
+      </tr>
+    
+      <tr id="L345" class="covered">
+        <td class="number"><a href="#L345">345</a></td>
+        <td class="count">11</td>
+        <td class="code"><code>    let hdr = format!(</code></td>
+      </tr>
+    
+      <tr id="L346" class="plain">
+        <td class="number"><a href="#L346">346</a></td>
+        <td class="count"></td>
+        <td class="code"><code>        &quot;AGENT       | ID       | STARTED     | UPDATED     |    DUR |   TOTAL |    MAIN |   \</code></td>
+      </tr>
+    
+      <tr id="L347" class="covered">
+        <td class="number"><a href="#L347">347</a></td>
+        <td class="count">11</td>
+        <td class="code"><code>         CHILD{pct_hdr} | KIDS |      IN |    CACHE |     OUT | CACHE% | CHAT NAME&quot;</code></td>
+      </tr>
+    
+      <tr id="L348" class="plain">
+        <td class="number"><a href="#L348">348</a></td>
+        <td class="count"></td>
+        <td class="code"><code>    );</code></td>
+      </tr>
+    
+      <tr id="L349" class="covered">
+        <td class="number"><a href="#L349">349</a></td>
+        <td class="count">11</td>
+        <td class="code"><code>    let mut out = format!(</code></td>
+      </tr>
+    
+      <tr id="L350" class="covered">
+        <td class="number"><a href="#L350">350</a></td>
+        <td class="count">11</td>
+        <td class="code"><code>        &quot;{hdr}\n{}\n&quot;,</code></td>
+      </tr>
+    
+      <tr id="L351" class="covered">
+        <td class="number"><a href="#L351">351</a></td>
+        <td class="count">11</td>
+        <td class="code"><code>        &quot;-&quot;.repeat(hdr.len() + PRETTY_SEPARATOR_EXTRA)</code></td>
+      </tr>
+    
+      <tr id="L352" class="plain">
+        <td class="number"><a href="#L352">352</a></td>
+        <td class="count"></td>
+        <td class="code"><code>    );</code></td>
+      </tr>
+    
+      <tr id="L353" class="covered">
+        <td class="number"><a href="#L353">353</a></td>
+        <td class="count">11</td>
+        <td class="code"><code>    if rows.is_empty() {</code></td>
+      </tr>
+    
+      <tr id="L354" class="covered">
+        <td class="number"><a href="#L354">354</a></td>
+        <td class="count">2</td>
+        <td class="code"><code>        out.push_str(&quot;(no sessions in window yet)\n&quot;);</code></td>
+      </tr>
+    
+      <tr id="L355" class="covered">
+        <td class="number"><a href="#L355">355</a></td>
+        <td class="count">2</td>
+        <td class="code"><code>        return out;</code></td>
+      </tr>
+    
+      <tr id="L356" class="covered">
+        <td class="number"><a href="#L356">356</a></td>
+        <td class="count">9</td>
+        <td class="code"><code>    }</code></td>
+      </tr>
+    
+      <tr id="L357" class="covered">
+        <td class="number"><a href="#L357">357</a></td>
+        <td class="count">9</td>
+        <td class="code"><code>    for row in rows {</code></td>
+      </tr>
+    
+      <tr id="L358" class="covered">
+        <td class="number"><a href="#L358">358</a></td>
+        <td class="count">2008</td>
+        <td class="code"><code>        let (_, started_fmt) = format_timestamp_pair(row.started, display_offset);</code></td>
+      </tr>
+    
+      <tr id="L359" class="covered">
+        <td class="number"><a href="#L359">359</a></td>
+        <td class="count">2008</td>
+        <td class="code"><code>        let (_, updated_fmt) = format_timestamp_pair(row.updated, display_offset);</code></td>
+      </tr>
+    
+      <tr id="L360" class="covered">
+        <td class="number"><a href="#L360">360</a></td>
+        <td class="count">2008</td>
+        <td class="code"><code>        let short_id: String = row.key.id.chars().take(SHORT_ID_CHARS).collect();</code></td>
+      </tr>
+    
+      <tr id="L361" class="covered">
+        <td class="number"><a href="#L361">361</a></td>
+        <td class="count">2008</td>
+        <td class="code"><code>        let kids = if row.kids &gt; 0 {</code></td>
+      </tr>
+    
+      <tr id="L362" class="missed">
+        <td class="number"><a href="#L362">362</a></td>
+        <td class="count">0</td>
+        <td class="code"><code>            format!(&quot;+{}&quot;, row.kids)</code></td>
+      </tr>
+    
+      <tr id="L363" class="plain">
+        <td class="number"><a href="#L363">363</a></td>
+        <td class="count"></td>
+        <td class="code"><code>        } else {</code></td>
+      </tr>
+    
+      <tr id="L364" class="covered">
+        <td class="number"><a href="#L364">364</a></td>
+        <td class="count">2008</td>
+        <td class="code"><code>            &quot;0&quot;.into()</code></td>
+      </tr>
+    
+      <tr id="L365" class="plain">
+        <td class="number"><a href="#L365">365</a></td>
+        <td class="count"></td>
+        <td class="code"><code>        };</code></td>
+      </tr>
+    
+      <tr id="L366" class="covered">
+        <td class="number"><a href="#L366">366</a></td>
+        <td class="count">2008</td>
+        <td class="code"><code>        let pct = if show_pct {</code></td>
+      </tr>
+    
+      <tr id="L367" class="covered">
+        <td class="number"><a href="#L367">367</a></td>
+        <td class="count">4</td>
+        <td class="code"><code>            format!(&quot; | {:&gt;5.1}%&quot;, row.share_pct)</code></td>
+      </tr>
+    
+      <tr id="L368" class="plain">
+        <td class="number"><a href="#L368">368</a></td>
+        <td class="count"></td>
+        <td class="code"><code>        } else {</code></td>
+      </tr>
+    
+      <tr id="L369" class="covered">
+        <td class="number"><a href="#L369">369</a></td>
+        <td class="count">2004</td>
+        <td class="code"><code>            String::new()</code></td>
+      </tr>
+    
+      <tr id="L370" class="plain">
+        <td class="number"><a href="#L370">370</a></td>
+        <td class="count"></td>
+        <td class="code"><code>        };</code></td>
+      </tr>
+    
+      <tr id="L371" class="covered">
+        <td class="number"><a href="#L371">371</a></td>
+        <td class="count">2008</td>
+        <td class="code"><code>        let cache = row</code></td>
+      </tr>
+    
+      <tr id="L372" class="covered">
+        <td class="number"><a href="#L372">372</a></td>
+        <td class="count">2008</td>
+        <td class="code"><code>            .cache_pct()</code></td>
+      </tr>
+    
+      <tr id="L373" class="covered">
+        <td class="number"><a href="#L373">373</a></td>
+        <td class="count">2007</td>
+        <td class="code"><code>            .map_or_else(|| &quot;-&quot;.into(), |p| format!(&quot;{p:.0}%&quot;));</code></td>
+      </tr>
+    
+      <tr id="L374" class="covered">
+        <td class="number"><a href="#L374">374</a></td>
+        <td class="count">2008</td>
+        <td class="code"><code>        let _ = writeln!(</code></td>
+      </tr>
+    
+      <tr id="L375" class="covered">
+        <td class="number"><a href="#L375">375</a></td>
+        <td class="count">2008</td>
+        <td class="code"><code>            out,</code></td>
+      </tr>
+    
+      <tr id="L376" class="covered">
+        <td class="number"><a href="#L376">376</a></td>
+        <td class="count">2008</td>
+        <td class="code"><code>            &quot;{:&lt;11} | {:&lt;8} | {:&lt;11} | {:&lt;11} | {:&gt;6} | {:&gt;7} | {:&gt;7} | {:&gt;7}{pct} | \</code></td>
+      </tr>
+    
+      <tr id="L377" class="plain">
+        <td class="number"><a href="#L377">377</a></td>
+        <td class="count"></td>
+        <td class="code"><code>             {:&gt;4} | {:&gt;7} | {:&gt;8} | {:&gt;7} | {:&gt;6} | {}&quot;,</code></td>
+      </tr>
+    
+      <tr id="L378" class="covered">
+        <td class="number"><a href="#L378">378</a></td>
+        <td class="count">2008</td>
+        <td class="code"><code>            agent_name(row.key.agent),</code></td>
+      </tr>
+    
+      <tr id="L379" class="covered">
+        <td class="number"><a href="#L379">379</a></td>
+        <td class="count">2008</td>
+        <td class="code"><code>            short_id,</code></td>
+      </tr>
+    
+      <tr id="L380" class="covered">
+        <td class="number"><a href="#L380">380</a></td>
+        <td class="count">2008</td>
+        <td class="code"><code>            started_fmt,</code></td>
+      </tr>
+    
+      <tr id="L381" class="covered">
+        <td class="number"><a href="#L381">381</a></td>
+        <td class="count">2008</td>
+        <td class="code"><code>            updated_fmt,</code></td>
+      </tr>
+    
+      <tr id="L382" class="covered">
+        <td class="number"><a href="#L382">382</a></td>
+        <td class="count">2008</td>
+        <td class="code"><code>            fmt_duration(row.duration_seconds()),</code></td>
+      </tr>
+    
+      <tr id="L383" class="covered">
+        <td class="number"><a href="#L383">383</a></td>
+        <td class="count">2008</td>
+        <td class="code"><code>            fmt_usd(row.total_cost()),</code></td>
+      </tr>
+    
+      <tr id="L384" class="covered">
+        <td class="number"><a href="#L384">384</a></td>
+        <td class="count">2008</td>
+        <td class="code"><code>            fmt_usd(row.main_cost()),</code></td>
+      </tr>
+    
+      <tr id="L385" class="covered">
+        <td class="number"><a href="#L385">385</a></td>
+        <td class="count">2008</td>
+        <td class="code"><code>            fmt_usd(row.child_cost()),</code></td>
+      </tr>
+    
+      <tr id="L386" class="covered">
+        <td class="number"><a href="#L386">386</a></td>
+        <td class="count">2008</td>
+        <td class="code"><code>            kids,</code></td>
+      </tr>
+    
+      <tr id="L387" class="covered">
+        <td class="number"><a href="#L387">387</a></td>
+        <td class="count">2008</td>
+        <td class="code"><code>            fmt_tokens(row.input_tokens),</code></td>
+      </tr>
+    
+      <tr id="L388" class="covered">
+        <td class="number"><a href="#L388">388</a></td>
+        <td class="count">2008</td>
+        <td class="code"><code>            fmt_tokens(row.cache_tokens),</code></td>
+      </tr>
+    
+      <tr id="L389" class="covered">
+        <td class="number"><a href="#L389">389</a></td>
+        <td class="count">2008</td>
+        <td class="code"><code>            fmt_tokens(row.output_tokens),</code></td>
+      </tr>
+    
+      <tr id="L390" class="covered">
+        <td class="number"><a href="#L390">390</a></td>
+        <td class="count">2008</td>
+        <td class="code"><code>            cache,</code></td>
+      </tr>
+    
+      <tr id="L391" class="covered">
+        <td class="number"><a href="#L391">391</a></td>
+        <td class="count">2008</td>
+        <td class="code"><code>            sanitize_pretty_title(&amp;row.title),</code></td>
+      </tr>
+    
+      <tr id="L392" class="plain">
+        <td class="number"><a href="#L392">392</a></td>
+        <td class="count"></td>
+        <td class="code"><code>        );</code></td>
+      </tr>
+    
+      <tr id="L393" class="covered">
+        <td class="number"><a href="#L393">393</a></td>
+        <td class="count">2008</td>
+        <td class="code"><code>        after_row(&amp;mut out, row);</code></td>
+      </tr>
+    
+      <tr id="L394" class="plain">
+        <td class="number"><a href="#L394">394</a></td>
+        <td class="count"></td>
+        <td class="code"><code>    }</code></td>
+      </tr>
+    
+      <tr id="L395" class="covered">
+        <td class="number"><a href="#L395">395</a></td>
+        <td class="count">9</td>
+        <td class="code"><code>    out</code></td>
+      </tr>
+    
+      <tr id="L396" class="covered">
+        <td class="number"><a href="#L396">396</a></td>
+        <td class="count">11</td>
+        <td class="code"><code>}</code></td>
+      </tr>
+    
+      <tr id="L397" class="plain">
+        <td class="number"><a href="#L397">397</a></td>
+        <td class="count"></td>
+        <td class="code"><code></code></td>
+      </tr>
+    
+      <tr id="L398" class="covered">
+        <td class="number"><a href="#L398">398</a></td>
+        <td class="count">31</td>
+        <td class="code"><code>fn csv_escape(field: &amp;str) -&gt; String {</code></td>
+      </tr>
+    
+      <tr id="L399" class="covered">
+        <td class="number"><a href="#L399">399</a></td>
+        <td class="count">31</td>
+        <td class="code"><code>    if field.contains([',', '&quot;', '\n', '\r']) {</code></td>
+      </tr>
+    
+      <tr id="L400" class="covered">
+        <td class="number"><a href="#L400">400</a></td>
+        <td class="count">3</td>
+        <td class="code"><code>        format!(&quot;\&quot;{}\&quot;&quot;, field.replace('&quot;', &quot;\&quot;\&quot;&quot;))</code></td>
+      </tr>
+    
+      <tr id="L401" class="plain">
+        <td class="number"><a href="#L401">401</a></td>
+        <td class="count"></td>
+        <td class="code"><code>    } else {</code></td>
+      </tr>
+    
+      <tr id="L402" class="covered">
+        <td class="number"><a href="#L402">402</a></td>
+        <td class="count">28</td>
+        <td class="code"><code>        field.to_string()</code></td>
+      </tr>
+    
+      <tr id="L403" class="plain">
+        <td class="number"><a href="#L403">403</a></td>
+        <td class="count"></td>
+        <td class="code"><code>    }</code></td>
+      </tr>
+    
+      <tr id="L404" class="covered">
+        <td class="number"><a href="#L404">404</a></td>
+        <td class="count">31</td>
+        <td class="code"><code>}</code></td>
+      </tr>
+    
+      <tr id="L405" class="plain">
+        <td class="number"><a href="#L405">405</a></td>
+        <td class="count"></td>
+        <td class="code"><code></code></td>
+      </tr>
+    
+      <tr id="L406" class="covered">
+        <td class="number"><a href="#L406">406</a></td>
+        <td class="count">2011</td>
+        <td class="code"><code>fn sanitize_pretty_title(title: &amp;str) -&gt; String {</code></td>
+      </tr>
+    
+      <tr id="L407" class="covered">
+        <td class="number"><a href="#L407">407</a></td>
+        <td class="count">2011</td>
+        <td class="code"><code>    let mut out = String::with_capacity(title.len());</code></td>
+      </tr>
+    
+      <tr id="L408" class="covered">
+        <td class="number"><a href="#L408">408</a></td>
+        <td class="count">2011</td>
+        <td class="code"><code>    let mut chars = title.chars().peekable();</code></td>
+      </tr>
+    
+      <tr id="L409" class="covered">
+        <td class="number"><a href="#L409">409</a></td>
+        <td class="count">22.1k</td>
+        <td class="code"><code>    while let Some(ch) = chars.next() {</code></td>
+      </tr>
+    
+      <tr id="L410" class="covered">
+        <td class="number"><a href="#L410">410</a></td>
+        <td class="count">20.1k</td>
+        <td class="code"><code>        if ch == '\x1b' {</code></td>
+      </tr>
+    
+      <tr id="L411" class="covered">
+        <td class="number"><a href="#L411">411</a></td>
+        <td class="count">8</td>
+        <td class="code"><code>            skip_esc_sequence(&amp;mut chars);</code></td>
+      </tr>
+    
+      <tr id="L412" class="covered">
+        <td class="number"><a href="#L412">412</a></td>
+        <td class="count">20.1k</td>
+        <td class="code"><code>        } else if matches!(ch, '\n' | '\r' | '\t') {</code></td>
+      </tr>
+    
+      <tr id="L413" class="covered">
+        <td class="number"><a href="#L413">413</a></td>
+        <td class="count">4</td>
+        <td class="code"><code>            out.push(' ');</code></td>
+      </tr>
+    
+      <tr id="L414" class="covered">
+        <td class="number"><a href="#L414">414</a></td>
+        <td class="count">20.1k</td>
+        <td class="code"><code>        } else if matches!(ch, '\x00'..='\x1f' | '\x7f' | '\u{80}'..='\u{9f}') {</code></td>
+      </tr>
+    
+      <tr id="L415" class="covered">
+        <td class="number"><a href="#L415">415</a></td>
+        <td class="count">3</td>
+        <td class="code"><code>            // Strip terminal control characters that could corrupt pretty-table output.</code></td>
+      </tr>
+    
+      <tr id="L416" class="covered">
+        <td class="number"><a href="#L416">416</a></td>
+        <td class="count">3</td>
+        <td class="code"><code>        } else {</code></td>
+      </tr>
+    
+      <tr id="L417" class="covered">
+        <td class="number"><a href="#L417">417</a></td>
+        <td class="count">20.1k</td>
+        <td class="code"><code>            out.push(ch);</code></td>
+      </tr>
+    
+      <tr id="L418" class="plain">
+        <td class="number"><a href="#L418">418</a></td>
+        <td class="count"></td>
+        <td class="code"><code>        }</code></td>
+      </tr>
+    
+      <tr id="L419" class="plain">
+        <td class="number"><a href="#L419">419</a></td>
+        <td class="count"></td>
+        <td class="code"><code>    }</code></td>
+      </tr>
+    
+      <tr id="L420" class="covered">
+        <td class="number"><a href="#L420">420</a></td>
+        <td class="count">2011</td>
+        <td class="code"><code>    out</code></td>
+      </tr>
+    
+      <tr id="L421" class="covered">
+        <td class="number"><a href="#L421">421</a></td>
+        <td class="count">2011</td>
+        <td class="code"><code>}</code></td>
+      </tr>
+    
+      <tr id="L422" class="plain">
+        <td class="number"><a href="#L422">422</a></td>
+        <td class="count"></td>
+        <td class="code"><code></code></td>
+      </tr>
+    
+      <tr id="L423" class="covered">
+        <td class="number"><a href="#L423">423</a></td>
+        <td class="count">8</td>
+        <td class="code"><code>fn skip_esc_sequence(chars: &amp;mut std::iter::Peekable&lt;std::str::Chars&lt;'_&gt;&gt;) {</code></td>
+      </tr>
+    
+      <tr id="L424" class="covered">
+        <td class="number"><a href="#L424">424</a></td>
+        <td class="count">8</td>
+        <td class="code"><code>    match chars.peek().copied() {</code></td>
+      </tr>
+    
+      <tr id="L425" class="plain">
+        <td class="number"><a href="#L425">425</a></td>
+        <td class="count"></td>
+        <td class="code"><code>        Some('[') =&gt; {</code></td>
+      </tr>
+    
+      <tr id="L426" class="covered">
+        <td class="number"><a href="#L426">426</a></td>
+        <td class="count">6</td>
+        <td class="code"><code>            chars.next();</code></td>
+      </tr>
+    
+      <tr id="L427" class="covered">
+        <td class="number"><a href="#L427">427</a></td>
+        <td class="count">16</td>
+        <td class="code"><code>            chars.by_ref().find(|ch| ('@'..='~').contains(ch));</code></td>
+      </tr>
+    
+      <tr id="L428" class="plain">
+        <td class="number"><a href="#L428">428</a></td>
+        <td class="count"></td>
+        <td class="code"><code>        }</code></td>
+      </tr>
+    
+      <tr id="L429" class="plain">
+        <td class="number"><a href="#L429">429</a></td>
+        <td class="count"></td>
+        <td class="code"><code>        Some(']') =&gt; {</code></td>
+      </tr>
+    
+      <tr id="L430" class="covered">
+        <td class="number"><a href="#L430">430</a></td>
+        <td class="count">2</td>
+        <td class="code"><code>            chars.next();</code></td>
+      </tr>
+    
+      <tr id="L431" class="covered">
+        <td class="number"><a href="#L431">431</a></td>
+        <td class="count">17</td>
+        <td class="code"><code>            while let Some(ch) = chars.next() {</code></td>
+      </tr>
+    
+      <tr id="L432" class="partly">
+        <td class="number"><a href="#L432">432</a></td>
+        <td class="count">17</td>
+        <td class="code"><code>                if ch == '\x07' || (ch == '\x1b' &amp;&amp; <span class="unrun">chars.next_if_eq(&amp;'\\').is_some()</span>) {</code></td>
+      </tr>
+    
+      <tr id="L433" class="covered">
+        <td class="number"><a href="#L433">433</a></td>
+        <td class="count">2</td>
+        <td class="code"><code>                    break;</code></td>
+      </tr>
+    
+      <tr id="L434" class="covered">
+        <td class="number"><a href="#L434">434</a></td>
+        <td class="count">15</td>
+        <td class="code"><code>                }</code></td>
+      </tr>
+    
+      <tr id="L435" class="plain">
+        <td class="number"><a href="#L435">435</a></td>
+        <td class="count"></td>
+        <td class="code"><code>            }</code></td>
+      </tr>
+    
+      <tr id="L436" class="plain">
+        <td class="number"><a href="#L436">436</a></td>
+        <td class="count"></td>
+        <td class="code"><code>        }</code></td>
+      </tr>
+    
+      <tr id="L437" class="plain">
+        <td class="number"><a href="#L437">437</a></td>
+        <td class="count"></td>
+        <td class="code"><code>        Some('\x20'..='\x2f') =&gt; {</code></td>
+      </tr>
+    
+      <tr id="L438" class="missed">
+        <td class="number"><a href="#L438">438</a></td>
+        <td class="count">0</td>
+        <td class="code"><code>            while chars.next_if(|c| ('\x20'..='\x2f').contains(c)).is_some() {}</code></td>
+      </tr>
+    
+      <tr id="L439" class="missed">
+        <td class="number"><a href="#L439">439</a></td>
+        <td class="count">0</td>
+        <td class="code"><code>            chars.next_if(|c| ('\x30'..='\x7e').contains(c));</code></td>
+      </tr>
+    
+      <tr id="L440" class="plain">
+        <td class="number"><a href="#L440">440</a></td>
+        <td class="count"></td>
+        <td class="code"><code>        }</code></td>
+      </tr>
+    
+      <tr id="L441" class="plain">
+        <td class="number"><a href="#L441">441</a></td>
+        <td class="count"></td>
+        <td class="code"><code>        Some('\x40'..='\x7e') =&gt; {</code></td>
+      </tr>
+    
+      <tr id="L442" class="missed">
+        <td class="number"><a href="#L442">442</a></td>
+        <td class="count">0</td>
+        <td class="code"><code>            chars.next();</code></td>
+      </tr>
+    
+      <tr id="L443" class="plain">
+        <td class="number"><a href="#L443">443</a></td>
+        <td class="count"></td>
+        <td class="code"><code>        }</code></td>
+      </tr>
+    
+      <tr id="L444" class="missed">
+        <td class="number"><a href="#L444">444</a></td>
+        <td class="count">0</td>
+        <td class="code"><code>        _ =&gt; {}</code></td>
+      </tr>
+    
+      <tr id="L445" class="plain">
+        <td class="number"><a href="#L445">445</a></td>
+        <td class="count"></td>
+        <td class="code"><code>    }</code></td>
+      </tr>
+    
+      <tr id="L446" class="covered">
+        <td class="number"><a href="#L446">446</a></td>
+        <td class="count">8</td>
+        <td class="code"><code>}</code></td>
+      </tr>
+    
+      <tr id="L447" class="plain">
+        <td class="number"><a href="#L447">447</a></td>
+        <td class="count"></td>
+        <td class="code"><code></code></td>
+      </tr>
+    
+      <tr id="L448" class="covered">
+        <td class="number"><a href="#L448">448</a></td>
+        <td class="count">2081</td>
+        <td class="code"><code>fn agent_name(agent: Agent) -&gt; &amp;'static str {</code></td>
+      </tr>
+    
+      <tr id="L449" class="covered">
+        <td class="number"><a href="#L449">449</a></td>
+        <td class="count">2081</td>
+        <td class="code"><code>    match agent {</code></td>
+      </tr>
+    
+      <tr id="L450" class="covered">
+        <td class="number"><a href="#L450">450</a></td>
+        <td class="count">2061</td>
+        <td class="code"><code>        Agent::Claude =&gt; &quot;claude&quot;,</code></td>
+      </tr>
+    
+      <tr id="L451" class="covered">
+        <td class="number"><a href="#L451">451</a></td>
+        <td class="count">13</td>
+        <td class="code"><code>        Agent::Codex =&gt; &quot;codex&quot;,</code></td>
+      </tr>
+    
+      <tr id="L452" class="covered">
+        <td class="number"><a href="#L452">452</a></td>
+        <td class="count">7</td>
+        <td class="code"><code>        Agent::Antigravity =&gt; &quot;antigravity&quot;,</code></td>
+      </tr>
+    
+      <tr id="L453" class="plain">
+        <td class="number"><a href="#L453">453</a></td>
+        <td class="count"></td>
+        <td class="code"><code>    }</code></td>
+      </tr>
+    
+      <tr id="L454" class="covered">
+        <td class="number"><a href="#L454">454</a></td>
+        <td class="count">2081</td>
+        <td class="code"><code>}</code></td>
+      </tr>
+    
+      <tr id="L455" class="plain">
+        <td class="number"><a href="#L455">455</a></td>
+        <td class="count"></td>
+        <td class="code"><code></code></td>
+      </tr>
+    
+      <tr id="L456" class="covered">
+        <td class="number"><a href="#L456">456</a></td>
+        <td class="count">6249</td>
+        <td class="code"><code>fn round_cost(value: f64) -&gt; f64 {</code></td>
+      </tr>
+    
+      <tr id="L457" class="covered">
+        <td class="number"><a href="#L457">457</a></td>
+        <td class="count">6249</td>
+        <td class="code"><code>    let rounded = (value * COST_ROUND_FACTOR).round() / COST_ROUND_FACTOR;</code></td>
+      </tr>
+    
+      <tr id="L458" class="covered">
+        <td class="number"><a href="#L458">458</a></td>
+        <td class="count">6249</td>
+        <td class="code"><code>    if rounded == 0.0 { 0.0 } else { rounded }</code></td>
+      </tr>
+    
+      <tr id="L459" class="covered">
+        <td class="number"><a href="#L459">459</a></td>
+        <td class="count">6249</td>
+        <td class="code"><code>}</code></td>
+      </tr>
+    
+      <tr id="L460" class="plain">
+        <td class="number"><a href="#L460">460</a></td>
+        <td class="count"></td>
+        <td class="code"><code></code></td>
+      </tr>
+    
+      <tr id="L461" class="covered">
+        <td class="number"><a href="#L461">461</a></td>
+        <td class="count">4162</td>
+        <td class="code"><code>fn format_timestamp_pair(</code></td>
+      </tr>
+    
+      <tr id="L462" class="covered">
+        <td class="number"><a href="#L462">462</a></td>
+        <td class="count">4162</td>
+        <td class="code"><code>    ts: Option&lt;Timestamp&gt;,</code></td>
+      </tr>
+    
+      <tr id="L463" class="covered">
+        <td class="number"><a href="#L463">463</a></td>
+        <td class="count">4162</td>
+        <td class="code"><code>    display_offset: Option&lt;FixedOffset&gt;,</code></td>
+      </tr>
+    
+      <tr id="L464" class="covered">
+        <td class="number"><a href="#L464">464</a></td>
+        <td class="count">4162</td>
+        <td class="code"><code>) -&gt; (String, String) {</code></td>
+      </tr>
+    
+      <tr id="L465" class="covered">
+        <td class="number"><a href="#L465">465</a></td>
+        <td class="count">4162</td>
+        <td class="code"><code>    let Some(ts) = ts else {</code></td>
+      </tr>
+    
+      <tr id="L466" class="covered">
+        <td class="number"><a href="#L466">466</a></td>
+        <td class="count">4050</td>
+        <td class="code"><code>        return (String::new(), &quot;-&quot;.into());</code></td>
+      </tr>
+    
+      <tr id="L467" class="plain">
+        <td class="number"><a href="#L467">467</a></td>
+        <td class="count"></td>
+        <td class="code"><code>    };</code></td>
+      </tr>
+    
+      <tr id="L468" class="covered">
+        <td class="number"><a href="#L468">468</a></td>
+        <td class="count">112</td>
+        <td class="code"><code>    let shifted = match display_offset {</code></td>
+      </tr>
+    
+      <tr id="L469" class="covered">
+        <td class="number"><a href="#L469">469</a></td>
+        <td class="count">108</td>
+        <td class="code"><code>        Some(offset) =&gt; ts.with_timezone(&amp;offset),</code></td>
+      </tr>
+    
+      <tr id="L470" class="covered">
+        <td class="number"><a href="#L470">470</a></td>
+        <td class="count">4</td>
+        <td class="code"><code>        None =&gt; ts,</code></td>
+      </tr>
+    
+      <tr id="L471" class="plain">
+        <td class="number"><a href="#L471">471</a></td>
+        <td class="count"></td>
+        <td class="code"><code>    };</code></td>
+      </tr>
+    
+      <tr id="L472" class="covered">
+        <td class="number"><a href="#L472">472</a></td>
+        <td class="count">112</td>
+        <td class="code"><code>    let format = if shifted.timestamp_subsec_micros() == 0 {</code></td>
+      </tr>
+    
+      <tr id="L473" class="covered">
+        <td class="number"><a href="#L473">473</a></td>
+        <td class="count">103</td>
+        <td class="code"><code>        SecondsFormat::Secs</code></td>
+      </tr>
+    
+      <tr id="L474" class="plain">
+        <td class="number"><a href="#L474">474</a></td>
+        <td class="count"></td>
+        <td class="code"><code>    } else {</code></td>
+      </tr>
+    
+      <tr id="L475" class="covered">
+        <td class="number"><a href="#L475">475</a></td>
+        <td class="count">9</td>
+        <td class="code"><code>        SecondsFormat::Micros</code></td>
+      </tr>
+    
+      <tr id="L476" class="plain">
+        <td class="number"><a href="#L476">476</a></td>
+        <td class="count"></td>
+        <td class="code"><code>    };</code></td>
+      </tr>
+    
+      <tr id="L477" class="covered">
+        <td class="number"><a href="#L477">477</a></td>
+        <td class="count">112</td>
+        <td class="code"><code>    let iso = shifted.to_rfc3339_opts(format, false);</code></td>
+      </tr>
+    
+      <tr id="L478" class="covered">
+        <td class="number"><a href="#L478">478</a></td>
+        <td class="count">112</td>
+        <td class="code"><code>    let fmt = shifted.format(&quot;%m-%d %H:%M&quot;).to_string();</code></td>
+      </tr>
+    
+      <tr id="L479" class="covered">
+        <td class="number"><a href="#L479">479</a></td>
+        <td class="count">112</td>
+        <td class="code"><code>    (iso, fmt)</code></td>
+      </tr>
+    
+      <tr id="L480" class="covered">
+        <td class="number"><a href="#L480">480</a></td>
+        <td class="count">4162</td>
+        <td class="code"><code>}</code></td>
+      </tr>
+    
+  </tbody>
+</table>
+      </main>
+      <footer class="page-footer">
+        <p>
+<svg class="covane-logo covane-logo-tight" aria-hidden="true" viewBox="0 0 64 64" width="64" height="64">
+  <rect x="4" y="4" width="8" height="56" fill="#263A4B" />
+  <rect x="4" y="4" width="8" height="26" class="logo-accent" fill="#76B1E3" />
+  <rect x="4" y="50" width="8" height="10" class="logo-accent" fill="#76B1E3" />
+  <rect x="18" y="4" width="42" height="10" class="logo-bars" fill="#E5ECF3" />
+  <rect x="26" y="19.3" width="26" height="10" class="logo-bars" fill="#E5ECF3" />
+  <rect x="26" y="34.7" width="18" height="10" class="logo-bars" fill="#E5ECF3" />
+  <rect x="18" y="50" width="34" height="10" class="logo-bars" fill="#E5ECF3" />
+</svg><span>Generated by <a href="https://covane.edudar.dev">covane</a></span></p>
+      </footer>
+    </div>
+    
+      <nav class="minimap" aria-label="Missed lines">
+  
+    <a class="mark partly" href="#L137" aria-label="Jump to line 137" style="top: 28.33%; height: 0.21%"></a>
+  
+    <a class="mark partly" href="#L145" aria-label="Jump to line 145" style="top: 30.00%; height: 0.21%"></a>
+  
+    <a class="mark partly" href="#L226" aria-label="Jump to line 226" style="top: 46.88%; height: 0.21%"></a>
+  
+    <a class="mark missed" href="#L362" aria-label="Jump to line 362" style="top: 75.21%; height: 0.21%"></a>
+  
+    <a class="mark partly" href="#L432" aria-label="Jump to line 432" style="top: 89.79%; height: 0.21%"></a>
+  
+    <a class="mark missed" href="#L438" aria-label="Jump to line 438" style="top: 91.04%; height: 0.42%"></a>
+  
+    <a class="mark missed" href="#L442" aria-label="Jump to line 442" style="top: 91.88%; height: 0.21%"></a>
+  
+    <a class="mark missed" href="#L444" aria-label="Jump to line 444" style="top: 92.29%; height: 0.21%"></a>
+  
+</nav>
+    
+    
+      <script>(() => {
+  const format = new Intl.DateTimeFormat(undefined, { dateStyle: "short", timeStyle: "short" });
+  for (const time of document.querySelectorAll("time[datetime]")) {
+    time.textContent = format.format(new Date(time.dateTime));
+  }
+})();</script>
+    
+    
+      <script>(() => {
+  // Where a row lands below the top of the window: the stylesheet's token, in pixels.
+  const topMargin = parseFloat(
+    getComputedStyle(document.documentElement).getPropertyValue("--source-top-margin"));
+  // Rows within this many pixels of the landing spot count as being on it.
+  const tolerance = 2;
+  if (location.hash) document.querySelector(location.hash)?.scrollIntoView();
+  const isMiss = row => row && (row.classList.contains("missed") || row.classList.contains("partly"));
+  // A gap is a run of missed or partly covered lines; its first row stands for it.
+  const gaps = [...document.querySelectorAll("tr.missed, tr.partly")]
+    .filter(row => !isMiss(row.previousElementSibling));
+  const count = document.querySelector(".gap-count");
+  const buttons = [...document.querySelectorAll("button[data-gap]")];
+  const top = row => row.getBoundingClientRect().top;
+  // "Next" means below the spot where rows land, so pressing n again moves on
+  // instead of finding the same row.
+  const find = direction => direction === "next"
+    ? gaps.find(row => top(row) > topMargin + tolerance)
+    : gaps.findLast(row => top(row) < topMargin - tolerance);
+  const jumpTo = row => {
+    window.scrollBy(0, top(row) - topMargin);
+    history.replaceState(null, "", "#" + row.id);
+    update();
+  };
+  const update = () => {
+    const position = gaps.filter(row => top(row) <= topMargin + tolerance).length;
+    if (count && gaps.length > 0) {
+      count.textContent = position > 0
+        ? `Gap ${position} of ${gaps.length}`
+        : `${gaps.length} ${gaps.length === 1 ? "gap" : "gaps"}`;
+    }
+    for (const button of buttons) button.disabled = !find(button.dataset.gap);
+  };
+  for (const button of buttons) {
+    button.hidden = false;
+    button.addEventListener("click", () => {
+      const row = find(button.dataset.gap);
+      if (row) jumpTo(row);
+    });
+  }
+  document.addEventListener("keydown", event => {
+    const key = event.key.toLowerCase();
+    if (event.metaKey || event.ctrlKey || event.altKey || (key !== "n" && key !== "p")) return;
+    const row = find(key === "n" ? "next" : "previous");
+    if (!row) return;
+    event.preventDefault();
+    jumpTo(row);
+  });
+  let isUpdateQueued = false;
+  window.addEventListener("scroll", () => {
+    if (isUpdateQueued) return;
+    isUpdateQueued = true;
+    requestAnimationFrame(() => { isUpdateQueued = false; update(); });
+  }, { passive: true });
+  update();
+})();</script>
+    
+  </body>
+</html>

@@ -1,0 +1,722 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>providers.rs · Coverage · 7cf61f6 · CI: upgrade Covane to v0.12.0 · agburn</title>
+    
+    <link rel="stylesheet" href="../report.css">
+  </head>
+  <body class="source-page has-gaps">
+    <div class="page">
+      <header class="page-header">
+        
+          <div class="identity">
+  
+  
+<svg class="covane-logo" aria-hidden="true" viewBox="0 0 64 64" width="64" height="64">
+  <rect width="64" height="64" rx="10" fill="#193043" />
+  <rect x="12" y="0" width="6" height="64" fill="#304556" />
+  <rect x="12" y="10" width="6" height="20" fill="#7DB1DD" />
+  <rect x="12" y="46" width="6" height="8" fill="#7DB1DD" />
+  <rect x="22" y="10" width="30" height="8" fill="#E6ECF1" />
+  <rect x="28" y="22" width="18" height="8" fill="#E6ECF1" />
+  <rect x="28" y="34" width="12" height="8" fill="#E6ECF1" />
+  <rect x="22" y="46" width="24" height="8" fill="#E6ECF1" />
+</svg>
+  <h1 class="site-title">agburn</h1>
+  <span class="subtitle">Test &amp; coverage report</span>
+</div>
+<nav class="tabs" aria-label="Report">
+  <a href="../index.html" aria-current="page"><svg class="tab-icon" viewBox="0 0 16 16" aria-hidden="true"><path d="M8 2a6 6 0 1 0 6 6H8Z M10.5 1.8a5 5 0 0 1 3.7 3.7h-3.7Z"/></svg><span class="tab-label">Coverage</span></a><a href="../tests.html"><svg class="tab-icon" viewBox="0 0 16 16" aria-hidden="true"><path d="M2 8a6 6 0 1 0 12 0a6 6 0 1 0-12 0Z M5.3 8.2l1.9 1.9 3.6-3.9"/></svg><span class="tab-label">Tests</span></a><a href="../../index.html"><svg class="tab-icon" viewBox="0 0 16 16" aria-hidden="true"><path d="M2.5 8a5.5 5.5 0 1 0 1.8-4.1 M2.5 2v2.5H5 M8 5v3.2l2.2 1.4"/></svg><span class="tab-label">History</span></a>
+</nav>
+        
+      </header>
+      
+        <script>// Keeps the name and tabs on one line: the subtitle gives way first, then a long
+// name wraps between its words, and only then do icons replace the tab words.
+// Measured here because it depends on the project's name and on which tabs there are.
+(() => {
+  const header = document.querySelector(".page-header");
+  const title = header.querySelector(".site-title");
+  const overflows = () =>
+    header.scrollWidth > header.clientWidth || title.scrollWidth > title.clientWidth;
+  const fit = () => {
+    for (const level of ["full", "compact", "wrapped", "icons"]) {
+      header.dataset.fit = level;
+      if (!overflows()) break;
+    }
+  };
+  addEventListener("resize", fit);
+  addEventListener("pageshow", fit);
+  fit();
+})();</script>
+      
+      
+        
+  <div class="byline">
+    <span class="revision">7cf61f6</span>
+    <span class="subject">CI: upgrade Covane to v0.12.0</span>
+    <time class="stamp" datetime="2026-12-26T00:03:21Z">26 Dec 2026 · 00:03 UTC</time>
+  </div>
+
+      
+      
+        <div class="file-heading">
+          
+<div class="file-head">
+  <a class="back" href="../index.html">&larr; All files</a>
+  <h2 class="path"><span class="file">providers.rs</span></h2>
+</div>
+<section class="file-totals" aria-label="File coverage">
+  <div class="total">
+    <h3>Lines</h3>
+    <p class="value percent low">66.7%</p>
+    <p class="detail">36 of 54 lines · 18 missed · 0 partly covered</p>
+  </div>
+  
+    <div class="total">
+      <h3>Regions</h3>
+      <p class="value percent low">66.7%</p>
+      <p class="detail">36 of 54 regions · 18 missed</p>
+    </div>
+  
+</section>
+        </div>
+      
+      
+        <div class="gap-bar" role="group" aria-label="Gaps in this file">
+  <p class="gap-count">6 gaps</p>
+  
+    <button type="button" class="gap-button" data-gap="previous" aria-keyshortcuts="p" hidden>Previous <kbd>P</kbd></button>
+    <button type="button" class="gap-button" data-gap="next" aria-keyshortcuts="n" hidden>Next <kbd>N</kbd></button>
+  
+</div>
+      
+      <main>
+        <table class="source" style="--line-digits: 2">
+  <tbody>
+    
+      <tr id="L1" class="plain">
+        <td class="number"><a href="#L1">1</a></td>
+        <td class="count"></td>
+        <td class="code"><code>pub mod antigravity;</code></td>
+      </tr>
+    
+      <tr id="L2" class="plain">
+        <td class="number"><a href="#L2">2</a></td>
+        <td class="count"></td>
+        <td class="code"><code>pub mod claude;</code></td>
+      </tr>
+    
+      <tr id="L3" class="plain">
+        <td class="number"><a href="#L3">3</a></td>
+        <td class="count"></td>
+        <td class="code"><code>pub mod codex;</code></td>
+      </tr>
+    
+      <tr id="L4" class="plain">
+        <td class="number"><a href="#L4">4</a></td>
+        <td class="count"></td>
+        <td class="code"><code></code></td>
+      </tr>
+    
+      <tr id="L5" class="plain">
+        <td class="number"><a href="#L5">5</a></td>
+        <td class="count"></td>
+        <td class="code"><code>use std::fs;</code></td>
+      </tr>
+    
+      <tr id="L6" class="plain">
+        <td class="number"><a href="#L6">6</a></td>
+        <td class="count"></td>
+        <td class="code"><code>use std::path::{Path, PathBuf};</code></td>
+      </tr>
+    
+      <tr id="L7" class="plain">
+        <td class="number"><a href="#L7">7</a></td>
+        <td class="count"></td>
+        <td class="code"><code></code></td>
+      </tr>
+    
+      <tr id="L8" class="plain">
+        <td class="number"><a href="#L8">8</a></td>
+        <td class="count"></td>
+        <td class="code"><code>use chrono::{DateTime, Utc};</code></td>
+      </tr>
+    
+      <tr id="L9" class="plain">
+        <td class="number"><a href="#L9">9</a></td>
+        <td class="count"></td>
+        <td class="code"><code></code></td>
+      </tr>
+    
+      <tr id="L10" class="plain">
+        <td class="number"><a href="#L10">10</a></td>
+        <td class="count"></td>
+        <td class="code"><code>use crate::timestamps::Timestamp;</code></td>
+      </tr>
+    
+      <tr id="L11" class="plain">
+        <td class="number"><a href="#L11">11</a></td>
+        <td class="count"></td>
+        <td class="code"><code></code></td>
+      </tr>
+    
+      <tr id="L12" class="plain">
+        <td class="number"><a href="#L12">12</a></td>
+        <td class="count"></td>
+        <td class="code"><code>pub use antigravity::{HostDirs, collect_antigravity};</code></td>
+      </tr>
+    
+      <tr id="L13" class="plain">
+        <td class="number"><a href="#L13">13</a></td>
+        <td class="count"></td>
+        <td class="code"><code>pub use claude::collect_claude;</code></td>
+      </tr>
+    
+      <tr id="L14" class="plain">
+        <td class="number"><a href="#L14">14</a></td>
+        <td class="count"></td>
+        <td class="code"><code>pub use codex::collect_codex;</code></td>
+      </tr>
+    
+      <tr id="L15" class="plain">
+        <td class="number"><a href="#L15">15</a></td>
+        <td class="count"></td>
+        <td class="code"><code></code></td>
+      </tr>
+    
+      <tr id="L16" class="covered">
+        <td class="number"><a href="#L16">16</a></td>
+        <td class="count">13</td>
+        <td class="code"><code>pub(crate) fn collect_jsonl_files(</code></td>
+      </tr>
+    
+      <tr id="L17" class="covered">
+        <td class="number"><a href="#L17">17</a></td>
+        <td class="count">13</td>
+        <td class="code"><code>    provider: &amp;str,</code></td>
+      </tr>
+    
+      <tr id="L18" class="covered">
+        <td class="number"><a href="#L18">18</a></td>
+        <td class="count">13</td>
+        <td class="code"><code>    dir: &amp;Path,</code></td>
+      </tr>
+    
+      <tr id="L19" class="covered">
+        <td class="number"><a href="#L19">19</a></td>
+        <td class="count">13</td>
+        <td class="code"><code>    paths: &amp;mut Vec&lt;PathBuf&gt;,</code></td>
+      </tr>
+    
+      <tr id="L20" class="covered">
+        <td class="number"><a href="#L20">20</a></td>
+        <td class="count">13</td>
+        <td class="code"><code>    warnings: &amp;mut Vec&lt;String&gt;,</code></td>
+      </tr>
+    
+      <tr id="L21" class="covered">
+        <td class="number"><a href="#L21">21</a></td>
+        <td class="count">13</td>
+        <td class="code"><code>) {</code></td>
+      </tr>
+    
+      <tr id="L22" class="covered">
+        <td class="number"><a href="#L22">22</a></td>
+        <td class="count">75</td>
+        <td class="code"><code>    let is_jsonl = |path: &amp;Path| path.extension().is_some_and(|ext| ext == &quot;jsonl&quot;);</code></td>
+      </tr>
+    
+      <tr id="L23" class="covered">
+        <td class="number"><a href="#L23">23</a></td>
+        <td class="count">13</td>
+        <td class="code"><code>    collect_files(provider, dir, &amp;is_jsonl, paths, warnings);</code></td>
+      </tr>
+    
+      <tr id="L24" class="covered">
+        <td class="number"><a href="#L24">24</a></td>
+        <td class="count">13</td>
+        <td class="code"><code>}</code></td>
+      </tr>
+    
+      <tr id="L25" class="plain">
+        <td class="number"><a href="#L25">25</a></td>
+        <td class="count"></td>
+        <td class="code"><code></code></td>
+      </tr>
+    
+      <tr id="L26" class="plain">
+        <td class="number"><a href="#L26">26</a></td>
+        <td class="count"></td>
+        <td class="code"><code>/// Recursively collect the files under `dir` that `is_wanted` accepts.</code></td>
+      </tr>
+    
+      <tr id="L27" class="covered">
+        <td class="number"><a href="#L27">27</a></td>
+        <td class="count">74</td>
+        <td class="code"><code>pub(crate) fn collect_files(</code></td>
+      </tr>
+    
+      <tr id="L28" class="covered">
+        <td class="number"><a href="#L28">28</a></td>
+        <td class="count">74</td>
+        <td class="code"><code>    provider: &amp;str,</code></td>
+      </tr>
+    
+      <tr id="L29" class="covered">
+        <td class="number"><a href="#L29">29</a></td>
+        <td class="count">74</td>
+        <td class="code"><code>    dir: &amp;Path,</code></td>
+      </tr>
+    
+      <tr id="L30" class="covered">
+        <td class="number"><a href="#L30">30</a></td>
+        <td class="count">74</td>
+        <td class="code"><code>    is_wanted: &amp;dyn Fn(&amp;Path) -&gt; bool,</code></td>
+      </tr>
+    
+      <tr id="L31" class="covered">
+        <td class="number"><a href="#L31">31</a></td>
+        <td class="count">74</td>
+        <td class="code"><code>    paths: &amp;mut Vec&lt;PathBuf&gt;,</code></td>
+      </tr>
+    
+      <tr id="L32" class="covered">
+        <td class="number"><a href="#L32">32</a></td>
+        <td class="count">74</td>
+        <td class="code"><code>    warnings: &amp;mut Vec&lt;String&gt;,</code></td>
+      </tr>
+    
+      <tr id="L33" class="covered">
+        <td class="number"><a href="#L33">33</a></td>
+        <td class="count">74</td>
+        <td class="code"><code>) {</code></td>
+      </tr>
+    
+      <tr id="L34" class="covered">
+        <td class="number"><a href="#L34">34</a></td>
+        <td class="count">74</td>
+        <td class="code"><code>    let entries = match fs::read_dir(dir) {</code></td>
+      </tr>
+    
+      <tr id="L35" class="covered">
+        <td class="number"><a href="#L35">35</a></td>
+        <td class="count">74</td>
+        <td class="code"><code>        Ok(entries) =&gt; entries,</code></td>
+      </tr>
+    
+      <tr id="L36" class="plain">
+        <td class="number"><a href="#L36">36</a></td>
+        <td class="count"></td>
+        <td class="code"><code>        Err(err) =&gt; {</code></td>
+      </tr>
+    
+      <tr id="L37" class="missed">
+        <td class="number"><a href="#L37">37</a></td>
+        <td class="count">0</td>
+        <td class="code"><code>            warnings.push(format!(</code></td>
+      </tr>
+    
+      <tr id="L38" class="missed">
+        <td class="number"><a href="#L38">38</a></td>
+        <td class="count">0</td>
+        <td class="code"><code>                &quot;{provider}: failed to read directory {}: {err}&quot;,</code></td>
+      </tr>
+    
+      <tr id="L39" class="missed">
+        <td class="number"><a href="#L39">39</a></td>
+        <td class="count">0</td>
+        <td class="code"><code>                dir.display()</code></td>
+      </tr>
+    
+      <tr id="L40" class="missed">
+        <td class="number"><a href="#L40">40</a></td>
+        <td class="count">0</td>
+        <td class="code"><code>            ));</code></td>
+      </tr>
+    
+      <tr id="L41" class="missed">
+        <td class="number"><a href="#L41">41</a></td>
+        <td class="count">0</td>
+        <td class="code"><code>            return;</code></td>
+      </tr>
+    
+      <tr id="L42" class="plain">
+        <td class="number"><a href="#L42">42</a></td>
+        <td class="count"></td>
+        <td class="code"><code>        }</code></td>
+      </tr>
+    
+      <tr id="L43" class="plain">
+        <td class="number"><a href="#L43">43</a></td>
+        <td class="count"></td>
+        <td class="code"><code>    };</code></td>
+      </tr>
+    
+      <tr id="L44" class="covered">
+        <td class="number"><a href="#L44">44</a></td>
+        <td class="count">74</td>
+        <td class="code"><code>    for entry_result in entries {</code></td>
+      </tr>
+    
+      <tr id="L45" class="covered">
+        <td class="number"><a href="#L45">45</a></td>
+        <td class="count">152</td>
+        <td class="code"><code>        let entry = match entry_result {</code></td>
+      </tr>
+    
+      <tr id="L46" class="covered">
+        <td class="number"><a href="#L46">46</a></td>
+        <td class="count">152</td>
+        <td class="code"><code>            Ok(entry) =&gt; entry,</code></td>
+      </tr>
+    
+      <tr id="L47" class="plain">
+        <td class="number"><a href="#L47">47</a></td>
+        <td class="count"></td>
+        <td class="code"><code>            Err(err) =&gt; {</code></td>
+      </tr>
+    
+      <tr id="L48" class="missed">
+        <td class="number"><a href="#L48">48</a></td>
+        <td class="count">0</td>
+        <td class="code"><code>                warnings.push(format!(</code></td>
+      </tr>
+    
+      <tr id="L49" class="missed">
+        <td class="number"><a href="#L49">49</a></td>
+        <td class="count">0</td>
+        <td class="code"><code>                    &quot;{provider}: failed to read directory entry in {}: {err}&quot;,</code></td>
+      </tr>
+    
+      <tr id="L50" class="missed">
+        <td class="number"><a href="#L50">50</a></td>
+        <td class="count">0</td>
+        <td class="code"><code>                    dir.display()</code></td>
+      </tr>
+    
+      <tr id="L51" class="missed">
+        <td class="number"><a href="#L51">51</a></td>
+        <td class="count">0</td>
+        <td class="code"><code>                ));</code></td>
+      </tr>
+    
+      <tr id="L52" class="missed">
+        <td class="number"><a href="#L52">52</a></td>
+        <td class="count">0</td>
+        <td class="code"><code>                continue;</code></td>
+      </tr>
+    
+      <tr id="L53" class="plain">
+        <td class="number"><a href="#L53">53</a></td>
+        <td class="count"></td>
+        <td class="code"><code>            }</code></td>
+      </tr>
+    
+      <tr id="L54" class="plain">
+        <td class="number"><a href="#L54">54</a></td>
+        <td class="count"></td>
+        <td class="code"><code>        };</code></td>
+      </tr>
+    
+      <tr id="L55" class="covered">
+        <td class="number"><a href="#L55">55</a></td>
+        <td class="count">152</td>
+        <td class="code"><code>        let path = entry.path();</code></td>
+      </tr>
+    
+      <tr id="L56" class="covered">
+        <td class="number"><a href="#L56">56</a></td>
+        <td class="count">152</td>
+        <td class="code"><code>        let file_type = match entry.file_type() {</code></td>
+      </tr>
+    
+      <tr id="L57" class="covered">
+        <td class="number"><a href="#L57">57</a></td>
+        <td class="count">152</td>
+        <td class="code"><code>            Ok(file_type) =&gt; file_type,</code></td>
+      </tr>
+    
+      <tr id="L58" class="plain">
+        <td class="number"><a href="#L58">58</a></td>
+        <td class="count"></td>
+        <td class="code"><code>            Err(err) =&gt; {</code></td>
+      </tr>
+    
+      <tr id="L59" class="missed">
+        <td class="number"><a href="#L59">59</a></td>
+        <td class="count">0</td>
+        <td class="code"><code>                warnings.push(format!(</code></td>
+      </tr>
+    
+      <tr id="L60" class="missed">
+        <td class="number"><a href="#L60">60</a></td>
+        <td class="count">0</td>
+        <td class="code"><code>                    &quot;{provider}: failed to inspect {}: {err}&quot;,</code></td>
+      </tr>
+    
+      <tr id="L61" class="missed">
+        <td class="number"><a href="#L61">61</a></td>
+        <td class="count">0</td>
+        <td class="code"><code>                    path.display()</code></td>
+      </tr>
+    
+      <tr id="L62" class="missed">
+        <td class="number"><a href="#L62">62</a></td>
+        <td class="count">0</td>
+        <td class="code"><code>                ));</code></td>
+      </tr>
+    
+      <tr id="L63" class="missed">
+        <td class="number"><a href="#L63">63</a></td>
+        <td class="count">0</td>
+        <td class="code"><code>                continue;</code></td>
+      </tr>
+    
+      <tr id="L64" class="plain">
+        <td class="number"><a href="#L64">64</a></td>
+        <td class="count"></td>
+        <td class="code"><code>            }</code></td>
+      </tr>
+    
+      <tr id="L65" class="plain">
+        <td class="number"><a href="#L65">65</a></td>
+        <td class="count"></td>
+        <td class="code"><code>        };</code></td>
+      </tr>
+    
+      <tr id="L66" class="covered">
+        <td class="number"><a href="#L66">66</a></td>
+        <td class="count">152</td>
+        <td class="code"><code>        if file_type.is_dir() {</code></td>
+      </tr>
+    
+      <tr id="L67" class="covered">
+        <td class="number"><a href="#L67">67</a></td>
+        <td class="count">50</td>
+        <td class="code"><code>            collect_files(provider, &amp;path, is_wanted, paths, warnings);</code></td>
+      </tr>
+    
+      <tr id="L68" class="covered">
+        <td class="number"><a href="#L68">68</a></td>
+        <td class="count">102</td>
+        <td class="code"><code>        } else if is_wanted(&amp;path) {</code></td>
+      </tr>
+    
+      <tr id="L69" class="covered">
+        <td class="number"><a href="#L69">69</a></td>
+        <td class="count">102</td>
+        <td class="code"><code>            paths.push(path);</code></td>
+      </tr>
+    
+      <tr id="L70" class="missed">
+        <td class="number"><a href="#L70">70</a></td>
+        <td class="count">0</td>
+        <td class="code"><code>        }</code></td>
+      </tr>
+    
+      <tr id="L71" class="plain">
+        <td class="number"><a href="#L71">71</a></td>
+        <td class="count"></td>
+        <td class="code"><code>    }</code></td>
+      </tr>
+    
+      <tr id="L72" class="covered">
+        <td class="number"><a href="#L72">72</a></td>
+        <td class="count">74</td>
+        <td class="code"><code>}</code></td>
+      </tr>
+    
+      <tr id="L73" class="plain">
+        <td class="number"><a href="#L73">73</a></td>
+        <td class="count"></td>
+        <td class="code"><code></code></td>
+      </tr>
+    
+      <tr id="L74" class="plain">
+        <td class="number"><a href="#L74">74</a></td>
+        <td class="count"></td>
+        <td class="code"><code>/// Returns true if `path` has a modification time strictly before `since`.</code></td>
+      </tr>
+    
+      <tr id="L75" class="plain">
+        <td class="number"><a href="#L75">75</a></td>
+        <td class="count"></td>
+        <td class="code"><code>/// Returns false if `since` is `None` or if the modification time cannot be read.</code></td>
+      </tr>
+    
+      <tr id="L76" class="covered">
+        <td class="number"><a href="#L76">76</a></td>
+        <td class="count">103</td>
+        <td class="code"><code>pub(crate) fn stale(path: &amp;Path, since: Option&lt;Timestamp&gt;) -&gt; bool {</code></td>
+      </tr>
+    
+      <tr id="L77" class="covered">
+        <td class="number"><a href="#L77">77</a></td>
+        <td class="count">103</td>
+        <td class="code"><code>    let Some(cutoff) = since else {</code></td>
+      </tr>
+    
+      <tr id="L78" class="covered">
+        <td class="number"><a href="#L78">78</a></td>
+        <td class="count">54</td>
+        <td class="code"><code>        return false;</code></td>
+      </tr>
+    
+      <tr id="L79" class="plain">
+        <td class="number"><a href="#L79">79</a></td>
+        <td class="count"></td>
+        <td class="code"><code>    };</code></td>
+      </tr>
+    
+      <tr id="L80" class="covered">
+        <td class="number"><a href="#L80">80</a></td>
+        <td class="count">49</td>
+        <td class="code"><code>    let Ok(meta) = fs::metadata(path) else {</code></td>
+      </tr>
+    
+      <tr id="L81" class="missed">
+        <td class="number"><a href="#L81">81</a></td>
+        <td class="count">0</td>
+        <td class="code"><code>        return false;</code></td>
+      </tr>
+    
+      <tr id="L82" class="plain">
+        <td class="number"><a href="#L82">82</a></td>
+        <td class="count"></td>
+        <td class="code"><code>    };</code></td>
+      </tr>
+    
+      <tr id="L83" class="covered">
+        <td class="number"><a href="#L83">83</a></td>
+        <td class="count">49</td>
+        <td class="code"><code>    let Ok(mtime) = meta.modified() else {</code></td>
+      </tr>
+    
+      <tr id="L84" class="missed">
+        <td class="number"><a href="#L84">84</a></td>
+        <td class="count">0</td>
+        <td class="code"><code>        return false;</code></td>
+      </tr>
+    
+      <tr id="L85" class="plain">
+        <td class="number"><a href="#L85">85</a></td>
+        <td class="count"></td>
+        <td class="code"><code>    };</code></td>
+      </tr>
+    
+      <tr id="L86" class="covered">
+        <td class="number"><a href="#L86">86</a></td>
+        <td class="count">49</td>
+        <td class="code"><code>    DateTime::&lt;Utc&gt;::from(mtime) &lt; cutoff.with_timezone(&amp;Utc)</code></td>
+      </tr>
+    
+      <tr id="L87" class="covered">
+        <td class="number"><a href="#L87">87</a></td>
+        <td class="count">103</td>
+        <td class="code"><code>}</code></td>
+      </tr>
+    
+  </tbody>
+</table>
+      </main>
+      <footer class="page-footer">
+        <p>
+<svg class="covane-logo covane-logo-tight" aria-hidden="true" viewBox="0 0 64 64" width="64" height="64">
+  <rect x="4" y="4" width="8" height="56" fill="#263A4B" />
+  <rect x="4" y="4" width="8" height="26" class="logo-accent" fill="#76B1E3" />
+  <rect x="4" y="50" width="8" height="10" class="logo-accent" fill="#76B1E3" />
+  <rect x="18" y="4" width="42" height="10" class="logo-bars" fill="#E5ECF3" />
+  <rect x="26" y="19.3" width="26" height="10" class="logo-bars" fill="#E5ECF3" />
+  <rect x="26" y="34.7" width="18" height="10" class="logo-bars" fill="#E5ECF3" />
+  <rect x="18" y="50" width="34" height="10" class="logo-bars" fill="#E5ECF3" />
+</svg><span>Generated by <a href="https://covane.edudar.dev">covane</a></span></p>
+      </footer>
+    </div>
+    
+      <nav class="minimap" aria-label="Missed lines">
+  
+    <a class="mark missed" href="#L37" aria-label="Jump to line 37" style="top: 41.38%; height: 5.75%"></a>
+  
+    <a class="mark missed" href="#L48" aria-label="Jump to line 48" style="top: 54.02%; height: 5.75%"></a>
+  
+    <a class="mark missed" href="#L59" aria-label="Jump to line 59" style="top: 66.67%; height: 5.75%"></a>
+  
+    <a class="mark missed" href="#L70" aria-label="Jump to line 70" style="top: 79.31%; height: 1.15%"></a>
+  
+    <a class="mark missed" href="#L81" aria-label="Jump to line 81" style="top: 91.95%; height: 1.15%"></a>
+  
+    <a class="mark missed" href="#L84" aria-label="Jump to line 84" style="top: 95.40%; height: 1.15%"></a>
+  
+</nav>
+    
+    
+      <script>(() => {
+  const format = new Intl.DateTimeFormat(undefined, { dateStyle: "short", timeStyle: "short" });
+  for (const time of document.querySelectorAll("time[datetime]")) {
+    time.textContent = format.format(new Date(time.dateTime));
+  }
+})();</script>
+    
+    
+      <script>(() => {
+  // Where a row lands below the top of the window: the stylesheet's token, in pixels.
+  const topMargin = parseFloat(
+    getComputedStyle(document.documentElement).getPropertyValue("--source-top-margin"));
+  // Rows within this many pixels of the landing spot count as being on it.
+  const tolerance = 2;
+  if (location.hash) document.querySelector(location.hash)?.scrollIntoView();
+  const isMiss = row => row && (row.classList.contains("missed") || row.classList.contains("partly"));
+  // A gap is a run of missed or partly covered lines; its first row stands for it.
+  const gaps = [...document.querySelectorAll("tr.missed, tr.partly")]
+    .filter(row => !isMiss(row.previousElementSibling));
+  const count = document.querySelector(".gap-count");
+  const buttons = [...document.querySelectorAll("button[data-gap]")];
+  const top = row => row.getBoundingClientRect().top;
+  // "Next" means below the spot where rows land, so pressing n again moves on
+  // instead of finding the same row.
+  const find = direction => direction === "next"
+    ? gaps.find(row => top(row) > topMargin + tolerance)
+    : gaps.findLast(row => top(row) < topMargin - tolerance);
+  const jumpTo = row => {
+    window.scrollBy(0, top(row) - topMargin);
+    history.replaceState(null, "", "#" + row.id);
+    update();
+  };
+  const update = () => {
+    const position = gaps.filter(row => top(row) <= topMargin + tolerance).length;
+    if (count && gaps.length > 0) {
+      count.textContent = position > 0
+        ? `Gap ${position} of ${gaps.length}`
+        : `${gaps.length} ${gaps.length === 1 ? "gap" : "gaps"}`;
+    }
+    for (const button of buttons) button.disabled = !find(button.dataset.gap);
+  };
+  for (const button of buttons) {
+    button.hidden = false;
+    button.addEventListener("click", () => {
+      const row = find(button.dataset.gap);
+      if (row) jumpTo(row);
+    });
+  }
+  document.addEventListener("keydown", event => {
+    const key = event.key.toLowerCase();
+    if (event.metaKey || event.ctrlKey || event.altKey || (key !== "n" && key !== "p")) return;
+    const row = find(key === "n" ? "next" : "previous");
+    if (!row) return;
+    event.preventDefault();
+    jumpTo(row);
+  });
+  let isUpdateQueued = false;
+  window.addEventListener("scroll", () => {
+    if (isUpdateQueued) return;
+    isUpdateQueued = true;
+    requestAnimationFrame(() => { isUpdateQueued = false; update(); });
+  }, { passive: true });
+  update();
+})();</script>
+    
+  </body>
+</html>

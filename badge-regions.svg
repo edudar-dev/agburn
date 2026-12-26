@@ -1,0 +1,30 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="170" height="20" role="img" aria-label="region coverage: 88.8%">
+  <title>region coverage: 88.8%</title>
+  <clipPath id="corners">
+    <rect width="170" height="20" rx="3"/>
+  </clipPath>
+  <g clip-path="url(#corners)">
+    <rect width="170" height="20" fill="#193043"/>
+    
+    <rect x="114" y="3" width="1" height="14" fill="#304556"/>
+    <rect x="115" y="18" width="55" height="2" fill="#eabb67"/>
+    
+  </g>
+  <g transform="translate(3 2) scale(0.25)">
+<svg class="covane-logo" aria-hidden="true" viewBox="0 0 64 64" width="64" height="64">
+  <rect width="64" height="64" rx="10" fill="#193043" />
+  <rect x="12" y="0" width="6" height="64" fill="#304556" />
+  <rect x="12" y="10" width="6" height="20" fill="#7DB1DD" />
+  <rect x="12" y="46" width="6" height="8" fill="#7DB1DD" />
+  <rect x="22" y="10" width="30" height="8" fill="#E6ECF1" />
+  <rect x="28" y="22" width="18" height="8" fill="#E6ECF1" />
+  <rect x="28" y="34" width="12" height="8" fill="#E6ECF1" />
+  <rect x="22" y="46" width="24" height="8" fill="#E6ECF1" />
+</svg></g>
+  <g font-family="Georgia,'Times New Roman',serif">
+    
+    <text x="23" y="14" textLength="87" lengthAdjust="spacingAndGlyphs" font-style="italic" font-size="12" fill="#7DB1DD">region coverage</text>
+    <text x="121" y="14" textLength="42" lengthAdjust="spacingAndGlyphs" font-weight="bold" font-size="13" fill="#eabb67">88.8%</text>
+    
+  </g>
+</svg>
