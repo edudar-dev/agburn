@@ -1,3 +1,6 @@
+#[cfg(unix)]
+#[path = "cli/interactive.rs"]
+mod interactive;
 use std::ffi::OsStr;
 use std::process::{Command, Output};
 
