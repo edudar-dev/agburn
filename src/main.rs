@@ -1,7 +1,7 @@
 use agburn::aggregate::{Row, build_rows, select};
 use agburn::metadata::{Agent, Metadata};
 use agburn::pricing::command::{PricingCommand, session_command_for_agent};
-use agburn::pricing::process::run_sessions;
+use agburn::pricing::process::run_cancellable;
 use agburn::pricing::session::{normalize_focused_sessions, normalize_unified_sessions};
 use agburn::providers::{HostDirs, collect_antigravity, collect_claude, collect_codex};
 use agburn::render::{
@@ -39,6 +39,7 @@ Options:
   --by-model                  Break each session down by model
   -f, --format, --output FMT  Output format: pretty, csv, json, jsonl (default: pretty)
   -w, --watch                 Refresh continuously
+                              Pretty terminal keys: m models, r refresh, q or Ctrl+C quit
   -i, --interval N            Refresh interval in seconds (default: 60)
 ";
 
@@ -50,6 +51,7 @@ enum AgentFilter {
     Antigravity,
 }
 
+#[derive(Clone, Copy)]
 struct CliOptions {
     limit: Option<usize>,
     window: WindowMode,
@@ -269,12 +271,19 @@ fn run_report(
     now: DateTime<Local>,
     include_csv_header: bool,
 ) -> Result<String, String> {
-    let rows = collect_rows(opts, now)?;
+    let (rows, warnings) = collect_rows(opts, now, &AtomicBool::new(false))?;
+    for warning in warnings {
+        let _ = writeln!(io::stderr().lock(), "agburn: warning: {warning}");
+    }
     render_report(opts, &rows, now, include_csv_header)
 }
 
 /// Apply the window and limit once, before any view-specific ordering.
-fn collect_rows(opts: &CliOptions, now: DateTime<Local>) -> Result<Vec<Row>, String> {
+fn collect_rows(
+    opts: &CliOptions,
+    now: DateTime<Local>,
+    cancelled: &AtomicBool,
+) -> Result<(Vec<Row>, Vec<String>), String> {
     let cutoff = cutoff_at(&opts.window, now);
     let limit = effective_limit(opts.limit, &opts.window);
     let home = resolve_home()?;
@@ -287,7 +296,7 @@ fn collect_rows(opts: &CliOptions, now: DateTime<Local>) -> Result<Vec<Row>, Str
     // The focused Codex report has no per-model cost; the unified one does.
     let report_agent = selected_agent.filter(|agent| !(opts.by_model && *agent == Agent::Codex));
     let cmd = resolve_pricing_command(report_agent)?;
-    let raw = run_sessions(&cmd, Duration::from_secs(PRICING_TIMEOUT_SECS))?;
+    let raw = run_cancellable(&cmd, Duration::from_secs(PRICING_TIMEOUT_SECS), cancelled)?;
     let mut sessions = match report_agent {
         Some(agent) => normalize_focused_sessions(&raw, agent)?,
         None => normalize_unified_sessions(&raw)?,
@@ -305,10 +314,10 @@ fn collect_rows(opts: &CliOptions, now: DateTime<Local>) -> Result<Vec<Row>, Str
         let hosts = resolve_host_dirs();
         warnings.extend(collect_antigravity(&home, &hosts, cutoff, &mut meta));
     }
-    for warning in warnings {
-        let _ = writeln!(io::stderr().lock(), "agburn: warning: {warning}");
-    }
-    Ok(select(build_rows(&sessions, &meta)?, cutoff, limit))
+    Ok((
+        select(build_rows(&sessions, &meta)?, cutoff, limit),
+        warnings,
+    ))
 }
 
 fn render_report(
@@ -392,6 +401,8 @@ fn write_output(output: &str) -> ExitCode {
     }
 }
 
+mod interactive;
+
 fn main() -> ExitCode {
     let arguments: Vec<OsString> = std::env::args_os().skip(1).collect();
     let launched = Local::now();
@@ -408,6 +419,18 @@ fn main() -> ExitCode {
         CliAction::Run(opts) if opts.watch => {
             INTERRUPTED.store(false, Ordering::SeqCst);
             install_sigint_handler();
+            if opts.format == OutputFormat::Pretty
+                && io::stdin().is_terminal()
+                && io::stdout().is_terminal()
+            {
+                return match interactive::run(opts, launched) {
+                    Ok(()) => ExitCode::SUCCESS,
+                    Err(error) => {
+                        eprintln!("agburn: {error}");
+                        ExitCode::FAILURE
+                    }
+                };
+            }
             let config = WatchConfig {
                 format: opts.format,
                 show_pct: opts.show_pct,

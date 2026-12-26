@@ -9,6 +9,7 @@ dependencies = [
  "chrono",
  "crossterm",
  "rusqlite",
+ "rustix",
  "serde_json",
  "unicode-width",
  "zstd",
