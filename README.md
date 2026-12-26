@@ -104,9 +104,24 @@ agburn -f csv > usage.csv   # also: json, jsonl
 | IN / CACHE / OUT | Uncached input (incl. cache writes) / cache reads / output incl. reasoning |
 | CACHE% | Cache reads as a share of all input |
 
-`--by-model` adds one line per model under each session, costliest first, summed over the
-session and its subagents. `(unattributed)` is usage ccusage does not assign to a model,
-and `-` is a model it has no price for. JSON and JSONL add a `models` array to each
+In the pretty table, `--by-model` puts MODEL after DUR and separates columns with two
+spaces. A single priced model appears on the session line. For multiple models, the
+session shows their count and indented lines list usage across the session and its
+subagents, costliest first. With `-p`, only session lines show SHARE.
+
+```text
+AGENT        ID        STARTED      UPDATED         DUR  MODEL        TOTAL
+claude       3f9c2a1b  11-30 09:12  11-30 11:40   2h28m  2 models     $4.00
+                                                           model-a    $3.00
+                                                           model-b    $1.00
+codex        8d71e0c4  11-29 16:03  11-29 16:41     38m  model-c      $2.87
+```
+
+`(unattributed)` covers usage ccusage did not assign to a model. It appears inline
+when alone and otherwise gets its own line outside the model count. A model without
+a price keeps a detail line with `-` for its cost. MODEL shows `-` when usage is empty.
+
+JSON and JSONL add a `models` array to each
 session (`model`, `cost`, token counts, `cache_pct`; `cost` is `null` without a price).
 CSV writes one line per session and model with a `model` column after `id`; cost and tokens
 are that model's, and `main_cost`, `child_cost` and `share_pct` are empty.
@@ -193,6 +208,8 @@ discovery use pinned `chrono` 0.4.45 with its `std` and `clock` features; it acc
 provider ISO calendar dates/times, UTC or numeric offsets, and naive UTC (fractions
 truncate to microseconds, and fractional timezone offsets are unsupported). Chrono and
 its `num-traits`/build-time `autocfg` dependencies offer MIT or Apache-2.0 licenses.
+The model table uses `unicode-width` 0.2.3 (MIT or Apache-2.0) for terminal column
+widths. It requires no native libraries.
 Antigravity SQLite state reading uses pinned `rusqlite` 0.43.0 with its `bundled` feature
 (MIT license for `rusqlite`, public domain for bundled SQLite), which compiles SQLite
 from source and requires a C compiler and native linker/build tools at build time with

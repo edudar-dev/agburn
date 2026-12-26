@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- CLI: show single models inline and indent breakdowns under MODEL in the `--by-model` table.
+
 ## 0.5.0 — 2026-12-23
 
 - Providers: read archived Codex sessions, so they have activity times and archived

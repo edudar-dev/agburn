@@ -20,6 +20,7 @@ The `agburn` binary statically compiles the direct and transitive Rust crates pi
 - `rusqlite` 0.43.0 (`MIT`), built with `bundled` SQLite via `libsqlite3-sys` 0.40.0 (`MIT`)
   - Bundled SQLite C source: Public Domain (`https://www.sqlite.org/copyright.html`)
 - `serde_json` 1.0.154 (`MIT OR Apache-2.0`)
+- `unicode-width` 0.2.3 (`MIT OR Apache-2.0`)
 - `zstd` 0.14.6 (`BSD-3-Clause`), with `zstd-safe` 8.5.0 (`BSD-3-Clause`) and `zstd-sys`
   2.2.1 (`BSD-3-Clause AND BSD-2-Clause`)
   - Crate and bundled Zstandard 1.6.0 C source licenses are reproduced below
