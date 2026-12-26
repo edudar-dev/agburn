@@ -17,6 +17,7 @@ The `agburn` binary statically compiles the direct and transitive Rust crates pi
 ### Direct crates
 
 - `chrono` 0.4.45 (`MIT OR Apache-2.0`)
+- `crossterm` 0.29.0 (`MIT`)
 - `rusqlite` 0.43.0 (`MIT`), built with `bundled` SQLite via `libsqlite3-sys` 0.40.0 (`MIT`)
   - Bundled SQLite C source: Public Domain (`https://www.sqlite.org/copyright.html`)
 - `serde_json` 1.0.154 (`MIT OR Apache-2.0`)
@@ -27,17 +28,25 @@ The `agburn` binary statically compiles the direct and transitive Rust crates pi
 
 ### Transitive crates (by SPDX license expression)
 
-- `MIT`: `libsqlite3-sys`, `slab`, `zmij`
-- `MIT OR Apache-2.0` / `Apache-2.0 OR MIT` / `MIT/Apache-2.0`:
+- `MIT`: `crossterm_winapi`, `libsqlite3-sys`, `mio`, `redox_syscall`, `slab`, `zmij`
+- `MIT OR Apache-2.0` / `Apache-2.0 OR MIT` / `MIT/Apache-2.0` / `Apache-2.0/MIT`:
   `android_system_properties`, `autocfg`, `bitflags`, `bumpalo`, `cc`, `cfg-if`,
-  `core-foundation-sys`, `fallible-iterator`, `fallible-streaming-iterator`,
+  `core-foundation-sys`, `document-features`, `errno`, `fallible-iterator`,
+  `fallible-streaming-iterator`,
   `find-msvc-tools`, `futures-core`, `futures-task`, `futures-util`, `getrandom`,
-  `iana-time-zone`, `iana-time-zone-haiku`, `itoa`, `jobserver`, `js-sys`, `libc`, `log`,
-  `num-traits`, `pin-project-lite`, `pkg-config`, `proc-macro2`, `quote`, `rustversion`, `serde`,
-  `serde_core`, `serde_derive`, `shlex`, `smallvec`, `syn`, `vcpkg`, `wasm-bindgen`,
+  `iana-time-zone`, `iana-time-zone-haiku`, `itoa`, `jobserver`, `js-sys`, `libc`, `litrs`,
+  `lock_api`, `log`, `num-traits`, `parking_lot`, `parking_lot_core`, `pin-project-lite`,
+  `pkg-config`, `proc-macro2`, `quote`, `rustversion`, `scopeguard`, `serde`,
+  `serde_core`, `serde_derive`, `shlex`, `signal-hook`, `signal-hook-mio`,
+  `signal-hook-registry`, `smallvec`, `syn`, `vcpkg`, `wasm-bindgen`,
   `wasm-bindgen-macro`, `wasm-bindgen-macro-support`, `wasm-bindgen-shared`,
+  `winapi`, `winapi-i686-pc-windows-gnu`, `winapi-x86_64-pc-windows-gnu`,
   `windows-core`, `windows-implement`, `windows-interface`, `windows-link`,
-  `windows-result`, `windows-strings`
+  `windows-result`, `windows-strings`, `windows-sys`, `windows-targets`,
+  `windows_aarch64_gnullvm`, `windows_aarch64_msvc`, `windows_i686_gnu`,
+  `windows_i686_gnullvm`, `windows_i686_msvc`, `windows_x86_64_gnu`,
+  `windows_x86_64_gnullvm`, `windows_x86_64_msvc`
+- `Apache-2.0 WITH LLVM-exception OR Apache-2.0 OR MIT`: `linux-raw-sys`, `rustix`, `wasi`
 - `MIT OR Apache-2.0 OR LGPL-2.1-or-later`: `r-efi`
 - `Unlicense OR MIT`: `memchr`
 - `(MIT OR Apache-2.0) AND Unicode-3.0`: `unicode-ident`
