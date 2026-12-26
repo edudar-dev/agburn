@@ -2,6 +2,7 @@ use super::{command::PricingCommand, parse_sessions};
 use serde_json::{Map, Value};
 use std::io::{self, Read};
 use std::process::{Child, Command, Stdio};
+use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::mpsc::{self, Receiver};
 use std::thread;
 use std::time::{Duration, Instant};
@@ -22,12 +23,22 @@ pub fn run_sessions(
     command: &PricingCommand,
     timeout: Duration,
 ) -> Result<Vec<Map<String, Value>>, String> {
+    run_cancellable(command, timeout, &AtomicBool::new(false))
+}
+
+/// Stop and reap the pricing child when cancellation is requested.
+pub fn run_cancellable(
+    command: &PricingCommand,
+    timeout: Duration,
+    cancelled: &AtomicBool,
+) -> Result<Vec<Map<String, Value>>, String> {
     let deadline = Instant::now().checked_add(timeout).ok_or_else(|| {
         format!(
             "pricing command {:?}: timeout is too large",
             command.program
         )
     })?;
+    check_cancelled(cancelled)?;
     let mut child = Command::new(&command.program)
         .args(&command.args)
         .env("DO_NOT_TRACK", "1")
@@ -49,6 +60,7 @@ pub fn run_sessions(
         let stdout = start_capture(stdout, read_stdout)?;
         let stderr = start_capture(stderr, read_stderr_tail)?;
         let status = loop {
+            check_cancelled(cancelled)?;
             let remaining = remaining(deadline)?;
             if let Some(status) = child
                 .try_wait()
@@ -59,8 +71,8 @@ pub fn run_sessions(
             }
             thread::sleep(POLL_INTERVAL.min(remaining));
         };
-        let stdout = captured(stdout, deadline, "stdout")?;
-        let stderr = captured(stderr, deadline, "stderr")?;
+        let stdout = captured(stdout, deadline, cancelled, "stdout")?;
+        let stderr = captured(stderr, deadline, cancelled, "stderr")?;
         if !status.success() {
             return Err(format!(
                 "exited with {status}: {}",
@@ -84,6 +96,13 @@ pub fn run_sessions(
             command.program
         )
     })
+}
+
+fn check_cancelled(cancelled: &AtomicBool) -> Result<(), String> {
+    if cancelled.load(Ordering::Acquire) {
+        return Err("pricing cancelled".into());
+    }
+    Ok(())
 }
 
 fn remaining(deadline: Instant) -> Result<Duration, String> {
@@ -132,12 +151,20 @@ fn read_stderr_tail(pipe: &mut dyn Read) -> io::Result<Vec<u8>> {
 fn captured(
     receiver: Receiver<io::Result<Vec<u8>>>,
     deadline: Instant,
+    cancelled: &AtomicBool,
     stream: &str,
 ) -> Result<Vec<u8>, String> {
-    receiver
-        .recv_timeout(remaining(deadline)?)
-        .map_err(|error| format!("cannot capture {stream} before timeout: {error}"))?
-        .map_err(|error| format!("cannot read {stream}: {error}"))
+    loop {
+        check_cancelled(cancelled)?;
+        let wait = remaining(deadline)?.min(POLL_INTERVAL);
+        match receiver.recv_timeout(wait) {
+            Ok(result) => return result.map_err(|error| format!("cannot read {stream}: {error}")),
+            Err(mpsc::RecvTimeoutError::Timeout) => continue,
+            Err(mpsc::RecvTimeoutError::Disconnected) => {
+                return Err(format!("lost {stream} capture"));
+            }
+        }
+    }
 }
 
 fn terminate(child: &mut Child) -> Result<(), String> {
