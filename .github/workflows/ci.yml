@@ -60,7 +60,7 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
-      - uses: edudar-dev/covane/scripts/setup@v0.10.0
+      - uses: edudar-dev/covane/scripts/setup@v0.12.0
       - name: Install Rust toolchain
         run: rustup toolchain install 1.100.1 --profile minimal --component llvm-tools-preview
       - uses: taiki-e/install-action@nextest
@@ -80,7 +80,7 @@ jobs:
           covane record --output target/report/smoke/version.xml \
             --suite smoke --name "Prints version" -- target/debug/agburn --version
       - name: Coverage report
-        uses: edudar-dev/covane@v0.10.0
+        uses: edudar-dev/covane@v0.12.0
         with:
           export: coverage.json
           sources: src
@@ -96,4 +96,4 @@ jobs:
       contents: write
       pages: write
       id-token: write
-    uses: edudar-dev/covane/.github/workflows/publish.yml@v0.10.0
+    uses: edudar-dev/covane/.github/workflows/publish.yml@v0.12.0
