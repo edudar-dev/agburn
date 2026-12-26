@@ -2,7 +2,8 @@
 
 ## Unreleased
 
-- CLI: toggle models, refresh and quit in interactive pretty `--watch`.
+- CLI: interactive pretty `--watch` supports model toggles, scrolling, sorting, refresh
+  and quit keys.
 
 - CLI: show single models inline and indent breakdowns under MODEL in the `--by-model` table.
 

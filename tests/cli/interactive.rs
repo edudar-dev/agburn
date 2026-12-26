@@ -176,3 +176,83 @@ while :; do :; done"#,
             .success()
     );
 }
+
+const SESSIONS: &str = r#"printf '[{"agent":"codex","period":"e","totalCost":1},{"agent":"codex","period":"d","totalCost":2},{"agent":"codex","period":"c","totalCost":3},{"agent":"codex","period":"b","totalCost":4},{"agent":"codex","period":"a","totalCost":5}]'"#;
+
+#[test]
+fn sorting_only_reorders_selected_rows() {
+    let mut watch = Watch::start(SESSIONS, &["-n", "2"]);
+    watch.until("$2.00");
+    watch.key(b"s");
+    let frame = watch.until("$1.00");
+    assert!(frame.contains("$2.00") && !frame.contains("$3.00"));
+    watch.key(b"s");
+    let frame = watch.until("$2.00");
+    assert!(frame.contains("$1.00"));
+    watch.quit(b"q");
+}
+
+#[test]
+fn scroll_keeps_header_and_clamps_at_both_ends() {
+    let mut watch = Watch::start(SESSIONS, &[]);
+    watch.until("$5.00");
+    termios::tcsetwinsize(
+        &watch.slave,
+        termios::Winsize {
+            ws_row: 5,
+            ws_col: 90,
+            ws_xpixel: 0,
+            ws_ypixel: 0,
+        },
+    )
+    .unwrap();
+    watch.key(b"\x1b[B");
+    let frame = watch.until("$3.00");
+    assert!(frame.contains("UPDATED") && !frame.contains("$1.00"));
+    watch.key(b"\x1b[6~");
+    let frame = watch.until("$5.00");
+    assert!(!frame.contains("$2.00"));
+    watch.key(b"\x1b[B");
+    assert!(watch.until("$5.00").contains("$4.00"));
+    watch.key(b"\x1b[A");
+    assert!(watch.until("$4.00").contains("$3.00"));
+    watch.key(b"\x1b[5~");
+    assert!(watch.until("$2.00").contains("$1.00"));
+    watch.quit(b"q");
+}
+
+#[test]
+fn refresh_preserves_position_and_clamps_shorter_reports() {
+    let script = format!(
+        r#"if [ -f "$HOME/second" ]; then
+{REPORT}
+elif [ -f "$HOME/first" ]; then
+touch "$HOME/second"
+{SESSIONS}
+else
+touch "$HOME/first"
+{SESSIONS}
+fi"#
+    );
+    let mut watch = Watch::start(&script, &[]);
+    watch.until("$5.00");
+    termios::tcsetwinsize(
+        &watch.slave,
+        termios::Winsize {
+            ws_row: 5,
+            ws_col: 90,
+            ws_xpixel: 0,
+            ws_ypixel: 0,
+        },
+    )
+    .unwrap();
+    watch.key(b"\x1b[6~");
+    watch.until("$4.00");
+    watch.key(b"r");
+    watch.until("Refreshing");
+    let frame = watch.until("$4.00");
+    assert!(!frame.contains("$1.00"));
+    watch.key(b"r");
+    watch.until("kept");
+    watch.quit(b"q");
+}
