@@ -1,5 +1,5 @@
-<svg xmlns="http://www.w3.org/2000/svg" width="152" height="20" role="img" aria-label="line coverage: 91.9%">
-  <title>line coverage: 91.9%</title>
+<svg xmlns="http://www.w3.org/2000/svg" width="152" height="20" role="img" aria-label="line coverage: 92.1%">
+  <title>line coverage: 92.1%</title>
   <clipPath id="corners">
     <rect width="152" height="20" rx="3"/>
   </clipPath>
@@ -24,7 +24,7 @@
   <g font-family="Georgia,'Times New Roman',serif">
     
     <text x="23" y="14" textLength="72" lengthAdjust="spacingAndGlyphs" font-style="italic" font-size="12" fill="#7DB1DD">line coverage</text>
-    <text x="106" y="14" textLength="39" lengthAdjust="spacingAndGlyphs" font-weight="bold" font-size="13" fill="#73cfaa">91.9%</text>
+    <text x="106" y="14" textLength="39" lengthAdjust="spacingAndGlyphs" font-weight="bold" font-size="13" fill="#73cfaa">92.1%</text>
     
   </g>
 </svg>

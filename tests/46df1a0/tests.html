@@ -1,0 +1,766 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Tests · 46df1a0 · CLI: group model breakdowns under MODEL (#33) · agburn</title>
+    
+    <link rel="stylesheet" href="report.css">
+  </head>
+  <body class="tests-page">
+    <div class="page">
+      <header class="page-header">
+        
+          <div class="identity">
+  
+  
+<svg class="covane-logo" aria-hidden="true" viewBox="0 0 64 64" width="64" height="64">
+  <rect width="64" height="64" rx="10" fill="#193043" />
+  <rect x="12" y="0" width="6" height="64" fill="#304556" />
+  <rect x="12" y="10" width="6" height="20" fill="#7DB1DD" />
+  <rect x="12" y="46" width="6" height="8" fill="#7DB1DD" />
+  <rect x="22" y="10" width="30" height="8" fill="#E6ECF1" />
+  <rect x="28" y="22" width="18" height="8" fill="#E6ECF1" />
+  <rect x="28" y="34" width="12" height="8" fill="#E6ECF1" />
+  <rect x="22" y="46" width="24" height="8" fill="#E6ECF1" />
+</svg>
+  <h1 class="site-title">agburn</h1>
+  <span class="subtitle">Test &amp; coverage report</span>
+</div>
+<nav class="tabs" aria-label="Report">
+  <a href="index.html"><svg class="tab-icon" viewBox="0 0 16 16" aria-hidden="true"><path d="M8 2a6 6 0 1 0 6 6H8Z M10.5 1.8a5 5 0 0 1 3.7 3.7h-3.7Z"/></svg><span class="tab-label">Coverage</span></a><a href="tests.html" aria-current="page"><svg class="tab-icon" viewBox="0 0 16 16" aria-hidden="true"><path d="M2 8a6 6 0 1 0 12 0a6 6 0 1 0-12 0Z M5.3 8.2l1.9 1.9 3.6-3.9"/></svg><span class="tab-label">Tests</span></a><a href="../index.html"><svg class="tab-icon" viewBox="0 0 16 16" aria-hidden="true"><path d="M2.5 8a5.5 5.5 0 1 0 1.8-4.1 M2.5 2v2.5H5 M8 5v3.2l2.2 1.4"/></svg><span class="tab-label">History</span></a>
+</nav>
+        
+      </header>
+      
+        <script>// Keeps the name and tabs on one line: the subtitle gives way first, then a long
+// name wraps between its words, and only then do icons replace the tab words.
+// Measured here because it depends on the project's name and on which tabs there are.
+(() => {
+  const header = document.querySelector(".page-header");
+  const title = header.querySelector(".site-title");
+  const overflows = () =>
+    header.scrollWidth > header.clientWidth || title.scrollWidth > title.clientWidth;
+  const fit = () => {
+    for (const level of ["full", "compact", "wrapped", "icons"]) {
+      header.dataset.fit = level;
+      if (!overflows()) break;
+    }
+  };
+  addEventListener("resize", fit);
+  addEventListener("pageshow", fit);
+  fit();
+})();</script>
+      
+      
+        
+  <div class="byline">
+    <span class="revision">46df1a0</span>
+    <span class="subject">CLI: group model breakdowns under MODEL (#33)</span>
+    <time class="stamp" datetime="2026-12-26T02:10:08Z">26 Dec 2026 · 02:10 UTC</time>
+  </div>
+
+      
+      
+      
+      <main>
+        
+  <p class="not-latest-notice" role="status" data-latest-url="../latest.json" data-history-url="../index.html" hidden></p>
+
+
+<div class="with-rail">
+    <div class="test-cards rail">
+      
+        <section class="test-summary" data-summary-group="all" aria-label="All groups">
+          <h2 class="summary-scope">All groups</h2>
+          <article class="test-metric">
+            <h2>Tests passed</h2>
+            <p class="test-figure">152<span> / 152</span></p>
+            <p class="test-detail">0 failed · 0 skipped<span class="all-passed">. All tests passed.</span></p>
+            
+            <p class="test-detail"><span class="change up">+2</span> tests since baseline</p>
+          </article>
+          
+          
+            <div class="slowest">
+              <h2>Slowest tests</h2>
+              <p class="test-detail">As reported; may include waiting for the test runner.</p>
+              <ol>
+                
+                  <li><a href="#test-86"><span class="time">142 ms</span> <span class="slowest-name">process::drains_both_pipes_even_when_they_exceed_pipe_capacity</span> <span class="slowest-suite">agburn::pricing</span></a></li>
+                
+                  <li><a href="#test-33"><span class="time">73 ms</span> <span class="slowest-name">closed_stdout_pipe_exits_zero_without_stderr</span> <span class="slowest-suite">agburn::cli</span></a></li>
+                
+                  <li><a href="#test-20"><span class="time">71 ms</span> <span class="slowest-name">deep_descendants_fold_into_an_unpriced_missing_root_once</span> <span class="slowest-suite">agburn::aggregate</span></a></li>
+                
+                  <li><a href="#test-83"><span class="time">67 ms</span> <span class="slowest-name">process::successful_exit_requires_valid_utf8_and_valid_sessions</span> <span class="slowest-suite">agburn::pricing</span></a></li>
+                
+                  <li><a href="#test-35"><span class="time">55 ms</span> <span class="slowest-name">invalid_arguments_exit_two</span> <span class="slowest-suite">agburn::cli</span></a></li>
+                
+              </ol>
+            </div>
+          
+        </section>
+      
+        <section class="test-summary" data-summary-group="0" aria-label="unit">
+          <h2 class="summary-scope">unit</h2>
+          <article class="test-metric">
+            <h2>Tests passed</h2>
+            <p class="test-figure">150<span> / 150</span></p>
+            <p class="test-detail">0 failed · 0 skipped<span class="all-passed">. All tests passed.</span></p>
+            
+            <p class="test-detail"><span class="change up">+2</span> tests since baseline</p>
+          </article>
+          
+          
+            <div class="slowest">
+              <h2>Slowest tests</h2>
+              <p class="test-detail">As reported; may include waiting for the test runner.</p>
+              <ol>
+                
+                  <li><a href="#test-86"><span class="time">142 ms</span> <span class="slowest-name">process::drains_both_pipes_even_when_they_exceed_pipe_capacity</span> <span class="slowest-suite">agburn::pricing</span></a></li>
+                
+                  <li><a href="#test-33"><span class="time">73 ms</span> <span class="slowest-name">closed_stdout_pipe_exits_zero_without_stderr</span> <span class="slowest-suite">agburn::cli</span></a></li>
+                
+                  <li><a href="#test-20"><span class="time">71 ms</span> <span class="slowest-name">deep_descendants_fold_into_an_unpriced_missing_root_once</span> <span class="slowest-suite">agburn::aggregate</span></a></li>
+                
+                  <li><a href="#test-83"><span class="time">67 ms</span> <span class="slowest-name">process::successful_exit_requires_valid_utf8_and_valid_sessions</span> <span class="slowest-suite">agburn::pricing</span></a></li>
+                
+                  <li><a href="#test-35"><span class="time">55 ms</span> <span class="slowest-name">invalid_arguments_exit_two</span> <span class="slowest-suite">agburn::cli</span></a></li>
+                
+              </ol>
+            </div>
+          
+        </section>
+      
+        <section class="test-summary" data-summary-group="1" aria-label="smoke">
+          <h2 class="summary-scope">smoke</h2>
+          <article class="test-metric">
+            <h2>Tests passed</h2>
+            <p class="test-figure">2<span> / 2</span></p>
+            <p class="test-detail">0 failed · 0 skipped<span class="all-passed">. All tests passed.</span></p>
+            
+            
+          </article>
+          
+          
+            <div class="slowest">
+              <h2>Slowest tests</h2>
+              <p class="test-detail">As reported; may include waiting for the test runner.</p>
+              <ol>
+                
+                  <li><a href="#test-150"><span class="time">52 ms</span> <span class="slowest-name">Prints help</span> <span class="slowest-suite">smoke</span></a></li>
+                
+                  <li><a href="#test-151"><span class="time">52 ms</span> <span class="slowest-name">Prints version</span> <span class="slowest-suite">smoke</span></a></li>
+                
+              </ol>
+            </div>
+          
+        </section>
+      
+    </div>
+  <div class="rail-body">
+    <div class="test-suites-head">
+      <h2>Test suites</h2>
+      <div class="test-filters" hidden>
+        <div class="test-groups">
+          <button type="button" data-group-filter="all" aria-pressed="true">All</button>
+          
+            <button type="button" data-group-filter="0" aria-pressed="false">Unit</button>
+          
+            <button type="button" data-group-filter="1" aria-pressed="false">Smoke</button>
+          
+        </div>
+        <label class="test-search"><svg width="16" height="16" viewBox="0 0 16 16" stroke="currentColor" fill="none" stroke-width="1.5" aria-hidden="true"><circle cx="6.7" cy="6.7" r="4.8"/><path d="m10 10 4 4"/></svg><input id="test-search" type="search" placeholder="Filter tests" aria-label="Filter tests"></label>
+        <label class="failed-only"><input type="checkbox" id="failed-only"> Failed only</label>
+      </div>
+    </div>
+    <p id="no-test-matches" class="test-state" role="status" hidden>No tests match the filters.</p>
+
+    
+    
+      <section class="test-group" data-test-group="0">
+        <h2>unit</h2>
+        
+  <details class="package" open>
+    <summary>agburn <span class="count">150</span></summary>
+    
+    
+
+  <details class="suite" open>
+    <summary>aggregate <span class="count">21</span></summary>
+    <ul>
+      
+        <li class="passed" id="test-2">child_session_split_over_several_records_is_one_kid <span class="time">6 ms</span></li>
+      
+        <li class="passed" id="test-1">colliding_root_and_child_ids_roll_up_independently_in_any_input_order <span class="time">6 ms</span></li>
+      
+        <li class="passed" id="test-3">compatibility_fixture_matches_expected_row_metrics <span class="time">8 ms</span></li>
+      
+        <li class="passed" id="test-0">cost_overflow_is_an_error_for_children_and_combined_total <span class="time">6 ms</span></li>
+      
+        <li class="passed" id="test-4">cycles_and_descendants_count_each_price_once_under_smallest_cycle_id <span class="time">6 ms</span></li>
+      
+        <li class="passed" id="test-20">deep_descendants_fold_into_an_unpriced_missing_root_once <span class="time">71 ms</span></li>
+      
+        <li class="passed" id="test-5">models_are_summed_across_the_tree_costliest_first <span class="time">6 ms</span></li>
+      
+        <li class="passed" id="test-6">nonfinite_typed_costs_are_errors <span class="time">7 ms</span></li>
+      
+        <li class="passed" id="test-8">normalized_compatibility_prices_form_three_trees_totaling_seventeen <span class="time">7 ms</span></li>
+      
+        <li class="passed" id="test-7">repeated_identical_record_is_counted_once <span class="time">6 ms</span></li>
+      
+        <li class="passed" id="test-9">root_session_split_over_several_records_adds_them_up <span class="time">6 ms</span></li>
+      
+        <li class="passed" id="test-10">root_titles_preserve_empty_and_never_inherit_child_titles <span class="time">6 ms</span></li>
+      
+        <li class="passed" id="test-11">row_metrics_cover_total_tokens_cache_pct_and_duration_seconds <span class="time">6 ms</span></li>
+      
+        <li class="passed" id="test-12">rows_sort_by_updated_instant_descending_then_id_descending_then_agent_ascending <span class="time">8 ms</span></li>
+      
+        <li class="passed" id="test-13">select_applies_limit_before_computing_share_pct <span class="time">6 ms</span></li>
+      
+        <li class="passed" id="test-14">select_computes_shares_from_cost_then_tokens_then_zero <span class="time">7 ms</span></li>
+      
+        <li class="passed" id="test-15">select_filters_by_inclusive_cutoff_and_excludes_missing_updated <span class="time">6 ms</span></li>
+      
+        <li class="passed" id="test-16">self_link_counts_as_a_priced_root <span class="time">7 ms</span></li>
+      
+        <li class="passed" id="test-17">token_overflow_is_an_error_for_each_counter <span class="time">6 ms</span></li>
+      
+        <li class="passed" id="test-18">tree_timestamps_merge_pricing_and_metadata_across_root_and_children <span class="time">7 ms</span></li>
+      
+        <li class="passed" id="test-19">usage_without_a_model_is_listed_as_unattributed <span class="time">7 ms</span></li>
+      
+    </ul>
+  </details>
+
+
+  <details class="suite">
+    <summary>cli <span class="count">17</span></summary>
+    <ul>
+      
+        <li class="passed" id="test-21">agent_filter_passes_subcommand_to_ccusage_and_isolates_rows <span class="time">21 ms</span></li>
+      
+        <li class="passed" id="test-22">all_agents_json_isolates_identical_ids_and_reports_warnings <span class="time">22 ms</span></li>
+      
+        <li class="passed" id="test-23">antigravity_json_annotation_sqlite_swarm_and_share_pct <span class="time">27 ms</span></li>
+      
+        <li class="passed" id="test-24">antigravity_json_subagent_folds_into_parent <span class="time">24 ms</span></li>
+      
+        <li class="passed" id="test-25">antigravity_reads_the_orca_folder_named_by_the_environment <span class="time">22 ms</span></li>
+      
+        <li class="passed" id="test-30">by_model_applies_to_machine_formats <span class="time">46 ms</span></li>
+      
+        <li class="passed" id="test-26">claude_json_rollup_with_share_pct_and_r05_warning <span class="time">19 ms</span></li>
+      
+        <li class="passed" id="test-33">closed_stdout_pipe_exits_zero_without_stderr <span class="time">73 ms</span></li>
+      
+        <li class="passed" id="test-27">codex_by_model_reads_the_unified_report_for_per_model_cost <span class="time">18 ms</span></li>
+      
+        <li class="passed" id="test-29">codex_json_nested_rollup_index_title_unified_tokens_and_share_pct <span class="time">20 ms</span></li>
+      
+        <li class="passed" id="test-28">help_and_version_exit_zero <span class="time">10 ms</span></li>
+      
+        <li class="passed" id="test-35">invalid_arguments_exit_two <span class="time">55 ms</span></li>
+      
+        <li class="passed" id="test-31">missing_home_exits_one <span class="time">9 ms</span></li>
+      
+        <li class="passed" id="test-32">non_utf8_argument_exits_two_without_panicking <span class="time">11 ms</span></li>
+      
+        <li class="passed" id="test-36">pretty_csv_and_jsonl_formats_and_r14_title_sanitization <span class="time">47 ms</span></li>
+      
+        <li class="passed" id="test-34">pricing_errors_exit_one_with_diagnostic <span class="time">33 ms</span></li>
+      
+        <li class="passed" id="test-37">since_window_filters_and_defaults_to_unlimited_with_local_display_offset <span class="time">53 ms</span></li>
+      
+    </ul>
+  </details>
+
+
+  <details class="suite">
+    <summary>metadata <span class="count">6</span></summary>
+    <ul>
+      
+        <li class="passed" id="test-38">colliding_ids_keep_titles_spans_and_parents_within_each_agent <span class="time">6 ms</span></li>
+      
+        <li class="passed" id="test-39">cycles_and_descendants_choose_the_smallest_cycle_id_in_any_order <span class="time">6 ms</span></li>
+      
+        <li class="passed" id="test-42">deep_chains_resolve_to_missing_roots_without_recursion <span class="time">15 ms</span></li>
+      
+        <li class="passed" id="test-40">partial_records_widen_spans_by_instant_and_preserve_absent_fields <span class="time">6 ms</span></li>
+      
+        <li class="passed" id="test-41">provided_empty_title_clears_an_existing_title <span class="time">8 ms</span></li>
+      
+        <li class="passed" id="test-43">self_links_resolve_to_their_own_agent_qualified_key <span class="time">6 ms</span></li>
+      
+    </ul>
+  </details>
+
+
+  <details class="suite">
+    <summary>pricing <span class="count">43</span></summary>
+    <ul>
+      
+        <li class="passed" id="test-44">command::default_preserves_non_utf8_paths <span class="time">6 ms</span></li>
+      
+        <li class="passed" id="test-45">command::default_rejects_nul_in_the_executable_path <span class="time">5 ms</span></li>
+      
+        <li class="passed" id="test-46">command::default_rejects_paths_without_an_absolute_executable_location <span class="time">6 ms</span></li>
+      
+        <li class="passed" id="test-47">command::default_uses_the_sibling_native_helper <span class="time">6 ms</span></li>
+      
+        <li class="passed" id="test-48">command::invalid_overrides_explain_how_to_fix_the_setting <span class="time">7 ms</span></li>
+      
+        <li class="passed" id="test-50">command::override_preserves_posix_shlex_arguments <span class="time">9 ms</span></li>
+      
+        <li class="passed" id="test-49">command::session_command_for_agent_uses_focused_subcommand_when_selected <span class="time">6 ms</span></li>
+      
+        <li class="passed" id="test-51">competing_envelope_keys_are_errors_even_when_equal <span class="time">6 ms</span></li>
+      
+        <li class="passed" id="test-52">empty_arrays_are_successful_reports <span class="time">6 ms</span></li>
+      
+        <li class="passed" id="test-53">leading_recognized_log_lines_are_ignored <span class="time">6 ms</span></li>
+      
+        <li class="passed" id="test-54">malformed_json_and_unrecognized_noise_are_errors <span class="time">6 ms</span></li>
+      
+        <li class="passed" id="test-56">missing_or_wrong_shaped_session_lists_are_errors <span class="time">7 ms</span></li>
+      
+        <li class="passed" id="test-55">non_object_entries_identify_their_position <span class="time">6 ms</span></li>
+      
+        <li class="passed" id="test-57">numbers::cache_and_reasoning_counts_are_not_normalized <span class="time">6 ms</span></li>
+      
+        <li class="passed" id="test-60">numbers::finite_cost_numbers_and_strings_are_preserved <span class="time">11 ms</span></li>
+      
+        <li class="passed" id="test-58">numbers::invalid_alias_is_rejected_even_when_another_alias_is_valid <span class="time">6 ms</span></li>
+      
+        <li class="passed" id="test-59">numbers::invalid_cost_values_identify_the_field_and_row <span class="time">6 ms</span></li>
+      
+        <li class="passed" id="test-63">numbers::invalid_token_values_identify_the_field_and_row <span class="time">9 ms</span></li>
+      
+        <li class="passed" id="test-62">numbers::missing_fields_and_unknown_values_remain_unchanged <span class="time">7 ms</span></li>
+      
+        <li class="passed" id="test-61">numbers::token_integers_preserve_zero_and_large_exact_counts <span class="time">6 ms</span></li>
+      
+        <li class="passed" id="test-86">process::drains_both_pipes_even_when_they_exceed_pipe_capacity <span class="time">142 ms</span></li>
+      
+        <li class="passed" id="test-66">process::executes_literal_arguments_with_telemetry_disabled_and_null_stdin <span class="time">21 ms</span></li>
+      
+        <li class="passed" id="test-64">process::missing_executable_reports_a_path_and_actionable_diagnostic <span class="time">10 ms</span></li>
+      
+        <li class="passed" id="test-67">process::nonzero_exit_reports_program_status_and_bounded_lossy_stderr_tail <span class="time">28 ms</span></li>
+      
+        <li class="passed" id="test-65">process::permission_denial_is_an_actionable_error <span class="time">9 ms</span></li>
+      
+        <li class="passed" id="test-83">process::successful_exit_requires_valid_utf8_and_valid_sessions <span class="time">67 ms</span></li>
+      
+        <li class="passed" id="test-68">process::zero_timeout_terminates_a_child_that_would_run_indefinitely <span class="time">12 ms</span></li>
+      
+        <li class="passed" id="test-69">raw_array_preserves_session_fields_and_order <span class="time">7 ms</span></li>
+      
+        <li class="passed" id="test-70">session::activity_timestamps_follow_precedence_and_ignore_invalid_values <span class="time">8 ms</span></li>
+      
+        <li class="passed" id="test-71">session::cache_writes_add_to_input_and_reasoning_is_already_in_output <span class="time">7 ms</span></li>
+      
+        <li class="passed" id="test-72">session::first_present_alias_wins_even_when_zero <span class="time">7 ms</span></li>
+      
+        <li class="passed" id="test-73">session::focused_sessions_assign_selected_agent_when_missing_and_keep_input_uncached <span class="time">9 ms</span></li>
+      
+        <li class="passed" id="test-74">session::identities_are_normalized_and_agent_qualified_without_deduplication <span class="time">6 ms</span></li>
+      
+        <li class="passed" id="test-75">session::input_plus_cache_writes_overflow_is_actionable <span class="time">8 ms</span></li>
+      
+        <li class="passed" id="test-76">session::malformed_model_breakdown_entries_are_skipped <span class="time">8 ms</span></li>
+      
+        <li class="passed" id="test-77">session::manually_constructed_invalid_numeric_maps_return_errors_without_panicking <span class="time">8 ms</span></li>
+      
+        <li class="passed" id="test-78">session::missing_numbers_default_to_zero_and_large_counts_remain_exact <span class="time">9 ms</span></li>
+      
+        <li class="passed" id="test-79">session::model_breakdown_flagged_missing_pricing_is_unpriced <span class="time">7 ms</span></li>
+      
+        <li class="passed" id="test-80">session::model_breakdowns_become_model_usage_with_cache_writes_as_input <span class="time">6 ms</span></li>
+      
+        <li class="passed" id="test-81">session::portable_fixture_preserves_individual_costs_and_duplicate_records <span class="time">9 ms</span></li>
+      
+        <li class="passed" id="test-82">session::supported_rows_require_nonblank_string_identity_and_string_agent <span class="time">7 ms</span></li>
+      
+        <li class="passed" id="test-84">session::unified_cache_reads_never_reduce_input_for_any_agent <span class="time">7 ms</span></li>
+      
+        <li class="passed" id="test-85">supported_envelopes_extract_objects_ignoring_totals <span class="time">8 ms</span></li>
+      
+    </ul>
+  </details>
+
+
+  <details class="suite">
+    <summary>providers <span class="count">30</span></summary>
+    <ul>
+      
+        <li class="passed" id="test-87">antigravity::brain_title_ignores_uuids_in_folders_above_the_brain_directory <span class="time">15 ms</span></li>
+      
+        <li class="passed" id="test-88">antigravity::clamps_started_to_updated_when_mtime_is_in_the_past <span class="time">10 ms</span></li>
+      
+        <li class="passed" id="test-92">antigravity::corrupt_and_missing_table_databases_retain_spans_without_aborting <span class="time">25 ms</span></li>
+      
+        <li class="passed" id="test-89">antigravity::enforces_annotation_over_cli_over_brain_precedence <span class="time">8 ms</span></li>
+      
+        <li class="passed" id="test-90">antigravity::expands_a_leading_tilde_in_orca_and_t3_code_settings <span class="time">9 ms</span></li>
+      
+        <li class="passed" id="test-91">antigravity::extracts_conversation_spans_and_filters_stale_databases <span class="time">8 ms</span></li>
+      
+        <li class="passed" id="test-96">antigravity::extracts_parent_id_from_trajectory_metadata_blob_and_ignores_self_links <span class="time">29 ms</span></li>
+      
+        <li class="passed" id="test-94">antigravity::extracts_swarm_worker_title_from_sqlite_and_respects_precedence <span class="time">22 ms</span></li>
+      
+        <li class="passed" id="test-93">antigravity::reads_a_root_reached_by_two_paths_only_once <span class="time">10 ms</span></li>
+      
+        <li class="passed" id="test-95">antigravity::reads_folders_named_by_host_settings <span class="time">10 ms</span></li>
+      
+        <li class="passed" id="test-98">antigravity::reads_orca_slots_in_every_platform_data_directory <span class="time">9 ms</span></li>
+      
+        <li class="passed" id="test-97">antigravity::reads_t3_code_profiles_and_config_antigravity <span class="time">8 ms</span></li>
+      
+        <li class="passed" id="test-104">antigravity::time_window_preserves_stale_antigravity_child_under_active_root <span class="time">22 ms</span></li>
+      
+        <li class="passed" id="test-99">antigravity::unescapes_pbtxt_titles_including_octal_hex_unicode_and_malformed <span class="time">9 ms</span></li>
+      
+        <li class="passed" id="test-101">antigravity::unreadable_annotation_and_brain_files_warn_without_aborting <span class="time">9 ms</span></li>
+      
+        <li class="passed" id="test-100">claude::collects_legacy_config_claude_root <span class="time">7 ms</span></li>
+      
+        <li class="passed" id="test-102">claude::collects_root_subagent_spans_and_title_precedence <span class="time">10 ms</span></li>
+      
+        <li class="passed" id="test-103">claude::missing_or_unreadable_files_warn_without_aborting_other_sessions <span class="time">7 ms</span></li>
+      
+        <li class="passed" id="test-105">claude::skips_malformed_json_non_objects_invalid_utf8_and_non_string_fields <span class="time">7 ms</span></li>
+      
+        <li class="passed" id="test-106">claude::time_window_preserves_stale_child_and_stale_root_trees_while_skipping_unrelated <span class="time">8 ms</span></li>
+      
+        <li class="passed" id="test-107">codex::archived_rollouts_supply_parent_links_and_spans <span class="time">8 ms</span></li>
+      
+        <li class="passed" id="test-109">codex::compressed_rollouts_supply_parent_links_and_spans <span class="time">9 ms</span></li>
+      
+        <li class="passed" id="test-108">codex::corrupt_compressed_rollout_warns_and_keeps_other_sessions <span class="time">8 ms</span></li>
+      
+        <li class="passed" id="test-110">codex::index_titles_validate_ids_types_and_empty_overwrites <span class="time">8 ms</span></li>
+      
+        <li class="passed" id="test-111">codex::malformed_headers_and_tail_payloads_fall_back_safely <span class="time">8 ms</span></li>
+      
+        <li class="passed" id="test-113">codex::parent_precedence_and_malformed_nested_containers <span class="time">11 ms</span></li>
+      
+        <li class="passed" id="test-112">codex::stale_topology_preserves_related_trees_and_skips_unrelated_spans <span class="time">8 ms</span></li>
+      
+        <li class="passed" id="test-114">codex::tail_handles_records_over_4096_bytes_and_truncated_final_lines <span class="time">9 ms</span></li>
+      
+        <li class="passed" id="test-116">codex::truncated_compressed_rollout_keeps_parent_link_and_start <span class="time">10 ms</span></li>
+      
+        <li class="passed" id="test-115">codex::unreadable_index_and_session_emit_r05_warnings_without_aborting <span class="time">8 ms</span></li>
+      
+    </ul>
+  </details>
+
+
+  <details class="suite">
+    <summary>render <span class="count">18</span></summary>
+    <ul>
+      
+        <li class="passed" id="test-118">csv_by_model_keeps_a_session_without_model_usage <span class="time">12 ms</span></li>
+      
+        <li class="passed" id="test-119">csv_by_model_writes_model_figures_on_each_line <span class="time">11 ms</span></li>
+      
+        <li class="passed" id="test-117">fmt_duration_covers_all_unit_boundaries <span class="time">6 ms</span></li>
+      
+        <li class="passed" id="test-120">fmt_tokens_and_fmt_usd_cover_boundaries <span class="time">8 ms</span></li>
+      
+        <li class="passed" id="test-121">json_by_model_adds_a_models_array_to_each_session <span class="time">6 ms</span></li>
+      
+        <li class="passed" id="test-124">pretty_by_model_aligns_cost_ordered_details_with_and_without_share <span class="time">12 ms</span></li>
+      
+        <li class="passed" id="test-122">pretty_by_model_aligns_unicode_names_by_terminal_width <span class="time">6 ms</span></li>
+      
+        <li class="passed" id="test-125">pretty_by_model_inlines_single_entries_and_marks_missing_usage <span class="time">10 ms</span></li>
+      
+        <li class="passed" id="test-123">pretty_by_model_shows_no_cost_for_an_unpriced_model <span class="time">6 ms</span></li>
+      
+        <li class="passed" id="test-126">render_csv_handles_empty_headers_pct_and_quoting <span class="time">7 ms</span></li>
+      
+        <li class="passed" id="test-128">render_json_empty_rows_returns_empty_array_with_newline <span class="time">9 ms</span></li>
+      
+        <li class="passed" id="test-127">render_json_matches_compatibility_fixture_expected_rows <span class="time">7 ms</span></li>
+      
+        <li class="passed" id="test-129">render_jsonl_handles_empty_and_non_empty_rows <span class="time">10 ms</span></li>
+      
+        <li class="passed" id="test-130">render_pretty_aligns_column_headers_with_rows <span class="time">9 ms</span></li>
+      
+        <li class="passed" id="test-132">render_pretty_handles_empty_pct_and_r14_sanitization <span class="time">8 ms</span></li>
+      
+        <li class="passed" id="test-131">row_to_json_applies_display_offset_to_timestamps_and_formatted_times <span class="time">7 ms</span></li>
+      
+        <li class="passed" id="test-134">row_to_json_formats_missing_timestamps_duration_and_cache_pct <span class="time">7 ms</span></li>
+      
+        <li class="passed" id="test-133">row_to_json_toggles_share_pct_fields_with_show_pct <span class="time">6 ms</span></li>
+      
+    </ul>
+  </details>
+
+
+  <details class="suite">
+    <summary>timestamps <span class="count">6</span></summary>
+    <ul>
+      
+        <li class="passed" id="test-135">accepts_valid_calendar_boundaries <span class="time">6 ms</span></li>
+      
+        <li class="passed" id="test-137">fractions_are_normalized_to_microseconds_without_rounding <span class="time">8 ms</span></li>
+      
+        <li class="passed" id="test-136">naive_calendar_forms_use_utc_and_default_missing_time_parts <span class="time">6 ms</span></li>
+      
+        <li class="passed" id="test-138">parses_provider_offsets_and_preserves_the_explicit_offset <span class="time">6 ms</span></li>
+      
+        <li class="passed" id="test-139">rejects_missing_malformed_and_invalid_calendar_or_time_values <span class="time">6 ms</span></li>
+      
+        <li class="passed" id="test-140">values_compare_by_instant_across_offsets <span class="time">8 ms</span></li>
+      
+    </ul>
+  </details>
+
+
+  <details class="suite">
+    <summary>watch <span class="count">5</span></summary>
+    <ul>
+      
+        <li class="passed" id="test-141">broken_pipe_restores_alt_screen_and_returns_ok <span class="time">6 ms</span></li>
+      
+        <li class="passed" id="test-142">csv_watch_recovers_from_pricing_errors_and_emits_header_once_on_first_success <span class="time">7 ms</span></li>
+      
+        <li class="passed" id="test-143">non_tty_pretty_watch_skips_escape_sequences_and_prints_stopped <span class="time">9 ms</span></li>
+      
+        <li class="passed" id="test-144">today_rolls_over_at_midnight_while_now_stays_anchored <span class="time">7 ms</span></li>
+      
+        <li class="passed" id="test-145">tty_pretty_watch_manages_alt_screen_clears_and_prints_stopped <span class="time">7 ms</span></li>
+      
+    </ul>
+  </details>
+
+
+  <details class="suite">
+    <summary>window <span class="count">4</span></summary>
+    <ul>
+      
+        <li class="passed" id="test-146">cutoff_at_recomputes_today_across_rollover_and_keeps_since_and_now_anchored <span class="time">7 ms</span></li>
+      
+        <li class="passed" id="test-148">effective_limit_defaults_to_fifteen_or_unlimited_when_windowed <span class="time">6 ms</span></li>
+      
+        <li class="passed" id="test-147">midnight_in_tz_resolves_dst_transition_day_midnight_offset_r10 <span class="time">6 ms</span></li>
+      
+        <li class="passed" id="test-149">parse_since_date_accepts_valid_date_and_rejects_invalid <span class="time">5 ms</span></li>
+      
+    </ul>
+  </details>
+
+  </details>
+
+
+      </section>
+    
+      <section class="test-group" data-test-group="1">
+        <h2>smoke</h2>
+        
+
+  <details class="suite">
+    <summary>smoke <span class="count">2</span></summary>
+    <ul>
+      
+        <li class="passed" id="test-150">Prints help <span class="time">52 ms</span></li>
+      
+        <li class="passed" id="test-151">Prints version <span class="time">52 ms</span></li>
+      
+    </ul>
+  </details>
+
+      </section>
+    
+
+  </div>
+</div>
+
+      </main>
+      <footer class="page-footer">
+        <p>
+<svg class="covane-logo covane-logo-tight" aria-hidden="true" viewBox="0 0 64 64" width="64" height="64">
+  <rect x="4" y="4" width="8" height="56" fill="#263A4B" />
+  <rect x="4" y="4" width="8" height="26" class="logo-accent" fill="#76B1E3" />
+  <rect x="4" y="50" width="8" height="10" class="logo-accent" fill="#76B1E3" />
+  <rect x="18" y="4" width="42" height="10" class="logo-bars" fill="#E5ECF3" />
+  <rect x="26" y="19.3" width="26" height="10" class="logo-bars" fill="#E5ECF3" />
+  <rect x="26" y="34.7" width="18" height="10" class="logo-bars" fill="#E5ECF3" />
+  <rect x="18" y="50" width="34" height="10" class="logo-bars" fill="#E5ECF3" />
+</svg><span>Generated by <a href="https://covane.edudar.dev">covane</a></span></p>
+      </footer>
+    </div>
+    
+    
+      <script>(() => {
+  const format = new Intl.DateTimeFormat(undefined, { dateStyle: "short", timeStyle: "short" });
+  for (const time of document.querySelectorAll("time[datetime]")) {
+    time.textContent = format.format(new Date(time.dateTime));
+  }
+})();</script>
+    
+    
+      <script>(() => {
+  const controls = document.querySelector('.test-filters');
+  if (!controls) return;
+  controls.hidden = false;
+  const noMatches = document.querySelector('#no-test-matches');
+  const search = document.querySelector('#test-search');
+  const failed = document.querySelector('#failed-only');
+  const buttons = [...controls.querySelectorAll('[data-group-filter]')];
+  const summaries = [...document.querySelectorAll('[data-summary-group]')];
+  let selected = 'all';
+  const showSummary = () => summaries.forEach(summary => {
+    summary.hidden = summary.dataset.summaryGroup !== selected;
+    const label = summary.querySelector('.summary-scope');
+    if (label) label.hidden = true;
+  });
+  showSummary();
+  const filterNode = (node, prefix, query, failuresOnly) => {
+    const label = node.querySelector(':scope > summary').textContent;
+    const nextPrefix = prefix ? `${prefix} ${label}` : label;
+    const directCases = [...node.querySelectorAll(':scope > ul > li')];
+    directCases.forEach(row => {
+      row.hidden = (failuresOnly && !row.classList.contains('failed')) ||
+        !`${nextPrefix} ${row.textContent}`.toLocaleLowerCase().includes(query);
+    });
+    const children = [...node.querySelectorAll(':scope > .package, :scope > .suite')];
+    const hasVisibleChild = children.map(child => filterNode(child, nextPrefix, query, failuresOnly)).some(Boolean);
+    node.hidden = directCases.every(row => row.hidden) && !hasVisibleChild;
+    if (query || failuresOnly) node.open = !node.hidden;
+    return !node.hidden;
+  };
+  const apply = () => {
+    const query = search.value.trim().toLocaleLowerCase();
+    const failuresOnly = failed.checked;
+    const sections = [...document.querySelectorAll('[data-test-group]')];
+    sections.forEach(section => {
+      const groupMatches = selected === 'all' || section.dataset.testGroup === selected;
+      if (section.classList.contains('test-group')) {
+        const entries = [...section.querySelectorAll(':scope > .package, :scope > .suite')];
+        const hasVisibleEntry = entries.map(entry => filterNode(entry, '', query, failuresOnly)).some(Boolean);
+        section.hidden = !groupMatches || !hasVisibleEntry;
+      } else {
+        section.hidden = !groupMatches || !section.textContent.toLocaleLowerCase().includes(query);
+      }
+    });
+    const failures = document.querySelector('.failures');
+    if (failures) failures.hidden = [...failures.querySelectorAll('[data-test-group]')].every(row => row.hidden);
+    noMatches.hidden = sections.some(section => !section.hidden);
+    const allPassed = summaries.some(summary => !summary.hidden && summary.querySelector('.all-passed'));
+    noMatches.textContent = failuresOnly && !query && allPassed
+      ? 'All tests passed.' : 'No tests match the filters.';
+  };
+  buttons.forEach(button => button.addEventListener('click', () => {
+    selected = button.dataset.groupFilter;
+    buttons.forEach(other => other.setAttribute('aria-pressed', String(other === button)));
+    showSummary();
+    apply();
+  }));
+  failed.addEventListener('change', apply);
+  search.addEventListener('input', apply);
+})();</script>
+    
+      <script>(() => {
+  const rail = document.querySelector('.test-cards.rail');
+  // The list of slowest tests is as tall as its names are long, so only a measurement
+  // says whether the whole rail can stay in view.
+  if (!rail || !rail.querySelector('.slowest')) return;
+  const stickyTop = 24;
+  const fit = () => rail.classList.toggle('outgrows-window', rail.offsetHeight + stickyTop > innerHeight);
+  new ResizeObserver(fit).observe(rail);
+  addEventListener('resize', fit);
+})();</script>
+    
+      <script>// Takes a reader to the row the address names: opens the folders above it, which not
+// every browser does itself, and drops whatever hides it.
+(() => {
+  const reveal = () => {
+    const row = location.hash.startsWith('#test-') && document.getElementById(location.hash.slice(1));
+    if (!row) return;
+    if (row.closest('[hidden]')) {
+      const search = document.querySelector('#test-search');
+      search.value = '';
+      document.querySelector('#failed-only').checked = false;
+      search.dispatchEvent(new Event('input'));
+    }
+    // Back and Forward can name a row outside the selected group.
+    if (row.closest('[hidden]')) document.querySelector('[data-group-filter="all"]').click();
+    for (let folder = row.closest('details'); folder; folder = folder.parentElement.closest('details')) {
+      folder.open = true;
+    }
+    row.tabIndex = -1;
+    row.focus({ preventScroll: true });
+    row.scrollIntoView();
+  };
+  // A second visit to the same row leaves the address unchanged, without a hashchange.
+  document.querySelectorAll('.slowest a').forEach(link => link.addEventListener('click', () => {
+    if (link.hash === location.hash) reveal();
+  }));
+  addEventListener('hashchange', reveal);
+  reveal();
+})();</script>
+    
+      <script>(() => {
+  const notice = document.querySelector(".not-latest-notice");
+  if (!notice) return;
+  const { latestUrl, historyUrl } = notice.dataset;
+  if (!latestUrl || typeof fetch !== "function") return;
+  const pathname = location.pathname;
+  const trimmed = pathname.endsWith("/")
+    ? pathname.slice(0, -1)
+    : pathname.slice(0, pathname.lastIndexOf("/"));
+  const rawFolder = trimmed.slice(trimmed.lastIndexOf("/") + 1);
+  if (!rawFolder) return;
+  let currentFolder;
+  try {
+    currentFolder = decodeURIComponent(rawFolder);
+  } catch {
+    return;
+  }
+  const basePath = historyUrl ? historyUrl.slice(0, historyUrl.lastIndexOf("/") + 1) : "../";
+  fetch(latestUrl, { cache: "no-cache" })
+    .then(response => (response.ok ? response.json() : null))
+    .then(latest => {
+      if (
+        !latest || typeof latest.folder !== "string" || !latest.folder ||
+        latest.folder.includes("/") || latest.folder === "." || latest.folder === ".." ||
+        latest.folder === currentFolder
+      ) {
+        return;
+      }
+      const strong = document.createElement("strong");
+      strong.textContent = "Not the latest commit.";
+      const detail = document.createElement("span");
+      const label = latest.commit || latest.folder;
+      detail.textContent = latest.unavailable
+        ? `Latest commit ${label} has no coverage data (${latest.unavailable}).`
+        : `Viewing an earlier commit; latest is ${label}.`;
+      const links = document.createElement("span");
+      links.className = "notice-links";
+      const latestLink = document.createElement("a");
+      latestLink.href = `${basePath}${encodeURIComponent(latest.folder)}/index.html`;
+      latestLink.textContent = "View latest commit";
+      links.append(latestLink);
+      if (historyUrl) {
+        const historyLink = document.createElement("a");
+        historyLink.href = historyUrl;
+        historyLink.textContent = "View history";
+        links.append(historyLink);
+      }
+      notice.replaceChildren(strong, detail, links);
+      notice.hidden = false;
+    })
+    .catch(() => {});
+})();</script>
+    
+  </body>
+</html>

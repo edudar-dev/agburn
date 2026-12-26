@@ -1,5 +1,5 @@
-<svg xmlns="http://www.w3.org/2000/svg" width="209" height="20" role="img" aria-label="coverage: lines 91.9%, regions 88.8%">
-  <title>coverage: lines 91.9%, regions 88.8%</title>
+<svg xmlns="http://www.w3.org/2000/svg" width="209" height="20" role="img" aria-label="coverage: lines 92.1%, regions 89.0%">
+  <title>coverage: lines 92.1%, regions 89.0%</title>
   <clipPath id="corners">
     <rect width="209" height="20" rx="3"/>
   </clipPath>
@@ -27,10 +27,10 @@
   <g font-family="Georgia,'Times New Roman',serif">
     
     <text x="23" y="14" textLength="25" lengthAdjust="spacingAndGlyphs" font-style="italic" font-size="12" fill="#7DB1DD">lines</text>
-    <text x="59" y="14" textLength="39" lengthAdjust="spacingAndGlyphs" font-weight="bold" font-size="13" fill="#73cfaa">91.9%</text>
+    <text x="59" y="14" textLength="39" lengthAdjust="spacingAndGlyphs" font-weight="bold" font-size="13" fill="#73cfaa">92.1%</text>
     
     <text x="109" y="14" textLength="40" lengthAdjust="spacingAndGlyphs" font-style="italic" font-size="12" fill="#7DB1DD">regions</text>
-    <text x="160" y="14" textLength="42" lengthAdjust="spacingAndGlyphs" font-weight="bold" font-size="13" fill="#eabb67">88.8%</text>
+    <text x="160" y="14" textLength="42" lengthAdjust="spacingAndGlyphs" font-weight="bold" font-size="13" fill="#eabb67">89.0%</text>
     
   </g>
 </svg>
