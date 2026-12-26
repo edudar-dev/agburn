@@ -23,14 +23,22 @@ pub fn run_sessions(
     command: &PricingCommand,
     timeout: Duration,
 ) -> Result<Vec<Map<String, Value>>, String> {
-    run_cancellable(command, timeout, &AtomicBool::new(false))
+    run_pricing(command, timeout, None)
 }
 
-/// Stop and reap the pricing child when cancellation is requested.
+/// Cancel the isolated pricing tree, including launchers holding output pipes open.
 pub fn run_cancellable(
     command: &PricingCommand,
     timeout: Duration,
     cancelled: &AtomicBool,
+) -> Result<Vec<Map<String, Value>>, String> {
+    run_pricing(command, timeout, Some(cancelled))
+}
+
+fn run_pricing(
+    command: &PricingCommand,
+    timeout: Duration,
+    cancelled: Option<&AtomicBool>,
 ) -> Result<Vec<Map<String, Value>>, String> {
     let deadline = Instant::now().checked_add(timeout).ok_or_else(|| {
         format!(
@@ -39,7 +47,11 @@ pub fn run_cancellable(
         )
     })?;
     check_cancelled(cancelled)?;
-    let mut child = Command::new(&command.program)
+    let mut process = Command::new(&command.program);
+    let tree = cancelled
+        .map(|_| PricingTree::prepare(&mut process))
+        .transpose()?;
+    let mut child = process
         .args(&command.args)
         .env("DO_NOT_TRACK", "1")
         .stdin(Stdio::null())
@@ -53,8 +65,12 @@ pub fn run_cancellable(
             )
         })?;
     let mut reaped = false;
+    let mut captured_all = false;
     let child_pid = child.id();
     let result = (|| {
+        if let Some(tree) = &tree {
+            tree.attach(&child)?;
+        }
         let stdout = child.stdout.take().ok_or("stdout pipe unavailable")?;
         let stderr = child.stderr.take().ok_or("stderr pipe unavailable")?;
         let stdout = start_capture(stdout, read_stdout)?;
@@ -73,6 +89,7 @@ pub fn run_cancellable(
         };
         let stdout = captured(stdout, deadline, cancelled, "stdout")?;
         let stderr = captured(stderr, deadline, cancelled, "stderr")?;
+        captured_all = true;
         if !status.success() {
             return Err(format!(
                 "exited with {status}: {}",
@@ -84,10 +101,24 @@ pub fn run_cancellable(
         parse_sessions(&output)
     })();
     let result = match result {
-        Err(error) if !reaped => match terminate(&mut child) {
-            Ok(()) => Err(error),
-            Err(cleanup) => Err(format!("{error}; {cleanup}")),
-        },
+        Err(error) => {
+            // After capture the group ID may be reused. Only signal while
+            // the child or the writers of its pipes are still outstanding.
+            let stop = if captured_all {
+                Ok(())
+            } else {
+                tree.as_ref().map_or(Ok(()), |tree| tree.stop(&child))
+            };
+            let reap = if reaped {
+                Ok(())
+            } else {
+                terminate(&mut child)
+            };
+            match stop.and(reap) {
+                Ok(()) => Err(error),
+                Err(cleanup) => Err(format!("{error}; {cleanup}")),
+            }
+        }
         result => result,
     };
     result.map_err(|error| {
@@ -98,8 +129,8 @@ pub fn run_cancellable(
     })
 }
 
-fn check_cancelled(cancelled: &AtomicBool) -> Result<(), String> {
-    if cancelled.load(Ordering::Acquire) {
+fn check_cancelled(cancelled: Option<&AtomicBool>) -> Result<(), String> {
+    if cancelled.is_some_and(|flag| flag.load(Ordering::Acquire)) {
         return Err("pricing cancelled".into());
     }
     Ok(())
@@ -151,7 +182,7 @@ fn read_stderr_tail(pipe: &mut dyn Read) -> io::Result<Vec<u8>> {
 fn captured(
     receiver: Receiver<io::Result<Vec<u8>>>,
     deadline: Instant,
-    cancelled: &AtomicBool,
+    cancelled: Option<&AtomicBool>,
     stream: &str,
 ) -> Result<Vec<u8>, String> {
     loop {
@@ -184,3 +215,12 @@ fn terminate(child: &mut Child) -> Result<(), String> {
         },
     }
 }
+
+#[cfg(unix)]
+mod unix;
+#[cfg(unix)]
+use unix::PricingTree;
+#[cfg(windows)]
+mod windows;
+#[cfg(windows)]
+use windows::PricingTree;
