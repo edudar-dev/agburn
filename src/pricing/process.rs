@@ -65,7 +65,6 @@ fn run_pricing(
             )
         })?;
     let mut reaped = false;
-    let mut captured_all = false;
     let child_pid = child.id();
     let result = (|| {
         if let Some(tree) = &tree {
@@ -75,6 +74,10 @@ fn run_pricing(
         let stderr = child.stderr.take().ok_or("stderr pipe unavailable")?;
         let stdout = start_capture(stdout, read_stdout)?;
         let stderr = start_capture(stderr, read_stderr_tail)?;
+        // Keep the leader's PID reserved until both pipes close. A writer
+        // may have moved to another group, leaving the old ID reusable.
+        let stdout = captured(stdout, deadline, cancelled, "stdout")?;
+        let stderr = captured(stderr, deadline, cancelled, "stderr")?;
         let status = loop {
             check_cancelled(cancelled)?;
             let remaining = remaining(deadline)?;
@@ -87,9 +90,6 @@ fn run_pricing(
             }
             thread::sleep(POLL_INTERVAL.min(remaining));
         };
-        let stdout = captured(stdout, deadline, cancelled, "stdout")?;
-        let stderr = captured(stderr, deadline, cancelled, "stderr")?;
-        captured_all = true;
         if !status.success() {
             return Err(format!(
                 "exited with {status}: {}",
@@ -102,9 +102,7 @@ fn run_pricing(
     })();
     let result = match result {
         Err(error) => {
-            // After capture the group ID may be reused. Only signal while
-            // the child or the writers of its pipes are still outstanding.
-            let stop = if captured_all {
+            let stop = if reaped {
                 Ok(())
             } else {
                 tree.as_ref().map_or(Ok(()), |tree| tree.stop(&child))

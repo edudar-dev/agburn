@@ -4,6 +4,10 @@ mod command;
 #[path = "pricing/numbers.rs"]
 mod numbers;
 
+#[cfg(windows)]
+#[path = "pricing/windows.rs"]
+mod windows;
+
 #[path = "pricing/process.rs"]
 mod process;
 
