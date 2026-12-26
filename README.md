@@ -208,6 +208,8 @@ discovery use pinned `chrono` 0.4.45 with its `std` and `clock` features; it acc
 provider ISO calendar dates/times, UTC or numeric offsets, and naive UTC (fractions
 truncate to microseconds, and fractional timezone offsets are unsupported). Chrono and
 its `num-traits`/build-time `autocfg` dependencies offer MIT or Apache-2.0 licenses.
+The model table uses `unicode-width` 0.2.3 (MIT or Apache-2.0) for terminal column
+widths. It requires no native libraries.
 Antigravity SQLite state reading uses pinned `rusqlite` 0.43.0 with its `bundled` feature
 (MIT license for `rusqlite`, public domain for bundled SQLite), which compiles SQLite
 from source and requires a C compiler and native linker/build tools at build time with

@@ -4,6 +4,7 @@ use crate::timestamps::Timestamp;
 use chrono::{FixedOffset, SecondsFormat};
 use serde_json::{Map, Value, json};
 use std::fmt::Write;
+use unicode_width::UnicodeWidthStr;
 
 const SECONDS_PER_MINUTE: u64 = 60;
 const SECONDS_PER_HOUR: u64 = 3600;
@@ -332,7 +333,7 @@ pub fn render_pretty_by_model(
     for line in &lines {
         for (width, cell) in table.widths[..TITLE_COLUMN].iter_mut().zip(line) {
             if *width > 0 {
-                *width = (*width).max(cell.chars().count());
+                *width = (*width).max(cell.width());
             }
         }
     }
@@ -413,7 +414,11 @@ impl PrettyTable {
             let value = cell.as_ref();
             if index == TITLE_COLUMN {
                 out.push_str(value);
-            } else if index < DURATION_COLUMN || index == MODEL_COLUMN {
+            } else if index == MODEL_COLUMN {
+                // Rust's format widths count characters, not terminal columns.
+                let padding = width.saturating_sub(value.width());
+                let _ = write!(out, "{value}{:padding$}", "");
+            } else if index < DURATION_COLUMN {
                 let _ = write!(out, "{value:<width$}");
             } else {
                 let _ = write!(out, "{value:>width$}");

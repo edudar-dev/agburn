@@ -483,6 +483,31 @@ fn pretty_by_model_aligns_cost_ordered_details_with_and_without_share() {
 }
 
 #[test]
+fn pretty_by_model_aligns_unicode_names_by_terminal_width() {
+    use unicode_width::UnicodeWidthStr;
+
+    let sessions = parse_sessions(
+        r#"[{"period":"wide","totalCost":1,"modelBreakdowns":[{"modelName":"模型","cost":1}]},
+        {"period":"accent","totalCost":1,"modelBreakdowns":[{"modelName":"e\u0301","cost":1}]},
+        {"period":"both","totalCost":2,"modelBreakdowns":[{"modelName":"模型模型","cost":1},
+        {"modelName":"e\u0301","cost":1}]}]"#,
+    )
+    .unwrap();
+    let rows = build_rows(
+        &normalize_unified_sessions(&sessions).unwrap(),
+        &Metadata::default(),
+    )
+    .unwrap();
+    let out = render_pretty_by_model(&rows, true, None);
+    let header = out.lines().next().unwrap();
+    let total_end = header.find("TOTAL").unwrap() + "TOTAL".len();
+    for line in out.lines().skip(2) {
+        let (prefix, _) = line.split_once('$').unwrap();
+        assert_eq!(prefix.width() + "$1.00".len(), total_end, "{line}");
+    }
+}
+
+#[test]
 fn pretty_by_model_shows_no_cost_for_an_unpriced_model() {
     let out = render_pretty_by_model(&[row_with_model(0.0, true)], true, None);
     let lines: Vec<_> = out.lines().collect();
