@@ -1,4 +1,4 @@
-use crate::aggregate::Row;
+use crate::aggregate::{Row, UNATTRIBUTED_MODEL};
 use crate::metadata::Agent;
 use crate::timestamps::Timestamp;
 use chrono::{FixedOffset, SecondsFormat};
@@ -15,8 +15,7 @@ const TOKENS_PER_THOUSAND: u64 = 1_000;
 const TOKENS_PER_MILLION: u64 = 1_000_000;
 const PRETTY_COST_DECIMALS: usize = 3;
 const PRETTY_SEPARATOR_EXTRA: usize = 25;
-/// Spans the AGENT through DUR columns, so a model line's cost sits under TOTAL.
-const PRETTY_MODEL_WIDTH: usize = 57;
+const MODEL_INDENT: &str = "  ";
 
 /// Output serialization format.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -301,98 +300,167 @@ pub fn render_csv(
     out
 }
 
-/// [`render_pretty`] with one indented line per model below each session.
+/// Show single priced models inline and indent breakdowns beneath their sessions.
 pub fn render_pretty_by_model(
     rows: &[Row],
     show_pct: bool,
     display_offset: Option<FixedOffset>,
 ) -> String {
-    pretty_table(rows, show_pct, display_offset, |out, row| {
-        let pct = if show_pct { " |       " } else { "" };
-        for usage in row.models() {
-            let cost = usage.known_cost().map_or_else(|| "-".into(), fmt_usd);
-            let cache = usage
-                .cache_pct()
-                .map_or_else(|| "-".into(), |p| format!("{p:.0}%"));
-            let _ = writeln!(
-                out,
-                "  {:<PRETTY_MODEL_WIDTH$} | {cost:>7} | {:>7} | {:>7}{pct} | {:>4} | \
-                 {:>7} | {:>8} | {:>7} | {cache:>6} |",
-                sanitize_pretty_title(&usage.model),
-                "",
-                "",
-                "",
-                fmt_tokens(usage.input_tokens),
-                fmt_tokens(usage.cache_tokens),
-                fmt_tokens(usage.output_tokens),
-            );
+    let mut lines = Vec::new();
+    for row in rows {
+        let mut session = session_cells(row, display_offset);
+        match row.models() {
+            [] => session[MODEL_COLUMN] = "-".into(),
+            [usage] if usage.known_cost().is_some() => {
+                session[MODEL_COLUMN] = sanitize_pretty_title(&usage.model);
+            }
+            models => {
+                let count = models
+                    .iter()
+                    .filter(|usage| usage.model != UNATTRIBUTED_MODEL)
+                    .count();
+                let suffix = if count == 1 { "" } else { "s" };
+                session[MODEL_COLUMN] = format!("{count} model{suffix}");
+                lines.push(session);
+                lines.extend(models.iter().map(model_cells));
+                continue;
+            }
         }
-    })
+        lines.push(session);
+    }
+    let mut table = PrettyTable::new(show_pct);
+    for line in &lines {
+        for (width, cell) in table.widths[..TITLE_COLUMN].iter_mut().zip(line) {
+            if *width > 0 {
+                *width = (*width).max(cell.chars().count());
+            }
+        }
+    }
+    let mut out = table.start(rows.is_empty());
+    for line in lines {
+        table.write(&mut out, &line);
+    }
+    out
 }
 
 /// Render aggregated rows as a human-readable table with sanitized titles.
 pub fn render_pretty(rows: &[Row], show_pct: bool, display_offset: Option<FixedOffset>) -> String {
-    pretty_table(rows, show_pct, display_offset, |_, _| {})
+    let mut table = PrettyTable::new(show_pct);
+    table.widths[MODEL_COLUMN] = 0;
+    table.separator = " | ";
+    let mut out = table.start(rows.is_empty());
+    for row in rows {
+        table.write(&mut out, &session_cells(row, display_offset));
+    }
+    out
 }
 
-fn pretty_table(
-    rows: &[Row],
-    show_pct: bool,
-    display_offset: Option<FixedOffset>,
-    after_row: impl Fn(&mut String, &Row),
-) -> String {
-    let pct_hdr = if show_pct { " |  SHARE" } else { "" };
-    let hdr = format!(
-        "AGENT       | ID       | STARTED     | UPDATED     |    DUR |   TOTAL |    MAIN |   \
-         CHILD{pct_hdr} | KIDS |      IN |    CACHE |     OUT | CACHE% | CHAT NAME"
-    );
-    let mut out = format!(
-        "{hdr}\n{}\n",
-        "-".repeat(hdr.len() + PRETTY_SEPARATOR_EXTRA)
-    );
-    if rows.is_empty() {
-        out.push_str("(no sessions in window yet)\n");
-        return out;
+// Padding sets the default column widths. Model reports expand them to fit.
+#[rustfmt::skip]
+const PRETTY_HEADER: [&str; 16] = [
+    "AGENT      ", "ID      ", "STARTED    ", "UPDATED    ", "   DUR", "MODEL",
+    "  TOTAL", "   MAIN", "  CHILD", " SHARE", "KIDS", "     IN", "   CACHE",
+    "    OUT", "CACHE%", "CHAT NAME",
+];
+const PRETTY_COLUMNS: usize = PRETTY_HEADER.len();
+const DURATION_COLUMN: usize = 4;
+const MODEL_COLUMN: usize = 5;
+const TOTAL_COLUMN: usize = 6;
+const SHARE_COLUMN: usize = 9;
+const INPUT_COLUMN: usize = 11;
+const CACHE_COLUMN: usize = 12;
+const OUTPUT_COLUMN: usize = 13;
+const CACHE_PCT_COLUMN: usize = 14;
+const TITLE_COLUMN: usize = PRETTY_COLUMNS - 1;
+type PrettyCells = [String; PRETTY_COLUMNS];
+
+struct PrettyTable {
+    widths: [usize; PRETTY_COLUMNS],
+    separator: &'static str,
+}
+
+impl PrettyTable {
+    fn new(show_pct: bool) -> Self {
+        let mut widths = PRETTY_HEADER.map(str::len);
+        if !show_pct {
+            widths[SHARE_COLUMN] = 0;
+        }
+        Self {
+            widths,
+            separator: "  ",
+        }
     }
-    for row in rows {
-        let (_, started_fmt) = format_timestamp_pair(row.started, display_offset);
-        let (_, updated_fmt) = format_timestamp_pair(row.updated, display_offset);
-        let short_id: String = row.key.id.chars().take(SHORT_ID_CHARS).collect();
-        let kids = if row.kids > 0 {
+
+    fn start(&self, is_empty: bool) -> String {
+        let mut out = String::new();
+        self.write(&mut out, &PRETTY_HEADER);
+        out.push_str(&"-".repeat(out.len() - 1 + PRETTY_SEPARATOR_EXTRA));
+        out.push('\n');
+        if is_empty {
+            out.push_str("(no sessions in window yet)\n");
+        }
+        out
+    }
+
+    fn write(&self, out: &mut String, cells: &[impl AsRef<str>; PRETTY_COLUMNS]) {
+        for (index, (cell, width)) in cells.iter().zip(self.widths).enumerate() {
+            if width == 0 {
+                continue;
+            }
+            if index > 0 {
+                out.push_str(self.separator);
+            }
+            let value = cell.as_ref();
+            if index == TITLE_COLUMN {
+                out.push_str(value);
+            } else if index < DURATION_COLUMN || index == MODEL_COLUMN {
+                let _ = write!(out, "{value:<width$}");
+            } else {
+                let _ = write!(out, "{value:>width$}");
+            }
+        }
+        out.push('\n');
+    }
+}
+
+fn pretty_cache_pct(pct: Option<f64>) -> String {
+    pct.map_or_else(|| "-".into(), |p| format!("{p:.0}%"))
+}
+
+fn session_cells(row: &Row, offset: Option<FixedOffset>) -> PrettyCells {
+    [
+        agent_name(row.key.agent).into(),
+        row.key.id.chars().take(SHORT_ID_CHARS).collect(),
+        format_timestamp_pair(row.started, offset).1,
+        format_timestamp_pair(row.updated, offset).1,
+        fmt_duration(row.duration_seconds()),
+        String::new(),
+        fmt_usd(row.total_cost()),
+        fmt_usd(row.main_cost()),
+        fmt_usd(row.child_cost()),
+        format!("{:.1}%", row.share_pct),
+        if row.kids > 0 {
             format!("+{}", row.kids)
         } else {
             "0".into()
-        };
-        let pct = if show_pct {
-            format!(" | {:>5.1}%", row.share_pct)
-        } else {
-            String::new()
-        };
-        let cache = row
-            .cache_pct()
-            .map_or_else(|| "-".into(), |p| format!("{p:.0}%"));
-        let _ = writeln!(
-            out,
-            "{:<11} | {:<8} | {:<11} | {:<11} | {:>6} | {:>7} | {:>7} | {:>7}{pct} | \
-             {:>4} | {:>7} | {:>8} | {:>7} | {:>6} | {}",
-            agent_name(row.key.agent),
-            short_id,
-            started_fmt,
-            updated_fmt,
-            fmt_duration(row.duration_seconds()),
-            fmt_usd(row.total_cost()),
-            fmt_usd(row.main_cost()),
-            fmt_usd(row.child_cost()),
-            kids,
-            fmt_tokens(row.input_tokens),
-            fmt_tokens(row.cache_tokens),
-            fmt_tokens(row.output_tokens),
-            cache,
-            sanitize_pretty_title(&row.title),
-        );
-        after_row(&mut out, row);
-    }
-    out
+        },
+        fmt_tokens(row.input_tokens),
+        fmt_tokens(row.cache_tokens),
+        fmt_tokens(row.output_tokens),
+        pretty_cache_pct(row.cache_pct()),
+        sanitize_pretty_title(&row.title),
+    ]
+}
+
+fn model_cells(usage: &crate::pricing::session::ModelUsage) -> PrettyCells {
+    let mut cells = PrettyCells::default();
+    cells[MODEL_COLUMN] = format!("{MODEL_INDENT}{}", sanitize_pretty_title(&usage.model));
+    cells[TOTAL_COLUMN] = usage.known_cost().map_or_else(|| "-".into(), fmt_usd);
+    cells[INPUT_COLUMN] = fmt_tokens(usage.input_tokens);
+    cells[CACHE_COLUMN] = fmt_tokens(usage.cache_tokens);
+    cells[OUTPUT_COLUMN] = fmt_tokens(usage.output_tokens);
+    cells[CACHE_PCT_COLUMN] = pretty_cache_pct(usage.cache_pct());
+    cells
 }
 
 fn csv_escape(field: &str) -> String {

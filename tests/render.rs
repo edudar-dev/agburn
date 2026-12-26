@@ -411,37 +411,87 @@ fn row_with_model(cost: f64, is_unpriced: bool) -> Row {
 }
 
 #[test]
-fn pretty_by_model_adds_an_aligned_sanitized_line_per_model() {
-    let rows = [row_with_model(1.5, false)];
+fn pretty_by_model_inlines_single_entries_and_marks_missing_usage() {
+    let mut single = row_with_model(1.5, false);
+    single.title = "Sample\nchat".into();
+    let rows = [
+        single,
+        build_row(Agent::Claude, "unknown", 1.0, 0, None, None),
+        build_row(Agent::Claude, "empty", 0.0, 0, None, None),
+    ];
     let out = render_pretty_by_model(&rows, false, None);
-    let base = render_pretty(&rows, false, None);
-    let line = out.strip_prefix(&base).unwrap();
-    assert!(line.starts_with("  model-a "), "{line}");
-    let cells: Vec<_> = line.trim_end().split('|').map(str::trim).collect();
-    assert_eq!(
-        cells,
-        [
-            "model-a", "$1.50", "", "", "", "1.0k", "3.0k", "5", "75%", ""
-        ]
-    );
-    let parent = base.lines().last().unwrap();
-    assert_eq!(
-        line.find('|'),
-        parent.match_indices('|').nth(4).map(|found| found.0)
-    );
+    let lines: Vec<_> = out.lines().collect();
+    assert_eq!(lines.len(), 5);
+    let model = lines[0].find("MODEL").unwrap();
+    let total = lines[0].find("TOTAL").unwrap();
+    assert!(lines[0].contains("DUR  MODEL"));
+    assert!(!out.contains(['|', '\x1b']));
+    assert_eq!(lines[2][model..total].trim(), "model-a");
+    assert!(lines[2].ends_with("Sample chat"));
+    assert_eq!(lines[3][model..total].trim(), "(unattributed)");
+    assert_eq!(lines[4][model..total].trim(), "-");
+}
+
+#[test]
+fn pretty_by_model_aligns_cost_ordered_details_with_and_without_share() {
+    let sessions = parse_sessions(
+        r#"[{"period":"sample","totalCost":7,"inputTokens":12,"cacheReadTokens":4,"outputTokens":7,
+        "modelBreakdowns":[{"modelName":"short","cost":2},{"modelName":"long-model-name","cost":4,
+        "inputTokens":12,"cacheReadTokens":4,"outputTokens":7}]}]"#,
+    )
+    .unwrap();
+    let rows = build_rows(
+        &normalize_unified_sessions(&sessions).unwrap(),
+        &Metadata::default(),
+    )
+    .unwrap();
+    for show_pct in [false, true] {
+        let out = render_pretty_by_model(&rows, show_pct, None);
+        let lines: Vec<_> = out.lines().collect();
+        assert_eq!(lines.len(), 6);
+        let header = lines[0];
+        assert_eq!(header.contains("SHARE"), show_pct);
+        let model = header.find("MODEL").unwrap();
+        let total_end = header.find("TOTAL").unwrap() + "TOTAL".len();
+        let kids_end = header.find("KIDS").unwrap() + "KIDS".len();
+        assert_eq!(lines[2][model..].split("  ").next(), Some("2 models"));
+        assert_eq!(lines[2][total_end..kids_end].contains('%'), show_pct);
+        for (line, name, cost) in [
+            (lines[3], "long-model-name", "$4.00"),
+            (lines[4], "short", "$2.00"),
+            (lines[5], "(unattributed)", "$1.00"),
+        ] {
+            assert!(line[..model].trim().is_empty());
+            assert!(line[model..].starts_with(&format!("  {name}")));
+            assert!(line[..total_end].ends_with(cost));
+            assert!(line[total_end..kids_end].trim().is_empty());
+        }
+        for (column, value) in [
+            (" IN", "12"),
+            ("CACHE", "4"),
+            ("OUT", "7"),
+            ("CACHE%", "25%"),
+        ] {
+            let end = header.find(column).unwrap() + column.len();
+            assert!(lines[3][..end].ends_with(value), "{column} {out}");
+        }
+        assert_eq!(
+            lines[3].find("$4.00").unwrap(),
+            model + "  long-model-name    ".len()
+        );
+    }
 }
 
 #[test]
 fn pretty_by_model_shows_no_cost_for_an_unpriced_model() {
     let out = render_pretty_by_model(&[row_with_model(0.0, true)], true, None);
-    let cells: Vec<_> = out
-        .lines()
-        .last()
-        .unwrap()
-        .split('|')
-        .map(str::trim)
-        .collect();
-    assert_eq!(cells[..2], ["model-a", "-"]);
+    let lines: Vec<_> = out.lines().collect();
+    assert_eq!(lines.len(), 4);
+    let total_end = lines[0].find("TOTAL").unwrap() + "TOTAL".len();
+    assert!(lines[2][..total_end].ends_with("$0.00"));
+    let model = lines[0].find("MODEL").unwrap();
+    assert!(lines[3][model..].starts_with("  model-a"));
+    assert!(lines[3][..total_end].ends_with('-'));
 }
 
 #[test]
