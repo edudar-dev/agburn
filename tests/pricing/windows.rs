@@ -66,5 +66,5 @@ if exist "%~dp0launcher.cmd" goto running
         started && stopped,
         "worker did not start or stop: {result:?}"
     );
-    assert!(result.unwrap().unwrap_err().contains("cancelled"));
+    assert!(String::from(result.unwrap().unwrap_err()).contains("cancelled"));
 }

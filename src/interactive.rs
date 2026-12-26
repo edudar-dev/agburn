@@ -1,4 +1,4 @@
-use super::{CliOptions, INTERRUPTED, collect_rows};
+use super::{CliOptions, INTERRUPTED, PricingError, collect_rows};
 use agburn::{
     aggregate::Row,
     render::{render_pretty, render_pretty_by_model},
@@ -26,7 +26,8 @@ const HEADER_LINES: usize = 2;
 const STATUS_LINES: usize = 1;
 const INPUT_POLL: Duration = Duration::from_millis(50);
 
-type Report = Result<(Vec<Row>, Vec<String>), String>;
+type Report = Result<(Vec<Row>, Vec<String>), PricingError>;
+type DisplayReport = Result<(Vec<Row>, Vec<String>), String>;
 
 struct Refresh {
     cancelled: Arc<AtomicBool>,
@@ -39,14 +40,20 @@ impl Refresh {
         opts.by_model = true;
         let cancelled = Arc::new(AtomicBool::new(false));
         let request = cancelled.clone();
-        let worker = thread::Builder::new().spawn(move || collect_rows(&opts, now, &request))?;
+        let worker =
+            thread::Builder::new().spawn(move || collect_rows(&opts, now, Some(&request)))?;
         Ok(Self { cancelled, worker })
     }
 
-    fn finish(self) -> io::Result<Report> {
-        self.worker
+    fn finish(self) -> io::Result<DisplayReport> {
+        match self
+            .worker
             .join()
-            .map_err(|_| io::Error::other("refresh worker panicked"))
+            .map_err(|_| io::Error::other("refresh worker panicked"))?
+        {
+            Err(PricingError::Cleanup(error)) => Err(io::Error::other(error)),
+            report => Ok(report.map_err(String::from)),
+        }
     }
 }
 
@@ -103,7 +110,7 @@ impl View {
         }
     }
 
-    fn update(&mut self, report: Report, now: DateTime<Local>) {
+    fn update(&mut self, report: DisplayReport, now: DateTime<Local>) {
         match report {
             Ok((rows, warnings)) => {
                 self.rows = rows;
@@ -200,6 +207,35 @@ fn with_terminal(run: impl FnOnce() -> io::Result<()>) -> io::Result<()> {
     result.and(screen).and(mode)
 }
 
+enum Collection {
+    Due,
+    Running(Refresh),
+    Waiting(Instant),
+}
+
+impl Collection {
+    fn request(&mut self) {
+        if matches!(self, Self::Waiting(_)) {
+            *self = Self::Due;
+        }
+    }
+
+    fn due(&self, now: Instant, interval: Duration) -> bool {
+        match self {
+            Self::Due => true,
+            Self::Waiting(last) => now.duration_since(*last) >= interval,
+            Self::Running(_) => false,
+        }
+    }
+
+    fn finish(&mut self, now: Instant) -> io::Result<DisplayReport> {
+        let Self::Running(active) = std::mem::replace(self, Self::Waiting(now)) else {
+            return Err(io::Error::other("no active refresh"));
+        };
+        active.finish()
+    }
+}
+
 fn watch(opts: CliOptions, launched: DateTime<Local>) -> io::Result<()> {
     let mut view = View {
         rows: Vec::new(),
@@ -210,11 +246,12 @@ fn watch(opts: CliOptions, launched: DateTime<Local>) -> io::Result<()> {
         message: String::new(),
         refreshed: launched,
     };
-    let mut refresh = None;
-    let result = event_loop(opts, &mut view, &mut refresh, Instant::now);
-    if let Some(active) = refresh {
+    let mut collection = Collection::Due;
+    let result = event_loop(opts, &mut view, &mut collection, Instant::now);
+    if let Collection::Running(active) = collection {
         active.cancelled.store(true, Ordering::Release);
-        let _report = active.finish()?;
+        // The view is closing, so only cleanup failure matters here.
+        let _ = active.finish()?;
     }
     result
 }
@@ -222,28 +259,22 @@ fn watch(opts: CliOptions, launched: DateTime<Local>) -> io::Result<()> {
 fn event_loop(
     opts: CliOptions,
     view: &mut View,
-    refresh: &mut Option<Refresh>,
+    collection: &mut Collection,
     clock: impl Fn() -> Instant,
 ) -> io::Result<()> {
     let interval = Duration::from_secs(opts.interval_secs);
-    let mut last = None;
     let mut redraw = false;
     while !INTERRUPTED.load(Ordering::Acquire) {
-        if refresh
-            .as_ref()
-            .is_some_and(|active| active.worker.is_finished())
-            && let Some(active) = refresh.take()
-        {
-            view.update(active.finish()?, Local::now());
-            last = Some(clock());
+        if matches!(collection, Collection::Running(active) if active.worker.is_finished()) {
+            view.update(collection.finish(clock())?, Local::now());
             redraw = true;
         }
-        if refresh.is_none() && last.is_none_or(|time| clock().duration_since(time) >= interval) {
-            *refresh = Some(Refresh::start(opts, Local::now())?);
+        if collection.due(clock(), interval) {
+            *collection = Collection::Running(Refresh::start(opts, Local::now())?);
             redraw = true;
         }
         if redraw {
-            view.draw(&opts, refresh.is_some())?;
+            view.draw(&opts, matches!(collection, Collection::Running(_)))?;
             redraw = false;
         }
         if event::poll(INPUT_POLL)? {
@@ -254,9 +285,9 @@ fn event_loop(
             };
             match action {
                 Action::Quit => break,
-                Action::Refresh if refresh.is_none() => last = None,
+                Action::Refresh => collection.request(),
                 Action::Redraw => redraw = true,
-                _ => {}
+                Action::Ignore => {}
             }
         }
     }
@@ -302,12 +333,7 @@ fn restores_terminal_after_event_error() {
         .output()
         .unwrap();
     assert!(result.status.success());
-    assert!(
-        result
-            .stdout
-            .windows(b"\x1b[?1049l".len())
-            .any(|bytes| bytes == b"\x1b[?1049l")
-    );
+    assert!(String::from_utf8_lossy(&result.stdout).contains("\x1b[?1049l"));
     assert_eq!(
         termios::tcgetattr(&slave).unwrap().local_modes & raw_flags,
         before
@@ -319,4 +345,32 @@ fn clipping_counts_wide_characters_and_preserves_combining_marks() {
     let width = 3;
     assert_eq!(clip("e\u{301}界x", width), "e\u{301}界");
     assert_eq!(clip("界", 1), "");
+}
+
+#[test]
+fn cleanup_failure_reaches_shutdown() {
+    let refresh = Refresh {
+        cancelled: Arc::new(AtomicBool::new(true)),
+        worker: thread::spawn(|| Err(PricingError::Cleanup("reap failed".into()))),
+    };
+    assert_eq!(refresh.finish().unwrap_err().to_string(), "reap failed");
+}
+
+#[test]
+fn refresh_key_during_collection_does_not_queue_another_run() {
+    let now = Instant::now();
+    let interval = Duration::from_secs(super::DEFAULT_INTERVAL_SECS);
+    let (send, receive) = std::sync::mpsc::channel();
+    let mut collection = Collection::Running(Refresh {
+        cancelled: Arc::new(AtomicBool::new(false)),
+        worker: thread::spawn(move || {
+            receive.recv().unwrap();
+            Ok((Vec::new(), Vec::new()))
+        }),
+    });
+    collection.request();
+    send.send(()).unwrap();
+    collection.finish(now).unwrap().unwrap();
+    assert!(!collection.due(now, interval));
+    assert!(collection.due(now + interval, interval));
 }

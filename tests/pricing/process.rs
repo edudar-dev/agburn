@@ -223,7 +223,7 @@ fn cancel_after_start(script: &str) {
             std::thread::yield_now();
         };
         cancelled.store(true, Ordering::Release);
-        let error = worker.join().unwrap().unwrap_err();
+        let error = String::from(worker.join().unwrap().unwrap_err());
         assert!(error.contains("cancelled"), "{error}");
         while Command::new("/bin/kill")
             .args(["-0", &pid.to_string()])

@@ -1,7 +1,7 @@
 use agburn::aggregate::{Row, build_rows, select};
 use agburn::metadata::{Agent, Metadata};
 use agburn::pricing::command::{PricingCommand, session_command_for_agent};
-use agburn::pricing::process::run_cancellable;
+use agburn::pricing::process::{PricingError, run_cancellable, run_sessions};
 use agburn::pricing::session::{normalize_focused_sessions, normalize_unified_sessions};
 use agburn::providers::{HostDirs, collect_antigravity, collect_claude, collect_codex};
 use agburn::render::{
@@ -272,7 +272,7 @@ fn run_report(
     now: DateTime<Local>,
     include_csv_header: bool,
 ) -> Result<String, String> {
-    let (rows, warnings) = collect_rows(opts, now, &AtomicBool::new(false))?;
+    let (rows, warnings) = collect_rows(opts, now, None)?;
     for warning in warnings {
         let _ = writeln!(io::stderr().lock(), "agburn: warning: {warning}");
     }
@@ -283,8 +283,8 @@ fn run_report(
 fn collect_rows(
     opts: &CliOptions,
     now: DateTime<Local>,
-    cancelled: &AtomicBool,
-) -> Result<(Vec<Row>, Vec<String>), String> {
+    cancelled: Option<&AtomicBool>,
+) -> Result<(Vec<Row>, Vec<String>), PricingError> {
     let cutoff = cutoff_at(&opts.window, now);
     let limit = effective_limit(opts.limit, &opts.window);
     let home = resolve_home()?;
@@ -297,7 +297,11 @@ fn collect_rows(
     // The focused Codex report has no per-model cost; the unified one does.
     let report_agent = selected_agent.filter(|agent| !(opts.by_model && *agent == Agent::Codex));
     let cmd = resolve_pricing_command(report_agent)?;
-    let raw = run_cancellable(&cmd, Duration::from_secs(PRICING_TIMEOUT_SECS), cancelled)?;
+    let timeout = Duration::from_secs(PRICING_TIMEOUT_SECS);
+    let raw = match cancelled {
+        Some(flag) => run_cancellable(&cmd, timeout, flag)?,
+        None => run_sessions(&cmd, timeout)?,
+    };
     let mut sessions = match report_agent {
         Some(agent) => normalize_focused_sessions(&raw, agent)?,
         None => normalize_unified_sessions(&raw)?,
@@ -425,7 +429,7 @@ fn main() -> ExitCode {
                 && io::stdout().is_terminal()
             {
                 return match interactive::run(opts, launched) {
-                    Ok(()) => ExitCode::SUCCESS,
+                    Ok(()) => write_output("Stopped.\n"),
                     Err(error) => {
                         eprintln!("agburn: {error}");
                         ExitCode::FAILURE
