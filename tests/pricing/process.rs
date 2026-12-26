@@ -175,11 +175,38 @@ fn zero_timeout_terminates_a_child_that_would_run_indefinitely() {
 
 #[test]
 fn cancellation_reaps_running_pricing_child() {
-    let helper = Helper::new(
+    cancel_after_start(
         r#"echo $$ > "$1"
-while :; do :; done"#,
+while [ -e "$1" ]; do :; done"#,
     );
+}
+
+#[test]
+fn cancellation_stops_pricing_behind_a_launcher() {
+    cancel_after_start(
+        r#"(
+while [ -e "$1" ]; do :; done
+) &
+echo $! > "$1"
+wait"#,
+    );
+}
+
+#[test]
+fn cancellation_stops_pipe_writers_after_launcher_exit() {
+    cancel_after_start(
+        r#"(
+while [ -e "$1" ]; do :; done
+) &
+echo $! > "$1"
+exit 0"#,
+    );
+}
+
+fn cancel_after_start(script: &str) {
+    let helper = Helper::new(script);
     let pid_file = helper.0.join("pid");
+    fs::write(&pid_file, "").unwrap();
     let mut command = helper.command();
     command.args[0] = pid_file.clone().into_os_string();
     let cancelled = AtomicBool::new(false);
@@ -198,13 +225,15 @@ while :; do :; done"#,
         cancelled.store(true, Ordering::Release);
         let error = worker.join().unwrap().unwrap_err();
         assert!(error.contains("cancelled"), "{error}");
-        assert!(
-            !Command::new("kill")
-                .args(["-0", &pid.to_string()])
-                .stderr(Stdio::null())
-                .status()
-                .unwrap()
-                .success()
-        );
+        while Command::new("/bin/kill")
+            .args(["-0", &pid.to_string()])
+            .stderr(Stdio::null())
+            .status()
+            .unwrap()
+            .success()
+        {
+            assert!(std::time::Instant::now() < deadline, "worker still alive");
+            std::thread::yield_now();
+        }
     });
 }
