@@ -1,0 +1,2856 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>interactive.rs · Coverage · 71a3c56 · Providers: parallelize Claude session scans (#54) · agburn</title>
+    
+    <link rel="stylesheet" href="../report.css">
+  </head>
+  <body class="source-page has-gaps">
+    <div class="page">
+      <header class="page-header">
+        
+          <div class="identity">
+  
+  
+<svg class="covane-logo" aria-hidden="true" viewBox="0 0 64 64" width="64" height="64">
+  <rect width="64" height="64" rx="10" fill="#193043" />
+  <rect x="12" y="0" width="6" height="64" fill="#304556" />
+  <rect x="12" y="10" width="6" height="20" fill="#7DB1DD" />
+  <rect x="12" y="46" width="6" height="8" fill="#7DB1DD" />
+  <rect x="22" y="10" width="30" height="8" fill="#E6ECF1" />
+  <rect x="28" y="22" width="18" height="8" fill="#E6ECF1" />
+  <rect x="28" y="34" width="12" height="8" fill="#E6ECF1" />
+  <rect x="22" y="46" width="24" height="8" fill="#E6ECF1" />
+</svg>
+  <h1 class="site-title">agburn</h1>
+  <span class="subtitle">Test &amp; coverage report</span>
+</div>
+<nav class="tabs" aria-label="Report">
+  <a href="../index.html" aria-current="page"><svg class="tab-icon" viewBox="0 0 16 16" aria-hidden="true"><path d="M8 2a6 6 0 1 0 6 6H8Z M10.5 1.8a5 5 0 0 1 3.7 3.7h-3.7Z"/></svg><span class="tab-label">Coverage</span></a><a href="../tests.html"><svg class="tab-icon" viewBox="0 0 16 16" aria-hidden="true"><path d="M2 8a6 6 0 1 0 12 0a6 6 0 1 0-12 0Z M5.3 8.2l1.9 1.9 3.6-3.9"/></svg><span class="tab-label">Tests</span></a><a href="../../index.html"><svg class="tab-icon" viewBox="0 0 16 16" aria-hidden="true"><path d="M2.5 8a5.5 5.5 0 1 0 1.8-4.1 M2.5 2v2.5H5 M8 5v3.2l2.2 1.4"/></svg><span class="tab-label">History</span></a>
+</nav>
+        
+      </header>
+      
+        <script>// Keeps the name and tabs on one line: the subtitle gives way first, then a long
+// name wraps between its words, and only then do icons replace the tab words.
+// Measured here because it depends on the project's name and on which tabs there are.
+(() => {
+  const header = document.querySelector(".page-header");
+  const title = header.querySelector(".site-title");
+  const overflows = () =>
+    header.scrollWidth > header.clientWidth || title.scrollWidth > title.clientWidth;
+  const fit = () => {
+    for (const level of ["full", "compact", "wrapped", "icons"]) {
+      header.dataset.fit = level;
+      if (!overflows()) break;
+    }
+  };
+  addEventListener("resize", fit);
+  addEventListener("pageshow", fit);
+  fit();
+})();</script>
+      
+      
+        
+  <div class="byline">
+    <span class="revision">71a3c56</span>
+    <span class="subject">Providers: parallelize Claude session scans (#54)</span>
+    <time class="stamp" datetime="2026-12-27T02:57:40Z">27 Dec 2026 · 02:57 UTC</time>
+  </div>
+
+      
+      
+        <div class="file-heading">
+          
+<div class="file-head">
+  <a class="back" href="../index.html">&larr; All files</a>
+  <h2 class="path"><span class="file">interactive.rs</span></h2>
+</div>
+<section class="file-totals" aria-label="File coverage">
+  <div class="total">
+    <h3>Lines</h3>
+    <p class="value percent high">96.9%</p>
+    <p class="detail">278 of 287 lines · 9 missed · 15 partly covered</p>
+  </div>
+  
+    <div class="total">
+      <h3>Regions</h3>
+      <p class="value percent high">93.0%</p>
+      <p class="detail">344 of 370 regions · 26 missed</p>
+    </div>
+  
+</section>
+        </div>
+      
+      
+        <div class="gap-bar" role="group" aria-label="Gaps in this file">
+  <p class="gap-count">20 gaps</p>
+  
+    <button type="button" class="gap-button" data-gap="previous" aria-keyshortcuts="p" hidden>Previous <kbd>P</kbd></button>
+    <button type="button" class="gap-button" data-gap="next" aria-keyshortcuts="n" hidden>Next <kbd>N</kbd></button>
+  
+</div>
+      
+      <main>
+        <table class="source" style="--line-digits: 3">
+  <tbody>
+    
+      <tr id="L1" class="plain">
+        <td class="number"><a href="#L1">1</a></td>
+        <td class="count"></td>
+        <td class="code"><code>use super::{CliOptions, INTERRUPTED, PricingError, collect_rows};</code></td>
+      </tr>
+    
+      <tr id="L2" class="plain">
+        <td class="number"><a href="#L2">2</a></td>
+        <td class="count"></td>
+        <td class="code"><code>use agburn::{</code></td>
+      </tr>
+    
+      <tr id="L3" class="plain">
+        <td class="number"><a href="#L3">3</a></td>
+        <td class="count"></td>
+        <td class="code"><code>    aggregate::Row,</code></td>
+      </tr>
+    
+      <tr id="L4" class="plain">
+        <td class="number"><a href="#L4">4</a></td>
+        <td class="count"></td>
+        <td class="code"><code>    render::{render_pretty, render_pretty_by_model},</code></td>
+      </tr>
+    
+      <tr id="L5" class="plain">
+        <td class="number"><a href="#L5">5</a></td>
+        <td class="count"></td>
+        <td class="code"><code>};</code></td>
+      </tr>
+    
+      <tr id="L6" class="plain">
+        <td class="number"><a href="#L6">6</a></td>
+        <td class="count"></td>
+        <td class="code"><code>use chrono::{DateTime, Local};</code></td>
+      </tr>
+    
+      <tr id="L7" class="plain">
+        <td class="number"><a href="#L7">7</a></td>
+        <td class="count"></td>
+        <td class="code"><code>use crossterm::{</code></td>
+      </tr>
+    
+      <tr id="L8" class="plain">
+        <td class="number"><a href="#L8">8</a></td>
+        <td class="count"></td>
+        <td class="code"><code>    cursor::{Hide, MoveTo, Show},</code></td>
+      </tr>
+    
+      <tr id="L9" class="plain">
+        <td class="number"><a href="#L9">9</a></td>
+        <td class="count"></td>
+        <td class="code"><code>    event::{self, Event, KeyCode, KeyEvent, KeyEventKind, KeyModifiers},</code></td>
+      </tr>
+    
+      <tr id="L10" class="plain">
+        <td class="number"><a href="#L10">10</a></td>
+        <td class="count"></td>
+        <td class="code"><code>    execute,</code></td>
+      </tr>
+    
+      <tr id="L11" class="plain">
+        <td class="number"><a href="#L11">11</a></td>
+        <td class="count"></td>
+        <td class="code"><code>    style::Print,</code></td>
+      </tr>
+    
+      <tr id="L12" class="plain">
+        <td class="number"><a href="#L12">12</a></td>
+        <td class="count"></td>
+        <td class="code"><code>    terminal::{self, Clear, ClearType, EnterAlternateScreen, LeaveAlternateScreen},</code></td>
+      </tr>
+    
+      <tr id="L13" class="plain">
+        <td class="number"><a href="#L13">13</a></td>
+        <td class="count"></td>
+        <td class="code"><code>};</code></td>
+      </tr>
+    
+      <tr id="L14" class="plain">
+        <td class="number"><a href="#L14">14</a></td>
+        <td class="count"></td>
+        <td class="code"><code>use std::{</code></td>
+      </tr>
+    
+      <tr id="L15" class="plain">
+        <td class="number"><a href="#L15">15</a></td>
+        <td class="count"></td>
+        <td class="code"><code>    io::{self, Write},</code></td>
+      </tr>
+    
+      <tr id="L16" class="plain">
+        <td class="number"><a href="#L16">16</a></td>
+        <td class="count"></td>
+        <td class="code"><code>    sync::{</code></td>
+      </tr>
+    
+      <tr id="L17" class="plain">
+        <td class="number"><a href="#L17">17</a></td>
+        <td class="count"></td>
+        <td class="code"><code>        Arc,</code></td>
+      </tr>
+    
+      <tr id="L18" class="plain">
+        <td class="number"><a href="#L18">18</a></td>
+        <td class="count"></td>
+        <td class="code"><code>        atomic::{AtomicBool, Ordering},</code></td>
+      </tr>
+    
+      <tr id="L19" class="plain">
+        <td class="number"><a href="#L19">19</a></td>
+        <td class="count"></td>
+        <td class="code"><code>    },</code></td>
+      </tr>
+    
+      <tr id="L20" class="plain">
+        <td class="number"><a href="#L20">20</a></td>
+        <td class="count"></td>
+        <td class="code"><code>    thread::{self, JoinHandle},</code></td>
+      </tr>
+    
+      <tr id="L21" class="plain">
+        <td class="number"><a href="#L21">21</a></td>
+        <td class="count"></td>
+        <td class="code"><code>    time::{Duration, Instant},</code></td>
+      </tr>
+    
+      <tr id="L22" class="plain">
+        <td class="number"><a href="#L22">22</a></td>
+        <td class="count"></td>
+        <td class="code"><code>};</code></td>
+      </tr>
+    
+      <tr id="L23" class="plain">
+        <td class="number"><a href="#L23">23</a></td>
+        <td class="count"></td>
+        <td class="code"><code></code></td>
+      </tr>
+    
+      <tr id="L24" class="plain">
+        <td class="number"><a href="#L24">24</a></td>
+        <td class="count"></td>
+        <td class="code"><code>use unicode_width::UnicodeWidthStr;</code></td>
+      </tr>
+    
+      <tr id="L25" class="plain">
+        <td class="number"><a href="#L25">25</a></td>
+        <td class="count"></td>
+        <td class="code"><code></code></td>
+      </tr>
+    
+      <tr id="L26" class="plain">
+        <td class="number"><a href="#L26">26</a></td>
+        <td class="count"></td>
+        <td class="code"><code>const HEADER_LINES: usize = 2;</code></td>
+      </tr>
+    
+      <tr id="L27" class="plain">
+        <td class="number"><a href="#L27">27</a></td>
+        <td class="count"></td>
+        <td class="code"><code>const STATUS_LINES: usize = 1;</code></td>
+      </tr>
+    
+      <tr id="L28" class="plain">
+        <td class="number"><a href="#L28">28</a></td>
+        <td class="count"></td>
+        <td class="code"><code>const INPUT_POLL: Duration = Duration::from_millis(50);</code></td>
+      </tr>
+    
+      <tr id="L29" class="plain">
+        <td class="number"><a href="#L29">29</a></td>
+        <td class="count"></td>
+        <td class="code"><code>const FRAME_INTERVAL: Duration = Duration::from_millis(150);</code></td>
+      </tr>
+    
+      <tr id="L30" class="plain">
+        <td class="number"><a href="#L30">30</a></td>
+        <td class="count"></td>
+        <td class="code"><code>const REFRESH_LABEL: &amp;str = &quot;Refreshing &quot;;</code></td>
+      </tr>
+    
+      <tr id="L31" class="plain">
+        <td class="number"><a href="#L31">31</a></td>
+        <td class="count"></td>
+        <td class="code"><code>const FRAMES: [char; 4] = ['|', '/', '-', '\\'];</code></td>
+      </tr>
+    
+      <tr id="L32" class="plain">
+        <td class="number"><a href="#L32">32</a></td>
+        <td class="count"></td>
+        <td class="code"><code></code></td>
+      </tr>
+    
+      <tr id="L33" class="plain">
+        <td class="number"><a href="#L33">33</a></td>
+        <td class="count"></td>
+        <td class="code"><code>type Report = Result&lt;(Vec&lt;Row&gt;, Vec&lt;String&gt;), PricingError&gt;;</code></td>
+      </tr>
+    
+      <tr id="L34" class="plain">
+        <td class="number"><a href="#L34">34</a></td>
+        <td class="count"></td>
+        <td class="code"><code>type DisplayReport = Result&lt;(Vec&lt;Row&gt;, Vec&lt;String&gt;), String&gt;;</code></td>
+      </tr>
+    
+      <tr id="L35" class="plain">
+        <td class="number"><a href="#L35">35</a></td>
+        <td class="count"></td>
+        <td class="code"><code></code></td>
+      </tr>
+    
+      <tr id="L36" class="plain">
+        <td class="number"><a href="#L36">36</a></td>
+        <td class="count"></td>
+        <td class="code"><code>struct Refresh {</code></td>
+      </tr>
+    
+      <tr id="L37" class="plain">
+        <td class="number"><a href="#L37">37</a></td>
+        <td class="count"></td>
+        <td class="code"><code>    cancelled: Arc&lt;AtomicBool&gt;,</code></td>
+      </tr>
+    
+      <tr id="L38" class="plain">
+        <td class="number"><a href="#L38">38</a></td>
+        <td class="count"></td>
+        <td class="code"><code>    worker: JoinHandle&lt;Report&gt;,</code></td>
+      </tr>
+    
+      <tr id="L39" class="plain">
+        <td class="number"><a href="#L39">39</a></td>
+        <td class="count"></td>
+        <td class="code"><code>}</code></td>
+      </tr>
+    
+      <tr id="L40" class="plain">
+        <td class="number"><a href="#L40">40</a></td>
+        <td class="count"></td>
+        <td class="code"><code></code></td>
+      </tr>
+    
+      <tr id="L41" class="plain">
+        <td class="number"><a href="#L41">41</a></td>
+        <td class="count"></td>
+        <td class="code"><code>impl Refresh {</code></td>
+      </tr>
+    
+      <tr id="L42" class="covered">
+        <td class="number"><a href="#L42">42</a></td>
+        <td class="count">14</td>
+        <td class="code"><code>    fn start(mut opts: CliOptions, now: DateTime&lt;Local&gt;) -&gt; io::Result&lt;Self&gt; {</code></td>
+      </tr>
+    
+      <tr id="L43" class="plain">
+        <td class="number"><a href="#L43">43</a></td>
+        <td class="count"></td>
+        <td class="code"><code>        // Codex needs unified pricing even when the initial view hides models.</code></td>
+      </tr>
+    
+      <tr id="L44" class="covered">
+        <td class="number"><a href="#L44">44</a></td>
+        <td class="count">14</td>
+        <td class="code"><code>        opts.by_model = true;</code></td>
+      </tr>
+    
+      <tr id="L45" class="covered">
+        <td class="number"><a href="#L45">45</a></td>
+        <td class="count">14</td>
+        <td class="code"><code>        let cancelled = Arc::new(AtomicBool::new(false));</code></td>
+      </tr>
+    
+      <tr id="L46" class="covered">
+        <td class="number"><a href="#L46">46</a></td>
+        <td class="count">14</td>
+        <td class="code"><code>        let request = cancelled.clone();</code></td>
+      </tr>
+    
+      <tr id="L47" class="plain">
+        <td class="number"><a href="#L47">47</a></td>
+        <td class="count"></td>
+        <td class="code"><code>        let worker =</code></td>
+      </tr>
+    
+      <tr id="L48" class="partly">
+        <td class="number"><a href="#L48">48</a></td>
+        <td class="count">14</td>
+        <td class="code"><code>            thread::Builder::new().spawn(move || collect_rows(&amp;opts, now, Some(&amp;request)))<span class="unrun">?</span>;</code></td>
+      </tr>
+    
+      <tr id="L49" class="covered">
+        <td class="number"><a href="#L49">49</a></td>
+        <td class="count">14</td>
+        <td class="code"><code>        Ok(Self { cancelled, worker })</code></td>
+      </tr>
+    
+      <tr id="L50" class="covered">
+        <td class="number"><a href="#L50">50</a></td>
+        <td class="count">14</td>
+        <td class="code"><code>    }</code></td>
+      </tr>
+    
+      <tr id="L51" class="plain">
+        <td class="number"><a href="#L51">51</a></td>
+        <td class="count"></td>
+        <td class="code"><code></code></td>
+      </tr>
+    
+      <tr id="L52" class="covered">
+        <td class="number"><a href="#L52">52</a></td>
+        <td class="count">16</td>
+        <td class="code"><code>    fn finish(self) -&gt; io::Result&lt;DisplayReport&gt; {</code></td>
+      </tr>
+    
+      <tr id="L53" class="covered">
+        <td class="number"><a href="#L53">53</a></td>
+        <td class="count">16</td>
+        <td class="code"><code>        match self</code></td>
+      </tr>
+    
+      <tr id="L54" class="covered">
+        <td class="number"><a href="#L54">54</a></td>
+        <td class="count">16</td>
+        <td class="code"><code>            .worker</code></td>
+      </tr>
+    
+      <tr id="L55" class="covered">
+        <td class="number"><a href="#L55">55</a></td>
+        <td class="count">16</td>
+        <td class="code"><code>            .join()</code></td>
+      </tr>
+    
+      <tr id="L56" class="missed">
+        <td class="number"><a href="#L56">56</a></td>
+        <td class="count">0</td>
+        <td class="code"><code>            .map_err(|_| io::Error::other(&quot;refresh worker panicked&quot;))?</code></td>
+      </tr>
+    
+      <tr id="L57" class="plain">
+        <td class="number"><a href="#L57">57</a></td>
+        <td class="count"></td>
+        <td class="code"><code>        {</code></td>
+      </tr>
+    
+      <tr id="L58" class="covered">
+        <td class="number"><a href="#L58">58</a></td>
+        <td class="count">1</td>
+        <td class="code"><code>            Err(PricingError::Cleanup(error)) =&gt; Err(io::Error::other(error)),</code></td>
+      </tr>
+    
+      <tr id="L59" class="covered">
+        <td class="number"><a href="#L59">59</a></td>
+        <td class="count">15</td>
+        <td class="code"><code>            report =&gt; Ok(report.map_err(String::from)),</code></td>
+      </tr>
+    
+      <tr id="L60" class="plain">
+        <td class="number"><a href="#L60">60</a></td>
+        <td class="count"></td>
+        <td class="code"><code>        }</code></td>
+      </tr>
+    
+      <tr id="L61" class="covered">
+        <td class="number"><a href="#L61">61</a></td>
+        <td class="count">16</td>
+        <td class="code"><code>    }</code></td>
+      </tr>
+    
+      <tr id="L62" class="plain">
+        <td class="number"><a href="#L62">62</a></td>
+        <td class="count"></td>
+        <td class="code"><code>}</code></td>
+      </tr>
+    
+      <tr id="L63" class="plain">
+        <td class="number"><a href="#L63">63</a></td>
+        <td class="count"></td>
+        <td class="code"><code></code></td>
+      </tr>
+    
+      <tr id="L64" class="plain">
+        <td class="number"><a href="#L64">64</a></td>
+        <td class="count"></td>
+        <td class="code"><code>struct View {</code></td>
+      </tr>
+    
+      <tr id="L65" class="plain">
+        <td class="number"><a href="#L65">65</a></td>
+        <td class="count"></td>
+        <td class="code"><code>    rows: Vec&lt;Row&gt;,</code></td>
+      </tr>
+    
+      <tr id="L66" class="plain">
+        <td class="number"><a href="#L66">66</a></td>
+        <td class="count"></td>
+        <td class="code"><code>    by_model: bool,</code></td>
+      </tr>
+    
+      <tr id="L67" class="plain">
+        <td class="number"><a href="#L67">67</a></td>
+        <td class="count"></td>
+        <td class="code"><code>    by_cost: bool,</code></td>
+      </tr>
+    
+      <tr id="L68" class="plain">
+        <td class="number"><a href="#L68">68</a></td>
+        <td class="count"></td>
+        <td class="code"><code>    top: usize,</code></td>
+      </tr>
+    
+      <tr id="L69" class="plain">
+        <td class="number"><a href="#L69">69</a></td>
+        <td class="count"></td>
+        <td class="code"><code>    page: usize,</code></td>
+      </tr>
+    
+      <tr id="L70" class="plain">
+        <td class="number"><a href="#L70">70</a></td>
+        <td class="count"></td>
+        <td class="code"><code>    message: String,</code></td>
+      </tr>
+    
+      <tr id="L71" class="plain">
+        <td class="number"><a href="#L71">71</a></td>
+        <td class="count"></td>
+        <td class="code"><code>    refreshed: Option&lt;DateTime&lt;Local&gt;&gt;,</code></td>
+      </tr>
+    
+      <tr id="L72" class="plain">
+        <td class="number"><a href="#L72">72</a></td>
+        <td class="count"></td>
+        <td class="code"><code>}</code></td>
+      </tr>
+    
+      <tr id="L73" class="plain">
+        <td class="number"><a href="#L73">73</a></td>
+        <td class="count"></td>
+        <td class="code"><code></code></td>
+      </tr>
+    
+      <tr id="L74" class="plain">
+        <td class="number"><a href="#L74">74</a></td>
+        <td class="count"></td>
+        <td class="code"><code>enum Action {</code></td>
+      </tr>
+    
+      <tr id="L75" class="plain">
+        <td class="number"><a href="#L75">75</a></td>
+        <td class="count"></td>
+        <td class="code"><code>    Quit,</code></td>
+      </tr>
+    
+      <tr id="L76" class="plain">
+        <td class="number"><a href="#L76">76</a></td>
+        <td class="count"></td>
+        <td class="code"><code>    Refresh,</code></td>
+      </tr>
+    
+      <tr id="L77" class="plain">
+        <td class="number"><a href="#L77">77</a></td>
+        <td class="count"></td>
+        <td class="code"><code>    Redraw,</code></td>
+      </tr>
+    
+      <tr id="L78" class="plain">
+        <td class="number"><a href="#L78">78</a></td>
+        <td class="count"></td>
+        <td class="code"><code>    Ignore,</code></td>
+      </tr>
+    
+      <tr id="L79" class="plain">
+        <td class="number"><a href="#L79">79</a></td>
+        <td class="count"></td>
+        <td class="code"><code>}</code></td>
+      </tr>
+    
+      <tr id="L80" class="plain">
+        <td class="number"><a href="#L80">80</a></td>
+        <td class="count"></td>
+        <td class="code"><code></code></td>
+      </tr>
+    
+      <tr id="L81" class="plain">
+        <td class="number"><a href="#L81">81</a></td>
+        <td class="count"></td>
+        <td class="code"><code>impl View {</code></td>
+      </tr>
+    
+      <tr id="L82" class="plain">
+        <td class="number"><a href="#L82">82</a></td>
+        <td class="count"></td>
+        <td class="code"><code>    /// Move by display lines, including expanded model entries.</code></td>
+      </tr>
+    
+      <tr id="L83" class="covered">
+        <td class="number"><a href="#L83">83</a></td>
+        <td class="count">10</td>
+        <td class="code"><code>    fn scroll(&amp;mut self, key: KeyCode) {</code></td>
+      </tr>
+    
+      <tr id="L84" class="covered">
+        <td class="number"><a href="#L84">84</a></td>
+        <td class="count">10</td>
+        <td class="code"><code>        self.top = match key {</code></td>
+      </tr>
+    
+      <tr id="L85" class="covered">
+        <td class="number"><a href="#L85">85</a></td>
+        <td class="count">1</td>
+        <td class="code"><code>            KeyCode::Up =&gt; self.top.saturating_sub(1),</code></td>
+      </tr>
+    
+      <tr id="L86" class="covered">
+        <td class="number"><a href="#L86">86</a></td>
+        <td class="count">6</td>
+        <td class="code"><code>            KeyCode::Down =&gt; self.top.saturating_add(1),</code></td>
+      </tr>
+    
+      <tr id="L87" class="covered">
+        <td class="number"><a href="#L87">87</a></td>
+        <td class="count">1</td>
+        <td class="code"><code>            KeyCode::PageUp =&gt; self.top.saturating_sub(self.page),</code></td>
+      </tr>
+    
+      <tr id="L88" class="covered">
+        <td class="number"><a href="#L88">88</a></td>
+        <td class="count">2</td>
+        <td class="code"><code>            KeyCode::PageDown =&gt; self.top.saturating_add(self.page),</code></td>
+      </tr>
+    
+      <tr id="L89" class="missed">
+        <td class="number"><a href="#L89">89</a></td>
+        <td class="count">0</td>
+        <td class="code"><code>            _ =&gt; self.top,</code></td>
+      </tr>
+    
+      <tr id="L90" class="plain">
+        <td class="number"><a href="#L90">90</a></td>
+        <td class="count"></td>
+        <td class="code"><code>        };</code></td>
+      </tr>
+    
+      <tr id="L91" class="covered">
+        <td class="number"><a href="#L91">91</a></td>
+        <td class="count">10</td>
+        <td class="code"><code>    }</code></td>
+      </tr>
+    
+      <tr id="L92" class="plain">
+        <td class="number"><a href="#L92">92</a></td>
+        <td class="count"></td>
+        <td class="code"><code></code></td>
+      </tr>
+    
+      <tr id="L93" class="covered">
+        <td class="number"><a href="#L93">93</a></td>
+        <td class="count">30</td>
+        <td class="code"><code>    fn key(&amp;mut self, key: KeyEvent) -&gt; Action {</code></td>
+      </tr>
+    
+      <tr id="L94" class="covered">
+        <td class="number"><a href="#L94">94</a></td>
+        <td class="count">30</td>
+        <td class="code"><code>        if key.kind == KeyEventKind::Release {</code></td>
+      </tr>
+    
+      <tr id="L95" class="missed">
+        <td class="number"><a href="#L95">95</a></td>
+        <td class="count">0</td>
+        <td class="code"><code>            return Action::Ignore;</code></td>
+      </tr>
+    
+      <tr id="L96" class="covered">
+        <td class="number"><a href="#L96">96</a></td>
+        <td class="count">30</td>
+        <td class="code"><code>        }</code></td>
+      </tr>
+    
+      <tr id="L97" class="covered">
+        <td class="number"><a href="#L97">97</a></td>
+        <td class="count">30</td>
+        <td class="code"><code>        match key.code {</code></td>
+      </tr>
+    
+      <tr id="L98" class="covered">
+        <td class="number"><a href="#L98">98</a></td>
+        <td class="count">7</td>
+        <td class="code"><code>            KeyCode::Char('q') =&gt; Action::Quit,</code></td>
+      </tr>
+    
+      <tr id="L99" class="covered">
+        <td class="number"><a href="#L99">99</a></td>
+        <td class="count">1</td>
+        <td class="code"><code>            KeyCode::Char('c') if key.modifiers.contains(KeyModifiers::CONTROL) =&gt; Action::Quit,</code></td>
+      </tr>
+    
+      <tr id="L100" class="covered">
+        <td class="number"><a href="#L100">100</a></td>
+        <td class="count">7</td>
+        <td class="code"><code>            KeyCode::Char('r') =&gt; Action::Refresh,</code></td>
+      </tr>
+    
+      <tr id="L101" class="plain">
+        <td class="number"><a href="#L101">101</a></td>
+        <td class="count"></td>
+        <td class="code"><code>            KeyCode::Char('s') =&gt; {</code></td>
+      </tr>
+    
+      <tr id="L102" class="covered">
+        <td class="number"><a href="#L102">102</a></td>
+        <td class="count">2</td>
+        <td class="code"><code>                self.by_cost = !self.by_cost;</code></td>
+      </tr>
+    
+      <tr id="L103" class="covered">
+        <td class="number"><a href="#L103">103</a></td>
+        <td class="count">2</td>
+        <td class="code"><code>                Action::Redraw</code></td>
+      </tr>
+    
+      <tr id="L104" class="plain">
+        <td class="number"><a href="#L104">104</a></td>
+        <td class="count"></td>
+        <td class="code"><code>            }</code></td>
+      </tr>
+    
+      <tr id="L105" class="plain">
+        <td class="number"><a href="#L105">105</a></td>
+        <td class="count"></td>
+        <td class="code"><code>            KeyCode::Up | KeyCode::Down | KeyCode::PageUp | KeyCode::PageDown =&gt; {</code></td>
+      </tr>
+    
+      <tr id="L106" class="covered">
+        <td class="number"><a href="#L106">106</a></td>
+        <td class="count">10</td>
+        <td class="code"><code>                self.scroll(key.code);</code></td>
+      </tr>
+    
+      <tr id="L107" class="covered">
+        <td class="number"><a href="#L107">107</a></td>
+        <td class="count">10</td>
+        <td class="code"><code>                Action::Redraw</code></td>
+      </tr>
+    
+      <tr id="L108" class="plain">
+        <td class="number"><a href="#L108">108</a></td>
+        <td class="count"></td>
+        <td class="code"><code>            }</code></td>
+      </tr>
+    
+      <tr id="L109" class="plain">
+        <td class="number"><a href="#L109">109</a></td>
+        <td class="count"></td>
+        <td class="code"><code>            KeyCode::Char('m') =&gt; {</code></td>
+      </tr>
+    
+      <tr id="L110" class="covered">
+        <td class="number"><a href="#L110">110</a></td>
+        <td class="count">3</td>
+        <td class="code"><code>                self.by_model = !self.by_model;</code></td>
+      </tr>
+    
+      <tr id="L111" class="covered">
+        <td class="number"><a href="#L111">111</a></td>
+        <td class="count">3</td>
+        <td class="code"><code>                Action::Redraw</code></td>
+      </tr>
+    
+      <tr id="L112" class="plain">
+        <td class="number"><a href="#L112">112</a></td>
+        <td class="count"></td>
+        <td class="code"><code>            }</code></td>
+      </tr>
+    
+      <tr id="L113" class="missed">
+        <td class="number"><a href="#L113">113</a></td>
+        <td class="count">0</td>
+        <td class="code"><code>            _ =&gt; Action::Ignore,</code></td>
+      </tr>
+    
+      <tr id="L114" class="plain">
+        <td class="number"><a href="#L114">114</a></td>
+        <td class="count"></td>
+        <td class="code"><code>        }</code></td>
+      </tr>
+    
+      <tr id="L115" class="covered">
+        <td class="number"><a href="#L115">115</a></td>
+        <td class="count">30</td>
+        <td class="code"><code>    }</code></td>
+      </tr>
+    
+      <tr id="L116" class="plain">
+        <td class="number"><a href="#L116">116</a></td>
+        <td class="count"></td>
+        <td class="code"><code></code></td>
+      </tr>
+    
+      <tr id="L117" class="covered">
+        <td class="number"><a href="#L117">117</a></td>
+        <td class="count">13</td>
+        <td class="code"><code>    fn update(&amp;mut self, report: DisplayReport, now: DateTime&lt;Local&gt;) {</code></td>
+      </tr>
+    
+      <tr id="L118" class="covered">
+        <td class="number"><a href="#L118">118</a></td>
+        <td class="count">13</td>
+        <td class="code"><code>        match report {</code></td>
+      </tr>
+    
+      <tr id="L119" class="plain">
+        <td class="number"><a href="#L119">119</a></td>
+        <td class="count"></td>
+        <td class="code"><code>            Ok((rows, warnings)) =&gt; {</code></td>
+      </tr>
+    
+      <tr id="L120" class="covered">
+        <td class="number"><a href="#L120">120</a></td>
+        <td class="count">9</td>
+        <td class="code"><code>                self.rows = rows;</code></td>
+      </tr>
+    
+      <tr id="L121" class="covered">
+        <td class="number"><a href="#L121">121</a></td>
+        <td class="count">9</td>
+        <td class="code"><code>                self.refreshed = Some(now);</code></td>
+      </tr>
+    
+      <tr id="L122" class="covered">
+        <td class="number"><a href="#L122">122</a></td>
+        <td class="count">9</td>
+        <td class="code"><code>                self.message = warnings.join(&quot; | &quot;);</code></td>
+      </tr>
+    
+      <tr id="L123" class="plain">
+        <td class="number"><a href="#L123">123</a></td>
+        <td class="count"></td>
+        <td class="code"><code>            }</code></td>
+      </tr>
+    
+      <tr id="L124" class="plain">
+        <td class="number"><a href="#L124">124</a></td>
+        <td class="count"></td>
+        <td class="code"><code>            Err(error) =&gt; {</code></td>
+      </tr>
+    
+      <tr id="L125" class="plain">
+        <td class="number"><a href="#L125">125</a></td>
+        <td class="count"></td>
+        <td class="code"><code>                // Put the diagnostic before the executable path on narrow terminals.</code></td>
+      </tr>
+    
+      <tr id="L126" class="covered">
+        <td class="number"><a href="#L126">126</a></td>
+        <td class="count">4</td>
+        <td class="code"><code>                let detail = error</code></td>
+      </tr>
+    
+      <tr id="L127" class="covered">
+        <td class="number"><a href="#L127">127</a></td>
+        <td class="count">4</td>
+        <td class="code"><code>                    .strip_prefix(&quot;pricing command &quot;)</code></td>
+      </tr>
+    
+      <tr id="L128" class="covered">
+        <td class="number"><a href="#L128">128</a></td>
+        <td class="count">4</td>
+        <td class="code"><code>                    .and_then(|text| text.split_once(&quot;): &quot;))</code></td>
+      </tr>
+    
+      <tr id="L129" class="covered">
+        <td class="number"><a href="#L129">129</a></td>
+        <td class="count">4</td>
+        <td class="code"><code>                    .map_or(error.as_str(), |(_, detail)| detail);</code></td>
+      </tr>
+    
+      <tr id="L130" class="covered">
+        <td class="number"><a href="#L130">130</a></td>
+        <td class="count">4</td>
+        <td class="code"><code>                self.message = format!(&quot;Error: {detail}&quot;);</code></td>
+      </tr>
+    
+      <tr id="L131" class="plain">
+        <td class="number"><a href="#L131">131</a></td>
+        <td class="count"></td>
+        <td class="code"><code>            }</code></td>
+      </tr>
+    
+      <tr id="L132" class="plain">
+        <td class="number"><a href="#L132">132</a></td>
+        <td class="count"></td>
+        <td class="code"><code>        }</code></td>
+      </tr>
+    
+      <tr id="L133" class="covered">
+        <td class="number"><a href="#L133">133</a></td>
+        <td class="count">13</td>
+        <td class="code"><code>    }</code></td>
+      </tr>
+    
+      <tr id="L134" class="plain">
+        <td class="number"><a href="#L134">134</a></td>
+        <td class="count"></td>
+        <td class="code"><code></code></td>
+      </tr>
+    
+      <tr id="L135" class="covered">
+        <td class="number"><a href="#L135">135</a></td>
+        <td class="count">42</td>
+        <td class="code"><code>    fn frame(&amp;mut self, opts: &amp;CliOptions, indicator: Option&lt;char&gt;, size: (u16, u16)) -&gt; String {</code></td>
+      </tr>
+    
+      <tr id="L136" class="covered">
+        <td class="number"><a href="#L136">136</a></td>
+        <td class="count">42</td>
+        <td class="code"><code>        let (width, height) = (usize::from(size.0), usize::from(size.1));</code></td>
+      </tr>
+    
+      <tr id="L137" class="covered">
+        <td class="number"><a href="#L137">137</a></td>
+        <td class="count">42</td>
+        <td class="code"><code>        let message = self.message.replace(char::is_control, &quot; &quot;);</code></td>
+      </tr>
+    
+      <tr id="L138" class="covered">
+        <td class="number"><a href="#L138">138</a></td>
+        <td class="count">42</td>
+        <td class="code"><code>        let notice = (!message.is_empty()).then_some(message.as_str());</code></td>
+      </tr>
+    
+      <tr id="L139" class="covered">
+        <td class="number"><a href="#L139">139</a></td>
+        <td class="count">42</td>
+        <td class="code"><code>        self.page =</code></td>
+      </tr>
+    
+      <tr id="L140" class="covered">
+        <td class="number"><a href="#L140">140</a></td>
+        <td class="count">42</td>
+        <td class="code"><code>            height.saturating_sub(STATUS_LINES + HEADER_LINES + usize::from(notice.is_some()));</code></td>
+      </tr>
+    
+      <tr id="L141" class="covered">
+        <td class="number"><a href="#L141">141</a></td>
+        <td class="count">42</td>
+        <td class="code"><code>        let status = match (indicator, self.refreshed) {</code></td>
+      </tr>
+    
+      <tr id="L142" class="plain">
+        <td class="number"><a href="#L142">142</a></td>
+        <td class="count"></td>
+        <td class="code"><code>            (Some(cell), Some(last)) =&gt; {</code></td>
+      </tr>
+    
+      <tr id="L143" class="covered">
+        <td class="number"><a href="#L143">143</a></td>
+        <td class="count">5</td>
+        <td class="code"><code>                format!(&quot;{REFRESH_LABEL}{cell} {}&quot;, last.format(&quot;%H:%M:%S %Z&quot;))</code></td>
+      </tr>
+    
+      <tr id="L144" class="plain">
+        <td class="number"><a href="#L144">144</a></td>
+        <td class="count"></td>
+        <td class="code"><code>            }</code></td>
+      </tr>
+    
+      <tr id="L145" class="covered">
+        <td class="number"><a href="#L145">145</a></td>
+        <td class="count">10</td>
+        <td class="code"><code>            (Some(cell), None) =&gt; format!(&quot;{REFRESH_LABEL}{cell}&quot;),</code></td>
+      </tr>
+    
+      <tr id="L146" class="covered">
+        <td class="number"><a href="#L146">146</a></td>
+        <td class="count">26</td>
+        <td class="code"><code>            (None, Some(last)) =&gt; last.format(&quot;%H:%M:%S %Z&quot;).to_string(),</code></td>
+      </tr>
+    
+      <tr id="L147" class="covered">
+        <td class="number"><a href="#L147">147</a></td>
+        <td class="count">1</td>
+        <td class="code"><code>            (None, None) =&gt; &quot;Failed&quot;.to_owned(),</code></td>
+      </tr>
+    
+      <tr id="L148" class="plain">
+        <td class="number"><a href="#L148">148</a></td>
+        <td class="count"></td>
+        <td class="code"><code>        };</code></td>
+      </tr>
+    
+      <tr id="L149" class="covered">
+        <td class="number"><a href="#L149">149</a></td>
+        <td class="count">42</td>
+        <td class="code"><code>        let models = if self.by_model {</code></td>
+      </tr>
+    
+      <tr id="L150" class="covered">
+        <td class="number"><a href="#L150">150</a></td>
+        <td class="count">6</td>
+        <td class="code"><code>            &quot;MODEL on&quot;</code></td>
+      </tr>
+    
+      <tr id="L151" class="plain">
+        <td class="number"><a href="#L151">151</a></td>
+        <td class="count"></td>
+        <td class="code"><code>        } else {</code></td>
+      </tr>
+    
+      <tr id="L152" class="covered">
+        <td class="number"><a href="#L152">152</a></td>
+        <td class="count">36</td>
+        <td class="code"><code>            &quot;MODEL off&quot;</code></td>
+      </tr>
+    
+      <tr id="L153" class="plain">
+        <td class="number"><a href="#L153">153</a></td>
+        <td class="count"></td>
+        <td class="code"><code>        };</code></td>
+      </tr>
+    
+      <tr id="L154" class="covered">
+        <td class="number"><a href="#L154">154</a></td>
+        <td class="count">42</td>
+        <td class="code"><code>        let render = if self.by_model {</code></td>
+      </tr>
+    
+      <tr id="L155" class="covered">
+        <td class="number"><a href="#L155">155</a></td>
+        <td class="count">6</td>
+        <td class="code"><code>            render_pretty_by_model</code></td>
+      </tr>
+    
+      <tr id="L156" class="plain">
+        <td class="number"><a href="#L156">156</a></td>
+        <td class="count"></td>
+        <td class="code"><code>        } else {</code></td>
+      </tr>
+    
+      <tr id="L157" class="covered">
+        <td class="number"><a href="#L157">157</a></td>
+        <td class="count">36</td>
+        <td class="code"><code>            render_pretty</code></td>
+      </tr>
+    
+      <tr id="L158" class="plain">
+        <td class="number"><a href="#L158">158</a></td>
+        <td class="count"></td>
+        <td class="code"><code>        };</code></td>
+      </tr>
+    
+      <tr id="L159" class="covered">
+        <td class="number"><a href="#L159">159</a></td>
+        <td class="count">42</td>
+        <td class="code"><code>        let mut ordered = std::borrow::Cow::Borrowed(self.rows.as_slice());</code></td>
+      </tr>
+    
+      <tr id="L160" class="covered">
+        <td class="number"><a href="#L160">160</a></td>
+        <td class="count">42</td>
+        <td class="code"><code>        if self.by_cost {</code></td>
+      </tr>
+    
+      <tr id="L161" class="covered">
+        <td class="number"><a href="#L161">161</a></td>
+        <td class="count">1</td>
+        <td class="code"><code>            ordered</code></td>
+      </tr>
+    
+      <tr id="L162" class="covered">
+        <td class="number"><a href="#L162">162</a></td>
+        <td class="count">1</td>
+        <td class="code"><code>                .to_mut()</code></td>
+      </tr>
+    
+      <tr id="L163" class="covered">
+        <td class="number"><a href="#L163">163</a></td>
+        <td class="count">1</td>
+        <td class="code"><code>                .sort_by(|a, b| b.total_cost().total_cmp(&amp;a.total_cost()));</code></td>
+      </tr>
+    
+      <tr id="L164" class="covered">
+        <td class="number"><a href="#L164">164</a></td>
+        <td class="count">41</td>
+        <td class="code"><code>        }</code></td>
+      </tr>
+    
+      <tr id="L165" class="covered">
+        <td class="number"><a href="#L165">165</a></td>
+        <td class="count">42</td>
+        <td class="code"><code>        let table = match self.refreshed {</code></td>
+      </tr>
+    
+      <tr id="L166" class="covered">
+        <td class="number"><a href="#L166">166</a></td>
+        <td class="count">31</td>
+        <td class="code"><code>            Some(last) =&gt; render(&amp;ordered, opts.show_pct, Some(*last.offset())),</code></td>
+      </tr>
+    
+      <tr id="L167" class="covered">
+        <td class="number"><a href="#L167">167</a></td>
+        <td class="count">11</td>
+        <td class="code"><code>            None if indicator.is_some() =&gt; &quot;Loading sessions…&quot;.to_owned(),</code></td>
+      </tr>
+    
+      <tr id="L168" class="covered">
+        <td class="number"><a href="#L168">168</a></td>
+        <td class="count">1</td>
+        <td class="code"><code>            None =&gt; String::new(),</code></td>
+      </tr>
+    
+      <tr id="L169" class="plain">
+        <td class="number"><a href="#L169">169</a></td>
+        <td class="count"></td>
+        <td class="code"><code>        };</code></td>
+      </tr>
+    
+      <tr id="L170" class="covered">
+        <td class="number"><a href="#L170">170</a></td>
+        <td class="count">42</td>
+        <td class="code"><code>        let order = if self.by_cost { &quot;cost&quot; } else { &quot;updated&quot; };</code></td>
+      </tr>
+    
+      <tr id="L171" class="plain">
+        <td class="number"><a href="#L171">171</a></td>
+        <td class="count"></td>
+        <td class="code"><code>        let status =</code></td>
+      </tr>
+    
+      <tr id="L172" class="covered">
+        <td class="number"><a href="#L172">172</a></td>
+        <td class="count">42</td>
+        <td class="code"><code>            format!(&quot;{status} | m {models} | s {order} | ↑↓ PgUp/Dn | r refresh | q/Ctrl+C quit&quot;);</code></td>
+      </tr>
+    
+      <tr id="L173" class="covered">
+        <td class="number"><a href="#L173">173</a></td>
+        <td class="count">42</td>
+        <td class="code"><code>        let mut lines = table.lines();</code></td>
+      </tr>
+    
+      <tr id="L174" class="covered">
+        <td class="number"><a href="#L174">174</a></td>
+        <td class="count">42</td>
+        <td class="code"><code>        let header = lines.by_ref().take(HEADER_LINES).collect::&lt;Vec&lt;_&gt;&gt;();</code></td>
+      </tr>
+    
+      <tr id="L175" class="covered">
+        <td class="number"><a href="#L175">175</a></td>
+        <td class="count">42</td>
+        <td class="code"><code>        self.top = self</code></td>
+      </tr>
+    
+      <tr id="L176" class="covered">
+        <td class="number"><a href="#L176">176</a></td>
+        <td class="count">42</td>
+        <td class="code"><code>            .top</code></td>
+      </tr>
+    
+      <tr id="L177" class="covered">
+        <td class="number"><a href="#L177">177</a></td>
+        <td class="count">42</td>
+        <td class="code"><code>            .min(lines.clone().count().saturating_sub(self.page));</code></td>
+      </tr>
+    
+      <tr id="L178" class="covered">
+        <td class="number"><a href="#L178">178</a></td>
+        <td class="count">42</td>
+        <td class="code"><code>        std::iter::once(status.as_str())</code></td>
+      </tr>
+    
+      <tr id="L179" class="covered">
+        <td class="number"><a href="#L179">179</a></td>
+        <td class="count">42</td>
+        <td class="code"><code>            .chain(notice)</code></td>
+      </tr>
+    
+      <tr id="L180" class="covered">
+        <td class="number"><a href="#L180">180</a></td>
+        <td class="count">42</td>
+        <td class="code"><code>            .chain(header)</code></td>
+      </tr>
+    
+      <tr id="L181" class="covered">
+        <td class="number"><a href="#L181">181</a></td>
+        <td class="count">42</td>
+        <td class="code"><code>            .chain(lines.skip(self.top))</code></td>
+      </tr>
+    
+      <tr id="L182" class="covered">
+        <td class="number"><a href="#L182">182</a></td>
+        <td class="count">42</td>
+        <td class="code"><code>            .take(height)</code></td>
+      </tr>
+    
+      <tr id="L183" class="covered">
+        <td class="number"><a href="#L183">183</a></td>
+        <td class="count">180</td>
+        <td class="code"><code>            .map(|line| clip(line, width))</code></td>
+      </tr>
+    
+      <tr id="L184" class="plain">
+        <td class="number"><a href="#L184">184</a></td>
+        <td class="count"></td>
+        <td class="code"><code>            .collect::&lt;Vec&lt;_&gt;&gt;()</code></td>
+      </tr>
+    
+      <tr id="L185" class="covered">
+        <td class="number"><a href="#L185">185</a></td>
+        <td class="count">42</td>
+        <td class="code"><code>            .join(&quot;\r\n&quot;)</code></td>
+      </tr>
+    
+      <tr id="L186" class="covered">
+        <td class="number"><a href="#L186">186</a></td>
+        <td class="count">42</td>
+        <td class="code"><code>    }</code></td>
+      </tr>
+    
+      <tr id="L187" class="plain">
+        <td class="number"><a href="#L187">187</a></td>
+        <td class="count"></td>
+        <td class="code"><code></code></td>
+      </tr>
+    
+      <tr id="L188" class="covered">
+        <td class="number"><a href="#L188">188</a></td>
+        <td class="count">42</td>
+        <td class="code"><code>    fn draw(&amp;mut self, opts: &amp;CliOptions, indicator: Option&lt;char&gt;) -&gt; io::Result&lt;()&gt; {</code></td>
+      </tr>
+    
+      <tr id="L189" class="partly">
+        <td class="number"><a href="#L189">189</a></td>
+        <td class="count">42</td>
+        <td class="code"><code>        let frame = self.frame(opts, indicator, terminal::size()<span class="unrun">?</span>);</code></td>
+      </tr>
+    
+      <tr id="L190" class="covered">
+        <td class="number"><a href="#L190">190</a></td>
+        <td class="count">42</td>
+        <td class="code"><code>        let mut out = io::stdout().lock();</code></td>
+      </tr>
+    
+      <tr id="L191" class="partly">
+        <td class="number"><a href="#L191">191</a></td>
+        <td class="count">42</td>
+        <td class="code"><code>        execute!(out, MoveTo(0, 0), Clear(ClearType::All))<span class="unrun">?</span>;</code></td>
+      </tr>
+    
+      <tr id="L192" class="partly">
+        <td class="number"><a href="#L192">192</a></td>
+        <td class="count">42</td>
+        <td class="code"><code>        out.write_all(frame.as_bytes())<span class="unrun">?</span>;</code></td>
+      </tr>
+    
+      <tr id="L193" class="covered">
+        <td class="number"><a href="#L193">193</a></td>
+        <td class="count">42</td>
+        <td class="code"><code>        out.flush()</code></td>
+      </tr>
+    
+      <tr id="L194" class="covered">
+        <td class="number"><a href="#L194">194</a></td>
+        <td class="count">42</td>
+        <td class="code"><code>    }</code></td>
+      </tr>
+    
+      <tr id="L195" class="plain">
+        <td class="number"><a href="#L195">195</a></td>
+        <td class="count"></td>
+        <td class="code"><code>}</code></td>
+      </tr>
+    
+      <tr id="L196" class="plain">
+        <td class="number"><a href="#L196">196</a></td>
+        <td class="count"></td>
+        <td class="code"><code></code></td>
+      </tr>
+    
+      <tr id="L197" class="plain">
+        <td class="number"><a href="#L197">197</a></td>
+        <td class="count"></td>
+        <td class="code"><code>/// Update just the indicator, leaving the viewport and table untouched.</code></td>
+      </tr>
+    
+      <tr id="L198" class="covered">
+        <td class="number"><a href="#L198">198</a></td>
+        <td class="count">1</td>
+        <td class="code"><code>fn draw_indicator(cell: char) -&gt; io::Result&lt;()&gt; {</code></td>
+      </tr>
+    
+      <tr id="L199" class="covered">
+        <td class="number"><a href="#L199">199</a></td>
+        <td class="count">1</td>
+        <td class="code"><code>    let column = REFRESH_LABEL.len() as u16;</code></td>
+      </tr>
+    
+      <tr id="L200" class="partly">
+        <td class="number"><a href="#L200">200</a></td>
+        <td class="count">1</td>
+        <td class="code"><code>    let (width, height) = terminal::size()<span class="unrun">?</span>;</code></td>
+      </tr>
+    
+      <tr id="L201" class="covered">
+        <td class="number"><a href="#L201">201</a></td>
+        <td class="count">1</td>
+        <td class="code"><code>    if width &gt; column &amp;&amp; height &gt; 0 {</code></td>
+      </tr>
+    
+      <tr id="L202" class="partly">
+        <td class="number"><a href="#L202">202</a></td>
+        <td class="count">1</td>
+        <td class="code"><code>        execute!(io::stdout(), MoveTo(column, 0), Print(cell))<span class="unrun">?</span>;</code></td>
+      </tr>
+    
+      <tr id="L203" class="missed">
+        <td class="number"><a href="#L203">203</a></td>
+        <td class="count">0</td>
+        <td class="code"><code>    }</code></td>
+      </tr>
+    
+      <tr id="L204" class="covered">
+        <td class="number"><a href="#L204">204</a></td>
+        <td class="count">1</td>
+        <td class="code"><code>    Ok(())</code></td>
+      </tr>
+    
+      <tr id="L205" class="covered">
+        <td class="number"><a href="#L205">205</a></td>
+        <td class="count">1</td>
+        <td class="code"><code>}</code></td>
+      </tr>
+    
+      <tr id="L206" class="plain">
+        <td class="number"><a href="#L206">206</a></td>
+        <td class="count"></td>
+        <td class="code"><code></code></td>
+      </tr>
+    
+      <tr id="L207" class="plain">
+        <td class="number"><a href="#L207">207</a></td>
+        <td class="count"></td>
+        <td class="code"><code>/// Stop at a character boundary before the terminal would wrap.</code></td>
+      </tr>
+    
+      <tr id="L208" class="covered">
+        <td class="number"><a href="#L208">208</a></td>
+        <td class="count">183</td>
+        <td class="code"><code>fn clip(line: &amp;str, columns: usize) -&gt; &amp;str {</code></td>
+      </tr>
+    
+      <tr id="L209" class="covered">
+        <td class="number"><a href="#L209">209</a></td>
+        <td class="count">183</td>
+        <td class="code"><code>    if line.is_ascii() {</code></td>
+      </tr>
+    
+      <tr id="L210" class="covered">
+        <td class="number"><a href="#L210">210</a></td>
+        <td class="count">128</td>
+        <td class="code"><code>        return &amp;line[..line.len().min(columns)];</code></td>
+      </tr>
+    
+      <tr id="L211" class="covered">
+        <td class="number"><a href="#L211">211</a></td>
+        <td class="count">55</td>
+        <td class="code"><code>    }</code></td>
+      </tr>
+    
+      <tr id="L212" class="covered">
+        <td class="number"><a href="#L212">212</a></td>
+        <td class="count">55</td>
+        <td class="code"><code>    if line.width() &lt;= columns {</code></td>
+      </tr>
+    
+      <tr id="L213" class="covered">
+        <td class="number"><a href="#L213">213</a></td>
+        <td class="count">48</td>
+        <td class="code"><code>        return line;</code></td>
+      </tr>
+    
+      <tr id="L214" class="covered">
+        <td class="number"><a href="#L214">214</a></td>
+        <td class="count">7</td>
+        <td class="code"><code>    }</code></td>
+      </tr>
+    
+      <tr id="L215" class="plain">
+        <td class="number"><a href="#L215">215</a></td>
+        <td class="count"></td>
+        <td class="code"><code>    // A variation selector can change the width of the preceding character.</code></td>
+      </tr>
+    
+      <tr id="L216" class="covered">
+        <td class="number"><a href="#L216">216</a></td>
+        <td class="count">7</td>
+        <td class="code"><code>    let mut end = 0;</code></td>
+      </tr>
+    
+      <tr id="L217" class="covered">
+        <td class="number"><a href="#L217">217</a></td>
+        <td class="count">7</td>
+        <td class="code"><code>    for (index, ch) in line.char_indices() {</code></td>
+      </tr>
+    
+      <tr id="L218" class="covered">
+        <td class="number"><a href="#L218">218</a></td>
+        <td class="count">372</td>
+        <td class="code"><code>        let next = index + ch.len_utf8();</code></td>
+      </tr>
+    
+      <tr id="L219" class="covered">
+        <td class="number"><a href="#L219">219</a></td>
+        <td class="count">372</td>
+        <td class="code"><code>        if line[..next].width() &gt; columns {</code></td>
+      </tr>
+    
+      <tr id="L220" class="covered">
+        <td class="number"><a href="#L220">220</a></td>
+        <td class="count">7</td>
+        <td class="code"><code>            break;</code></td>
+      </tr>
+    
+      <tr id="L221" class="covered">
+        <td class="number"><a href="#L221">221</a></td>
+        <td class="count">365</td>
+        <td class="code"><code>        }</code></td>
+      </tr>
+    
+      <tr id="L222" class="covered">
+        <td class="number"><a href="#L222">222</a></td>
+        <td class="count">365</td>
+        <td class="code"><code>        end = next;</code></td>
+      </tr>
+    
+      <tr id="L223" class="plain">
+        <td class="number"><a href="#L223">223</a></td>
+        <td class="count"></td>
+        <td class="code"><code>    }</code></td>
+      </tr>
+    
+      <tr id="L224" class="covered">
+        <td class="number"><a href="#L224">224</a></td>
+        <td class="count">7</td>
+        <td class="code"><code>    &amp;line[..end]</code></td>
+      </tr>
+    
+      <tr id="L225" class="covered">
+        <td class="number"><a href="#L225">225</a></td>
+        <td class="count">183</td>
+        <td class="code"><code>}</code></td>
+      </tr>
+    
+      <tr id="L226" class="plain">
+        <td class="number"><a href="#L226">226</a></td>
+        <td class="count"></td>
+        <td class="code"><code></code></td>
+      </tr>
+    
+      <tr id="L227" class="covered">
+        <td class="number"><a href="#L227">227</a></td>
+        <td class="count">8</td>
+        <td class="code"><code>pub(super) fn run(opts: CliOptions) -&gt; io::Result&lt;()&gt; {</code></td>
+      </tr>
+    
+      <tr id="L228" class="covered">
+        <td class="number"><a href="#L228">228</a></td>
+        <td class="count">8</td>
+        <td class="code"><code>    with_terminal(|| watch(opts))</code></td>
+      </tr>
+    
+      <tr id="L229" class="covered">
+        <td class="number"><a href="#L229">229</a></td>
+        <td class="count">8</td>
+        <td class="code"><code>}</code></td>
+      </tr>
+    
+      <tr id="L230" class="plain">
+        <td class="number"><a href="#L230">230</a></td>
+        <td class="count"></td>
+        <td class="code"><code></code></td>
+      </tr>
+    
+      <tr id="L231" class="covered">
+        <td class="number"><a href="#L231">231</a></td>
+        <td class="count">9</td>
+        <td class="code"><code>fn with_terminal(run: impl FnOnce() -&gt; io::Result&lt;()&gt;) -&gt; io::Result&lt;()&gt; {</code></td>
+      </tr>
+    
+      <tr id="L232" class="partly">
+        <td class="number"><a href="#L232">232</a></td>
+        <td class="count">9</td>
+        <td class="code"><code>    terminal::enable_raw_mode()<span class="unrun">?</span>;</code></td>
+      </tr>
+    
+      <tr id="L233" class="covered">
+        <td class="number"><a href="#L233">233</a></td>
+        <td class="count">9</td>
+        <td class="code"><code>    let result = execute!(io::stdout(), EnterAlternateScreen, Hide).and_then(|()| run());</code></td>
+      </tr>
+    
+      <tr id="L234" class="covered">
+        <td class="number"><a href="#L234">234</a></td>
+        <td class="count">9</td>
+        <td class="code"><code>    let screen = execute!(io::stdout(), Show, LeaveAlternateScreen);</code></td>
+      </tr>
+    
+      <tr id="L235" class="covered">
+        <td class="number"><a href="#L235">235</a></td>
+        <td class="count">9</td>
+        <td class="code"><code>    let mode = terminal::disable_raw_mode();</code></td>
+      </tr>
+    
+      <tr id="L236" class="covered">
+        <td class="number"><a href="#L236">236</a></td>
+        <td class="count">9</td>
+        <td class="code"><code>    result.and(screen).and(mode)</code></td>
+      </tr>
+    
+      <tr id="L237" class="covered">
+        <td class="number"><a href="#L237">237</a></td>
+        <td class="count">9</td>
+        <td class="code"><code>}</code></td>
+      </tr>
+    
+      <tr id="L238" class="plain">
+        <td class="number"><a href="#L238">238</a></td>
+        <td class="count"></td>
+        <td class="code"><code></code></td>
+      </tr>
+    
+      <tr id="L239" class="plain">
+        <td class="number"><a href="#L239">239</a></td>
+        <td class="count"></td>
+        <td class="code"><code>enum Collection {</code></td>
+      </tr>
+    
+      <tr id="L240" class="plain">
+        <td class="number"><a href="#L240">240</a></td>
+        <td class="count"></td>
+        <td class="code"><code>    Due,</code></td>
+      </tr>
+    
+      <tr id="L241" class="plain">
+        <td class="number"><a href="#L241">241</a></td>
+        <td class="count"></td>
+        <td class="code"><code>    Running(Refresh, Instant),</code></td>
+      </tr>
+    
+      <tr id="L242" class="plain">
+        <td class="number"><a href="#L242">242</a></td>
+        <td class="count"></td>
+        <td class="code"><code>    Waiting(Instant),</code></td>
+      </tr>
+    
+      <tr id="L243" class="plain">
+        <td class="number"><a href="#L243">243</a></td>
+        <td class="count"></td>
+        <td class="code"><code>}</code></td>
+      </tr>
+    
+      <tr id="L244" class="plain">
+        <td class="number"><a href="#L244">244</a></td>
+        <td class="count"></td>
+        <td class="code"><code></code></td>
+      </tr>
+    
+      <tr id="L245" class="plain">
+        <td class="number"><a href="#L245">245</a></td>
+        <td class="count"></td>
+        <td class="code"><code>impl Collection {</code></td>
+      </tr>
+    
+      <tr id="L246" class="plain">
+        <td class="number"><a href="#L246">246</a></td>
+        <td class="count"></td>
+        <td class="code"><code>    /// Return the indicator cell for the current refresh, if any.</code></td>
+      </tr>
+    
+      <tr id="L247" class="covered">
+        <td class="number"><a href="#L247">247</a></td>
+        <td class="count">49</td>
+        <td class="code"><code>    fn indicator(&amp;self, now: Instant) -&gt; Option&lt;char&gt; {</code></td>
+      </tr>
+    
+      <tr id="L248" class="covered">
+        <td class="number"><a href="#L248">248</a></td>
+        <td class="count">49</td>
+        <td class="code"><code>        let Self::Running(_, start) = self else {</code></td>
+      </tr>
+    
+      <tr id="L249" class="covered">
+        <td class="number"><a href="#L249">249</a></td>
+        <td class="count">28</td>
+        <td class="code"><code>            return None;</code></td>
+      </tr>
+    
+      <tr id="L250" class="plain">
+        <td class="number"><a href="#L250">250</a></td>
+        <td class="count"></td>
+        <td class="code"><code>        };</code></td>
+      </tr>
+    
+      <tr id="L251" class="covered">
+        <td class="number"><a href="#L251">251</a></td>
+        <td class="count">21</td>
+        <td class="code"><code>        let frame = now.duration_since(*start).as_millis() / FRAME_INTERVAL.as_millis();</code></td>
+      </tr>
+    
+      <tr id="L252" class="covered">
+        <td class="number"><a href="#L252">252</a></td>
+        <td class="count">21</td>
+        <td class="code"><code>        Some(FRAMES[(frame % FRAMES.len() as u128) as usize])</code></td>
+      </tr>
+    
+      <tr id="L253" class="covered">
+        <td class="number"><a href="#L253">253</a></td>
+        <td class="count">49</td>
+        <td class="code"><code>    }</code></td>
+      </tr>
+    
+      <tr id="L254" class="plain">
+        <td class="number"><a href="#L254">254</a></td>
+        <td class="count"></td>
+        <td class="code"><code></code></td>
+      </tr>
+    
+      <tr id="L255" class="covered">
+        <td class="number"><a href="#L255">255</a></td>
+        <td class="count">8</td>
+        <td class="code"><code>    fn request(&amp;mut self) {</code></td>
+      </tr>
+    
+      <tr id="L256" class="covered">
+        <td class="number"><a href="#L256">256</a></td>
+        <td class="count">8</td>
+        <td class="code"><code>        if matches!(self, Self::Waiting(_)) {</code></td>
+      </tr>
+    
+      <tr id="L257" class="covered">
+        <td class="number"><a href="#L257">257</a></td>
+        <td class="count">6</td>
+        <td class="code"><code>            *self = Self::Due;</code></td>
+      </tr>
+    
+      <tr id="L258" class="covered">
+        <td class="number"><a href="#L258">258</a></td>
+        <td class="count">2</td>
+        <td class="code"><code>        }</code></td>
+      </tr>
+    
+      <tr id="L259" class="covered">
+        <td class="number"><a href="#L259">259</a></td>
+        <td class="count">8</td>
+        <td class="code"><code>    }</code></td>
+      </tr>
+    
+      <tr id="L260" class="plain">
+        <td class="number"><a href="#L260">260</a></td>
+        <td class="count"></td>
+        <td class="code"><code></code></td>
+      </tr>
+    
+      <tr id="L261" class="covered">
+        <td class="number"><a href="#L261">261</a></td>
+        <td class="count">48</td>
+        <td class="code"><code>    fn due(&amp;self, now: Instant, interval: Duration) -&gt; bool {</code></td>
+      </tr>
+    
+      <tr id="L262" class="covered">
+        <td class="number"><a href="#L262">262</a></td>
+        <td class="count">48</td>
+        <td class="code"><code>        match self {</code></td>
+      </tr>
+    
+      <tr id="L263" class="covered">
+        <td class="number"><a href="#L263">263</a></td>
+        <td class="count">14</td>
+        <td class="code"><code>            Self::Due =&gt; true,</code></td>
+      </tr>
+    
+      <tr id="L264" class="covered">
+        <td class="number"><a href="#L264">264</a></td>
+        <td class="count">29</td>
+        <td class="code"><code>            Self::Waiting(last) =&gt; now.duration_since(*last) &gt;= interval,</code></td>
+      </tr>
+    
+      <tr id="L265" class="covered">
+        <td class="number"><a href="#L265">265</a></td>
+        <td class="count">5</td>
+        <td class="code"><code>            Self::Running(..) =&gt; false,</code></td>
+      </tr>
+    
+      <tr id="L266" class="plain">
+        <td class="number"><a href="#L266">266</a></td>
+        <td class="count"></td>
+        <td class="code"><code>        }</code></td>
+      </tr>
+    
+      <tr id="L267" class="covered">
+        <td class="number"><a href="#L267">267</a></td>
+        <td class="count">48</td>
+        <td class="code"><code>    }</code></td>
+      </tr>
+    
+      <tr id="L268" class="plain">
+        <td class="number"><a href="#L268">268</a></td>
+        <td class="count"></td>
+        <td class="code"><code></code></td>
+      </tr>
+    
+      <tr id="L269" class="covered">
+        <td class="number"><a href="#L269">269</a></td>
+        <td class="count">14</td>
+        <td class="code"><code>    fn finish(&amp;mut self, now: Instant) -&gt; io::Result&lt;DisplayReport&gt; {</code></td>
+      </tr>
+    
+      <tr id="L270" class="covered">
+        <td class="number"><a href="#L270">270</a></td>
+        <td class="count">14</td>
+        <td class="code"><code>        let Self::Running(active, _) = std::mem::replace(self, Self::Waiting(now)) else {</code></td>
+      </tr>
+    
+      <tr id="L271" class="missed">
+        <td class="number"><a href="#L271">271</a></td>
+        <td class="count">0</td>
+        <td class="code"><code>            return Err(io::Error::other(&quot;no active refresh&quot;));</code></td>
+      </tr>
+    
+      <tr id="L272" class="plain">
+        <td class="number"><a href="#L272">272</a></td>
+        <td class="count"></td>
+        <td class="code"><code>        };</code></td>
+      </tr>
+    
+      <tr id="L273" class="covered">
+        <td class="number"><a href="#L273">273</a></td>
+        <td class="count">14</td>
+        <td class="code"><code>        active.finish()</code></td>
+      </tr>
+    
+      <tr id="L274" class="covered">
+        <td class="number"><a href="#L274">274</a></td>
+        <td class="count">14</td>
+        <td class="code"><code>    }</code></td>
+      </tr>
+    
+      <tr id="L275" class="plain">
+        <td class="number"><a href="#L275">275</a></td>
+        <td class="count"></td>
+        <td class="code"><code>}</code></td>
+      </tr>
+    
+      <tr id="L276" class="plain">
+        <td class="number"><a href="#L276">276</a></td>
+        <td class="count"></td>
+        <td class="code"><code></code></td>
+      </tr>
+    
+      <tr id="L277" class="covered">
+        <td class="number"><a href="#L277">277</a></td>
+        <td class="count">8</td>
+        <td class="code"><code>fn watch(opts: CliOptions) -&gt; io::Result&lt;()&gt; {</code></td>
+      </tr>
+    
+      <tr id="L278" class="covered">
+        <td class="number"><a href="#L278">278</a></td>
+        <td class="count">8</td>
+        <td class="code"><code>    let mut view = View {</code></td>
+      </tr>
+    
+      <tr id="L279" class="covered">
+        <td class="number"><a href="#L279">279</a></td>
+        <td class="count">8</td>
+        <td class="code"><code>        rows: Vec::new(),</code></td>
+      </tr>
+    
+      <tr id="L280" class="covered">
+        <td class="number"><a href="#L280">280</a></td>
+        <td class="count">8</td>
+        <td class="code"><code>        by_model: opts.by_model,</code></td>
+      </tr>
+    
+      <tr id="L281" class="covered">
+        <td class="number"><a href="#L281">281</a></td>
+        <td class="count">8</td>
+        <td class="code"><code>        by_cost: false,</code></td>
+      </tr>
+    
+      <tr id="L282" class="covered">
+        <td class="number"><a href="#L282">282</a></td>
+        <td class="count">8</td>
+        <td class="code"><code>        top: 0,</code></td>
+      </tr>
+    
+      <tr id="L283" class="covered">
+        <td class="number"><a href="#L283">283</a></td>
+        <td class="count">8</td>
+        <td class="code"><code>        page: 0,</code></td>
+      </tr>
+    
+      <tr id="L284" class="covered">
+        <td class="number"><a href="#L284">284</a></td>
+        <td class="count">8</td>
+        <td class="code"><code>        message: String::new(),</code></td>
+      </tr>
+    
+      <tr id="L285" class="covered">
+        <td class="number"><a href="#L285">285</a></td>
+        <td class="count">8</td>
+        <td class="code"><code>        refreshed: None,</code></td>
+      </tr>
+    
+      <tr id="L286" class="covered">
+        <td class="number"><a href="#L286">286</a></td>
+        <td class="count">8</td>
+        <td class="code"><code>    };</code></td>
+      </tr>
+    
+      <tr id="L287" class="covered">
+        <td class="number"><a href="#L287">287</a></td>
+        <td class="count">8</td>
+        <td class="code"><code>    let mut collection = Collection::Due;</code></td>
+      </tr>
+    
+      <tr id="L288" class="covered">
+        <td class="number"><a href="#L288">288</a></td>
+        <td class="count">8</td>
+        <td class="code"><code>    let result = event_loop(opts, &amp;mut view, &amp;mut collection, Instant::now);</code></td>
+      </tr>
+    
+      <tr id="L289" class="covered">
+        <td class="number"><a href="#L289">289</a></td>
+        <td class="count">8</td>
+        <td class="code"><code>    if let Collection::Running(active, _) = collection {</code></td>
+      </tr>
+    
+      <tr id="L290" class="covered">
+        <td class="number"><a href="#L290">290</a></td>
+        <td class="count">1</td>
+        <td class="code"><code>        active.cancelled.store(true, Ordering::Release);</code></td>
+      </tr>
+    
+      <tr id="L291" class="plain">
+        <td class="number"><a href="#L291">291</a></td>
+        <td class="count"></td>
+        <td class="code"><code>        // The view is closing, so only cleanup failure matters here.</code></td>
+      </tr>
+    
+      <tr id="L292" class="partly">
+        <td class="number"><a href="#L292">292</a></td>
+        <td class="count">1</td>
+        <td class="code"><code>        let _ = active.finish()<span class="unrun">?</span>;</code></td>
+      </tr>
+    
+      <tr id="L293" class="covered">
+        <td class="number"><a href="#L293">293</a></td>
+        <td class="count">7</td>
+        <td class="code"><code>    }</code></td>
+      </tr>
+    
+      <tr id="L294" class="covered">
+        <td class="number"><a href="#L294">294</a></td>
+        <td class="count">8</td>
+        <td class="code"><code>    result</code></td>
+      </tr>
+    
+      <tr id="L295" class="covered">
+        <td class="number"><a href="#L295">295</a></td>
+        <td class="count">8</td>
+        <td class="code"><code>}</code></td>
+      </tr>
+    
+      <tr id="L296" class="plain">
+        <td class="number"><a href="#L296">296</a></td>
+        <td class="count"></td>
+        <td class="code"><code></code></td>
+      </tr>
+    
+      <tr id="L297" class="covered">
+        <td class="number"><a href="#L297">297</a></td>
+        <td class="count">8</td>
+        <td class="code"><code>fn event_loop(</code></td>
+      </tr>
+    
+      <tr id="L298" class="covered">
+        <td class="number"><a href="#L298">298</a></td>
+        <td class="count">8</td>
+        <td class="code"><code>    opts: CliOptions,</code></td>
+      </tr>
+    
+      <tr id="L299" class="covered">
+        <td class="number"><a href="#L299">299</a></td>
+        <td class="count">8</td>
+        <td class="code"><code>    view: &amp;mut View,</code></td>
+      </tr>
+    
+      <tr id="L300" class="covered">
+        <td class="number"><a href="#L300">300</a></td>
+        <td class="count">8</td>
+        <td class="code"><code>    collection: &amp;mut Collection,</code></td>
+      </tr>
+    
+      <tr id="L301" class="covered">
+        <td class="number"><a href="#L301">301</a></td>
+        <td class="count">8</td>
+        <td class="code"><code>    clock: impl Fn() -&gt; Instant,</code></td>
+      </tr>
+    
+      <tr id="L302" class="covered">
+        <td class="number"><a href="#L302">302</a></td>
+        <td class="count">8</td>
+        <td class="code"><code>) -&gt; io::Result&lt;()&gt; {</code></td>
+      </tr>
+    
+      <tr id="L303" class="covered">
+        <td class="number"><a href="#L303">303</a></td>
+        <td class="count">8</td>
+        <td class="code"><code>    let interval = Duration::from_secs(opts.interval_secs);</code></td>
+      </tr>
+    
+      <tr id="L304" class="covered">
+        <td class="number"><a href="#L304">304</a></td>
+        <td class="count">8</td>
+        <td class="code"><code>    let mut redraw = false;</code></td>
+      </tr>
+    
+      <tr id="L305" class="covered">
+        <td class="number"><a href="#L305">305</a></td>
+        <td class="count">8</td>
+        <td class="code"><code>    let mut previous = None;</code></td>
+      </tr>
+    
+      <tr id="L306" class="covered">
+        <td class="number"><a href="#L306">306</a></td>
+        <td class="count">46</td>
+        <td class="code"><code>    while !INTERRUPTED.load(Ordering::Acquire) {</code></td>
+      </tr>
+    
+      <tr id="L307" class="covered">
+        <td class="number"><a href="#L307">307</a></td>
+        <td class="count">46</td>
+        <td class="code"><code>        let now = clock();</code></td>
+      </tr>
+    
+      <tr id="L308" class="covered">
+        <td class="number"><a href="#L308">308</a></td>
+        <td class="count">46</td>
+        <td class="code"><code>        if matches!(collection, Collection::Running(active, _) if active.worker.is_finished()) {</code></td>
+      </tr>
+    
+      <tr id="L309" class="partly">
+        <td class="number"><a href="#L309">309</a></td>
+        <td class="count">13</td>
+        <td class="code"><code>            view.update(collection.finish(now)<span class="unrun">?</span>, Local::now());</code></td>
+      </tr>
+    
+      <tr id="L310" class="covered">
+        <td class="number"><a href="#L310">310</a></td>
+        <td class="count">13</td>
+        <td class="code"><code>            redraw = true;</code></td>
+      </tr>
+    
+      <tr id="L311" class="covered">
+        <td class="number"><a href="#L311">311</a></td>
+        <td class="count">33</td>
+        <td class="code"><code>        }</code></td>
+      </tr>
+    
+      <tr id="L312" class="covered">
+        <td class="number"><a href="#L312">312</a></td>
+        <td class="count">46</td>
+        <td class="code"><code>        if collection.due(now, interval) {</code></td>
+      </tr>
+    
+      <tr id="L313" class="partly">
+        <td class="number"><a href="#L313">313</a></td>
+        <td class="count">14</td>
+        <td class="code"><code>            *collection = Collection::Running(Refresh::start(opts, Local::now())<span class="unrun">?</span>, now);</code></td>
+      </tr>
+    
+      <tr id="L314" class="plain">
+        <td class="number"><a href="#L314">314</a></td>
+        <td class="count"></td>
+        <td class="code"><code>            // Keep the notice row with a cached table so retrying cannot shift the viewport.</code></td>
+      </tr>
+    
+      <tr id="L315" class="covered">
+        <td class="number"><a href="#L315">315</a></td>
+        <td class="count">14</td>
+        <td class="code"><code>            if view.refreshed.is_none() {</code></td>
+      </tr>
+    
+      <tr id="L316" class="covered">
+        <td class="number"><a href="#L316">316</a></td>
+        <td class="count">9</td>
+        <td class="code"><code>                view.message.clear();</code></td>
+      </tr>
+    
+      <tr id="L317" class="covered">
+        <td class="number"><a href="#L317">317</a></td>
+        <td class="count">5</td>
+        <td class="code"><code>            }</code></td>
+      </tr>
+    
+      <tr id="L318" class="covered">
+        <td class="number"><a href="#L318">318</a></td>
+        <td class="count">14</td>
+        <td class="code"><code>            redraw = true;</code></td>
+      </tr>
+    
+      <tr id="L319" class="covered">
+        <td class="number"><a href="#L319">319</a></td>
+        <td class="count">32</td>
+        <td class="code"><code>        }</code></td>
+      </tr>
+    
+      <tr id="L320" class="covered">
+        <td class="number"><a href="#L320">320</a></td>
+        <td class="count">46</td>
+        <td class="code"><code>        let indicator = collection.indicator(now);</code></td>
+      </tr>
+    
+      <tr id="L321" class="covered">
+        <td class="number"><a href="#L321">321</a></td>
+        <td class="count">46</td>
+        <td class="code"><code>        if redraw {</code></td>
+      </tr>
+    
+      <tr id="L322" class="partly">
+        <td class="number"><a href="#L322">322</a></td>
+        <td class="count">42</td>
+        <td class="code"><code>            view.draw(&amp;opts, indicator)<span class="unrun">?</span>;</code></td>
+      </tr>
+    
+      <tr id="L323" class="covered">
+        <td class="number"><a href="#L323">323</a></td>
+        <td class="count">42</td>
+        <td class="code"><code>            redraw = false;</code></td>
+      </tr>
+    
+      <tr id="L324" class="covered">
+        <td class="number"><a href="#L324">324</a></td>
+        <td class="count">4</td>
+        <td class="code"><code>        } else if let Some(cell) = indicator</code></td>
+      </tr>
+    
+      <tr id="L325" class="covered">
+        <td class="number"><a href="#L325">325</a></td>
+        <td class="count">4</td>
+        <td class="code"><code>            &amp;&amp; indicator != previous</code></td>
+      </tr>
+    
+      <tr id="L326" class="plain">
+        <td class="number"><a href="#L326">326</a></td>
+        <td class="count"></td>
+        <td class="code"><code>        {</code></td>
+      </tr>
+    
+      <tr id="L327" class="partly">
+        <td class="number"><a href="#L327">327</a></td>
+        <td class="count">1</td>
+        <td class="code"><code>            draw_indicator(cell)<span class="unrun">?</span>;</code></td>
+      </tr>
+    
+      <tr id="L328" class="covered">
+        <td class="number"><a href="#L328">328</a></td>
+        <td class="count">3</td>
+        <td class="code"><code>        }</code></td>
+      </tr>
+    
+      <tr id="L329" class="covered">
+        <td class="number"><a href="#L329">329</a></td>
+        <td class="count">46</td>
+        <td class="code"><code>        previous = indicator;</code></td>
+      </tr>
+    
+      <tr id="L330" class="partly">
+        <td class="number"><a href="#L330">330</a></td>
+        <td class="count">46</td>
+        <td class="code"><code>        if event::poll(INPUT_POLL)<span class="unrun">?</span> {</code></td>
+      </tr>
+    
+      <tr id="L331" class="partly">
+        <td class="number"><a href="#L331">331</a></td>
+        <td class="count">30</td>
+        <td class="code"><code>            let action = match event::read()<span class="unrun">?</span> {</code></td>
+      </tr>
+    
+      <tr id="L332" class="covered">
+        <td class="number"><a href="#L332">332</a></td>
+        <td class="count">30</td>
+        <td class="code"><code>                Event::Key(key) =&gt; view.key(key),</code></td>
+      </tr>
+    
+      <tr id="L333" class="missed">
+        <td class="number"><a href="#L333">333</a></td>
+        <td class="count">0</td>
+        <td class="code"><code>                Event::Resize(..) =&gt; Action::Redraw,</code></td>
+      </tr>
+    
+      <tr id="L334" class="missed">
+        <td class="number"><a href="#L334">334</a></td>
+        <td class="count">0</td>
+        <td class="code"><code>                _ =&gt; Action::Ignore,</code></td>
+      </tr>
+    
+      <tr id="L335" class="plain">
+        <td class="number"><a href="#L335">335</a></td>
+        <td class="count"></td>
+        <td class="code"><code>            };</code></td>
+      </tr>
+    
+      <tr id="L336" class="covered">
+        <td class="number"><a href="#L336">336</a></td>
+        <td class="count">30</td>
+        <td class="code"><code>            match action {</code></td>
+      </tr>
+    
+      <tr id="L337" class="covered">
+        <td class="number"><a href="#L337">337</a></td>
+        <td class="count">8</td>
+        <td class="code"><code>                Action::Quit =&gt; break,</code></td>
+      </tr>
+    
+      <tr id="L338" class="covered">
+        <td class="number"><a href="#L338">338</a></td>
+        <td class="count">7</td>
+        <td class="code"><code>                Action::Refresh =&gt; collection.request(),</code></td>
+      </tr>
+    
+      <tr id="L339" class="covered">
+        <td class="number"><a href="#L339">339</a></td>
+        <td class="count">15</td>
+        <td class="code"><code>                Action::Redraw =&gt; redraw = true,</code></td>
+      </tr>
+    
+      <tr id="L340" class="missed">
+        <td class="number"><a href="#L340">340</a></td>
+        <td class="count">0</td>
+        <td class="code"><code>                Action::Ignore =&gt; {}</code></td>
+      </tr>
+    
+      <tr id="L341" class="plain">
+        <td class="number"><a href="#L341">341</a></td>
+        <td class="count"></td>
+        <td class="code"><code>            }</code></td>
+      </tr>
+    
+      <tr id="L342" class="covered">
+        <td class="number"><a href="#L342">342</a></td>
+        <td class="count">16</td>
+        <td class="code"><code>        }</code></td>
+      </tr>
+    
+      <tr id="L343" class="plain">
+        <td class="number"><a href="#L343">343</a></td>
+        <td class="count"></td>
+        <td class="code"><code>    }</code></td>
+      </tr>
+    
+      <tr id="L344" class="covered">
+        <td class="number"><a href="#L344">344</a></td>
+        <td class="count">8</td>
+        <td class="code"><code>    Ok(())</code></td>
+      </tr>
+    
+      <tr id="L345" class="covered">
+        <td class="number"><a href="#L345">345</a></td>
+        <td class="count">8</td>
+        <td class="code"><code>}</code></td>
+      </tr>
+    
+      <tr id="L346" class="plain">
+        <td class="number"><a href="#L346">346</a></td>
+        <td class="count"></td>
+        <td class="code"><code></code></td>
+      </tr>
+    
+      <tr id="L347" class="plain">
+        <td class="number"><a href="#L347">347</a></td>
+        <td class="count"></td>
+        <td class="code"><code>#[cfg(all(test, unix))]</code></td>
+      </tr>
+    
+      <tr id="L348" class="plain">
+        <td class="number"><a href="#L348">348</a></td>
+        <td class="count"></td>
+        <td class="code"><code>#[test]</code></td>
+      </tr>
+    
+      <tr id="L349" class="covered">
+        <td class="number"><a href="#L349">349</a></td>
+        <td class="count">2</td>
+        <td class="code"><code>fn restores_terminal_after_event_error() {</code></td>
+      </tr>
+    
+      <tr id="L350" class="plain">
+        <td class="number"><a href="#L350">350</a></td>
+        <td class="count"></td>
+        <td class="code"><code>    use rustix::{pty, termios};</code></td>
+      </tr>
+    
+      <tr id="L351" class="plain">
+        <td class="number"><a href="#L351">351</a></td>
+        <td class="count"></td>
+        <td class="code"><code>    use std::os::unix::ffi::OsStrExt;</code></td>
+      </tr>
+    
+      <tr id="L352" class="plain">
+        <td class="number"><a href="#L352">352</a></td>
+        <td class="count"></td>
+        <td class="code"><code>    const CHILD: &amp;str = &quot;AGBURN_TERMINAL_ERROR_TEST&quot;;</code></td>
+      </tr>
+    
+      <tr id="L353" class="covered">
+        <td class="number"><a href="#L353">353</a></td>
+        <td class="count">2</td>
+        <td class="code"><code>    if std::env::var_os(CHILD).is_some() {</code></td>
+      </tr>
+    
+      <tr id="L354" class="covered">
+        <td class="number"><a href="#L354">354</a></td>
+        <td class="count">1</td>
+        <td class="code"><code>        let error = with_terminal(|| {</code></td>
+      </tr>
+    
+      <tr id="L355" class="partly">
+        <td class="number"><a href="#L355">355</a></td>
+        <td class="count">1</td>
+        <td class="code"><code>            assert!(terminal::is_raw_mode_enabled()<span class="unrun">?</span>);</code></td>
+      </tr>
+    
+      <tr id="L356" class="covered">
+        <td class="number"><a href="#L356">356</a></td>
+        <td class="count">1</td>
+        <td class="code"><code>            Err(io::Error::other(&quot;event failed&quot;))</code></td>
+      </tr>
+    
+      <tr id="L357" class="covered">
+        <td class="number"><a href="#L357">357</a></td>
+        <td class="count">1</td>
+        <td class="code"><code>        })</code></td>
+      </tr>
+    
+      <tr id="L358" class="plain">
+        <td class="number"><a href="#L358">358</a></td>
+        <td class="count"></td>
+        <td class="code"><code>        .unwrap_err();</code></td>
+      </tr>
+    
+      <tr id="L359" class="covered">
+        <td class="number"><a href="#L359">359</a></td>
+        <td class="count">1</td>
+        <td class="code"><code>        assert_eq!(error.to_string(), &quot;event failed&quot;);</code></td>
+      </tr>
+    
+      <tr id="L360" class="covered">
+        <td class="number"><a href="#L360">360</a></td>
+        <td class="count">1</td>
+        <td class="code"><code>        return;</code></td>
+      </tr>
+    
+      <tr id="L361" class="covered">
+        <td class="number"><a href="#L361">361</a></td>
+        <td class="count">1</td>
+        <td class="code"><code>    }</code></td>
+      </tr>
+    
+      <tr id="L362" class="covered">
+        <td class="number"><a href="#L362">362</a></td>
+        <td class="count">1</td>
+        <td class="code"><code>    let master = pty::openpt(pty::OpenptFlags::RDWR | pty::OpenptFlags::NOCTTY).unwrap();</code></td>
+      </tr>
+    
+      <tr id="L363" class="covered">
+        <td class="number"><a href="#L363">363</a></td>
+        <td class="count">1</td>
+        <td class="code"><code>    pty::grantpt(&amp;master).unwrap();</code></td>
+      </tr>
+    
+      <tr id="L364" class="covered">
+        <td class="number"><a href="#L364">364</a></td>
+        <td class="count">1</td>
+        <td class="code"><code>    pty::unlockpt(&amp;master).unwrap();</code></td>
+      </tr>
+    
+      <tr id="L365" class="covered">
+        <td class="number"><a href="#L365">365</a></td>
+        <td class="count">1</td>
+        <td class="code"><code>    let name = pty::ptsname(&amp;master, Vec::new()).unwrap();</code></td>
+      </tr>
+    
+      <tr id="L366" class="covered">
+        <td class="number"><a href="#L366">366</a></td>
+        <td class="count">1</td>
+        <td class="code"><code>    let slave = std::fs::File::options()</code></td>
+      </tr>
+    
+      <tr id="L367" class="covered">
+        <td class="number"><a href="#L367">367</a></td>
+        <td class="count">1</td>
+        <td class="code"><code>        .read(true)</code></td>
+      </tr>
+    
+      <tr id="L368" class="covered">
+        <td class="number"><a href="#L368">368</a></td>
+        <td class="count">1</td>
+        <td class="code"><code>        .write(true)</code></td>
+      </tr>
+    
+      <tr id="L369" class="covered">
+        <td class="number"><a href="#L369">369</a></td>
+        <td class="count">1</td>
+        <td class="code"><code>        .open(std::ffi::OsStr::from_bytes(name.as_bytes()))</code></td>
+      </tr>
+    
+      <tr id="L370" class="covered">
+        <td class="number"><a href="#L370">370</a></td>
+        <td class="count">1</td>
+        <td class="code"><code>        .unwrap();</code></td>
+      </tr>
+    
+      <tr id="L371" class="plain">
+        <td class="number"><a href="#L371">371</a></td>
+        <td class="count"></td>
+        <td class="code"><code>    let raw_flags =</code></td>
+      </tr>
+    
+      <tr id="L372" class="covered">
+        <td class="number"><a href="#L372">372</a></td>
+        <td class="count">1</td>
+        <td class="code"><code>        termios::LocalModes::ICANON | termios::LocalModes::ECHO | termios::LocalModes::ISIG;</code></td>
+      </tr>
+    
+      <tr id="L373" class="covered">
+        <td class="number"><a href="#L373">373</a></td>
+        <td class="count">1</td>
+        <td class="code"><code>    let before = termios::tcgetattr(&amp;slave).unwrap().local_modes &amp; raw_flags;</code></td>
+      </tr>
+    
+      <tr id="L374" class="covered">
+        <td class="number"><a href="#L374">374</a></td>
+        <td class="count">1</td>
+        <td class="code"><code>    let result = std::process::Command::new(std::env::current_exe().unwrap())</code></td>
+      </tr>
+    
+      <tr id="L375" class="covered">
+        <td class="number"><a href="#L375">375</a></td>
+        <td class="count">1</td>
+        <td class="code"><code>        .env(CHILD, &quot;1&quot;)</code></td>
+      </tr>
+    
+      <tr id="L376" class="covered">
+        <td class="number"><a href="#L376">376</a></td>
+        <td class="count">1</td>
+        <td class="code"><code>        .args([</code></td>
+      </tr>
+    
+      <tr id="L377" class="covered">
+        <td class="number"><a href="#L377">377</a></td>
+        <td class="count">1</td>
+        <td class="code"><code>            &quot;--exact&quot;,</code></td>
+      </tr>
+    
+      <tr id="L378" class="covered">
+        <td class="number"><a href="#L378">378</a></td>
+        <td class="count">1</td>
+        <td class="code"><code>            &quot;interactive::restores_terminal_after_event_error&quot;,</code></td>
+      </tr>
+    
+      <tr id="L379" class="covered">
+        <td class="number"><a href="#L379">379</a></td>
+        <td class="count">1</td>
+        <td class="code"><code>            &quot;--nocapture&quot;,</code></td>
+      </tr>
+    
+      <tr id="L380" class="covered">
+        <td class="number"><a href="#L380">380</a></td>
+        <td class="count">1</td>
+        <td class="code"><code>        ])</code></td>
+      </tr>
+    
+      <tr id="L381" class="covered">
+        <td class="number"><a href="#L381">381</a></td>
+        <td class="count">1</td>
+        <td class="code"><code>        .stdin(slave.try_clone().unwrap())</code></td>
+      </tr>
+    
+      <tr id="L382" class="covered">
+        <td class="number"><a href="#L382">382</a></td>
+        <td class="count">1</td>
+        <td class="code"><code>        .stdout(std::process::Stdio::piped())</code></td>
+      </tr>
+    
+      <tr id="L383" class="covered">
+        <td class="number"><a href="#L383">383</a></td>
+        <td class="count">1</td>
+        <td class="code"><code>        .output()</code></td>
+      </tr>
+    
+      <tr id="L384" class="covered">
+        <td class="number"><a href="#L384">384</a></td>
+        <td class="count">1</td>
+        <td class="code"><code>        .unwrap();</code></td>
+      </tr>
+    
+      <tr id="L385" class="covered">
+        <td class="number"><a href="#L385">385</a></td>
+        <td class="count">1</td>
+        <td class="code"><code>    assert!(result.status.success());</code></td>
+      </tr>
+    
+      <tr id="L386" class="covered">
+        <td class="number"><a href="#L386">386</a></td>
+        <td class="count">1</td>
+        <td class="code"><code>    assert!(String::from_utf8_lossy(&amp;result.stdout).contains(&quot;\x1b[?1049l&quot;));</code></td>
+      </tr>
+    
+      <tr id="L387" class="covered">
+        <td class="number"><a href="#L387">387</a></td>
+        <td class="count">1</td>
+        <td class="code"><code>    assert_eq!(</code></td>
+      </tr>
+    
+      <tr id="L388" class="covered">
+        <td class="number"><a href="#L388">388</a></td>
+        <td class="count">1</td>
+        <td class="code"><code>        termios::tcgetattr(&amp;slave).unwrap().local_modes &amp; raw_flags,</code></td>
+      </tr>
+    
+      <tr id="L389" class="covered">
+        <td class="number"><a href="#L389">389</a></td>
+        <td class="count">1</td>
+        <td class="code"><code>        before</code></td>
+      </tr>
+    
+      <tr id="L390" class="plain">
+        <td class="number"><a href="#L390">390</a></td>
+        <td class="count"></td>
+        <td class="code"><code>    );</code></td>
+      </tr>
+    
+      <tr id="L391" class="covered">
+        <td class="number"><a href="#L391">391</a></td>
+        <td class="count">2</td>
+        <td class="code"><code>}</code></td>
+      </tr>
+    
+      <tr id="L392" class="plain">
+        <td class="number"><a href="#L392">392</a></td>
+        <td class="count"></td>
+        <td class="code"><code></code></td>
+      </tr>
+    
+      <tr id="L393" class="plain">
+        <td class="number"><a href="#L393">393</a></td>
+        <td class="count"></td>
+        <td class="code"><code>#[test]</code></td>
+      </tr>
+    
+      <tr id="L394" class="covered">
+        <td class="number"><a href="#L394">394</a></td>
+        <td class="count">1</td>
+        <td class="code"><code>fn clipping_counts_wide_characters_and_preserves_combining_marks() {</code></td>
+      </tr>
+    
+      <tr id="L395" class="covered">
+        <td class="number"><a href="#L395">395</a></td>
+        <td class="count">1</td>
+        <td class="code"><code>    let width = 3;</code></td>
+      </tr>
+    
+      <tr id="L396" class="covered">
+        <td class="number"><a href="#L396">396</a></td>
+        <td class="count">1</td>
+        <td class="code"><code>    assert_eq!(clip(&quot;e\u{301}界x&quot;, width), &quot;e\u{301}界&quot;);</code></td>
+      </tr>
+    
+      <tr id="L397" class="covered">
+        <td class="number"><a href="#L397">397</a></td>
+        <td class="count">1</td>
+        <td class="code"><code>    assert_eq!(clip(&quot;界&quot;, 1), &quot;&quot;);</code></td>
+      </tr>
+    
+      <tr id="L398" class="covered">
+        <td class="number"><a href="#L398">398</a></td>
+        <td class="count">1</td>
+        <td class="code"><code>}</code></td>
+      </tr>
+    
+      <tr id="L399" class="plain">
+        <td class="number"><a href="#L399">399</a></td>
+        <td class="count"></td>
+        <td class="code"><code></code></td>
+      </tr>
+    
+      <tr id="L400" class="plain">
+        <td class="number"><a href="#L400">400</a></td>
+        <td class="count"></td>
+        <td class="code"><code>#[test]</code></td>
+      </tr>
+    
+      <tr id="L401" class="covered">
+        <td class="number"><a href="#L401">401</a></td>
+        <td class="count">1</td>
+        <td class="code"><code>fn clipping_counts_emoji_presentation_at_the_boundary() {</code></td>
+      </tr>
+    
+      <tr id="L402" class="covered">
+        <td class="number"><a href="#L402">402</a></td>
+        <td class="count">1</td>
+        <td class="code"><code>    let emoji_columns = 2;</code></td>
+      </tr>
+    
+      <tr id="L403" class="covered">
+        <td class="number"><a href="#L403">403</a></td>
+        <td class="count">1</td>
+        <td class="code"><code>    assert_eq!(clip(&quot;❤️x&quot;, emoji_columns), &quot;❤️&quot;);</code></td>
+      </tr>
+    
+      <tr id="L404" class="covered">
+        <td class="number"><a href="#L404">404</a></td>
+        <td class="count">1</td>
+        <td class="code"><code>}</code></td>
+      </tr>
+    
+      <tr id="L405" class="plain">
+        <td class="number"><a href="#L405">405</a></td>
+        <td class="count"></td>
+        <td class="code"><code></code></td>
+      </tr>
+    
+      <tr id="L406" class="plain">
+        <td class="number"><a href="#L406">406</a></td>
+        <td class="count"></td>
+        <td class="code"><code>#[test]</code></td>
+      </tr>
+    
+      <tr id="L407" class="covered">
+        <td class="number"><a href="#L407">407</a></td>
+        <td class="count">1</td>
+        <td class="code"><code>fn cleanup_failure_reaches_shutdown() {</code></td>
+      </tr>
+    
+      <tr id="L408" class="plain">
+        <td class="number"><a href="#L408">408</a></td>
+        <td class="count"></td>
+        <td class="code"><code>    let refresh = Refresh {</code></td>
+      </tr>
+    
+      <tr id="L409" class="covered">
+        <td class="number"><a href="#L409">409</a></td>
+        <td class="count">1</td>
+        <td class="code"><code>        cancelled: Arc::new(AtomicBool::new(true)),</code></td>
+      </tr>
+    
+      <tr id="L410" class="covered">
+        <td class="number"><a href="#L410">410</a></td>
+        <td class="count">1</td>
+        <td class="code"><code>        worker: thread::spawn(|| Err(PricingError::Cleanup(&quot;reap failed&quot;.into()))),</code></td>
+      </tr>
+    
+      <tr id="L411" class="plain">
+        <td class="number"><a href="#L411">411</a></td>
+        <td class="count"></td>
+        <td class="code"><code>    };</code></td>
+      </tr>
+    
+      <tr id="L412" class="covered">
+        <td class="number"><a href="#L412">412</a></td>
+        <td class="count">1</td>
+        <td class="code"><code>    assert_eq!(refresh.finish().unwrap_err().to_string(), &quot;reap failed&quot;);</code></td>
+      </tr>
+    
+      <tr id="L413" class="covered">
+        <td class="number"><a href="#L413">413</a></td>
+        <td class="count">1</td>
+        <td class="code"><code>}</code></td>
+      </tr>
+    
+      <tr id="L414" class="plain">
+        <td class="number"><a href="#L414">414</a></td>
+        <td class="count"></td>
+        <td class="code"><code></code></td>
+      </tr>
+    
+      <tr id="L415" class="plain">
+        <td class="number"><a href="#L415">415</a></td>
+        <td class="count"></td>
+        <td class="code"><code>#[test]</code></td>
+      </tr>
+    
+      <tr id="L416" class="covered">
+        <td class="number"><a href="#L416">416</a></td>
+        <td class="count">1</td>
+        <td class="code"><code>fn pending_refresh_animates_until_completion_without_queueing_another_run() {</code></td>
+      </tr>
+    
+      <tr id="L417" class="covered">
+        <td class="number"><a href="#L417">417</a></td>
+        <td class="count">1</td>
+        <td class="code"><code>    let now = Instant::now();</code></td>
+      </tr>
+    
+      <tr id="L418" class="covered">
+        <td class="number"><a href="#L418">418</a></td>
+        <td class="count">1</td>
+        <td class="code"><code>    let interval = Duration::from_secs(super::DEFAULT_INTERVAL_SECS);</code></td>
+      </tr>
+    
+      <tr id="L419" class="covered">
+        <td class="number"><a href="#L419">419</a></td>
+        <td class="count">1</td>
+        <td class="code"><code>    let (send, receive) = std::sync::mpsc::channel();</code></td>
+      </tr>
+    
+      <tr id="L420" class="plain">
+        <td class="number"><a href="#L420">420</a></td>
+        <td class="count"></td>
+        <td class="code"><code>    let mut collection = Collection::Running(</code></td>
+      </tr>
+    
+      <tr id="L421" class="plain">
+        <td class="number"><a href="#L421">421</a></td>
+        <td class="count"></td>
+        <td class="code"><code>        Refresh {</code></td>
+      </tr>
+    
+      <tr id="L422" class="covered">
+        <td class="number"><a href="#L422">422</a></td>
+        <td class="count">1</td>
+        <td class="code"><code>            cancelled: Arc::new(AtomicBool::new(false)),</code></td>
+      </tr>
+    
+      <tr id="L423" class="covered">
+        <td class="number"><a href="#L423">423</a></td>
+        <td class="count">1</td>
+        <td class="code"><code>            worker: thread::spawn(move || {</code></td>
+      </tr>
+    
+      <tr id="L424" class="covered">
+        <td class="number"><a href="#L424">424</a></td>
+        <td class="count">1</td>
+        <td class="code"><code>                receive.recv().unwrap();</code></td>
+      </tr>
+    
+      <tr id="L425" class="covered">
+        <td class="number"><a href="#L425">425</a></td>
+        <td class="count">1</td>
+        <td class="code"><code>                Ok((Vec::new(), Vec::new()))</code></td>
+      </tr>
+    
+      <tr id="L426" class="covered">
+        <td class="number"><a href="#L426">426</a></td>
+        <td class="count">1</td>
+        <td class="code"><code>            }),</code></td>
+      </tr>
+    
+      <tr id="L427" class="plain">
+        <td class="number"><a href="#L427">427</a></td>
+        <td class="count"></td>
+        <td class="code"><code>        },</code></td>
+      </tr>
+    
+      <tr id="L428" class="covered">
+        <td class="number"><a href="#L428">428</a></td>
+        <td class="count">1</td>
+        <td class="code"><code>        now,</code></td>
+      </tr>
+    
+      <tr id="L429" class="plain">
+        <td class="number"><a href="#L429">429</a></td>
+        <td class="count"></td>
+        <td class="code"><code>    );</code></td>
+      </tr>
+    
+      <tr id="L430" class="covered">
+        <td class="number"><a href="#L430">430</a></td>
+        <td class="count">1</td>
+        <td class="code"><code>    collection.request();</code></td>
+      </tr>
+    
+      <tr id="L431" class="covered">
+        <td class="number"><a href="#L431">431</a></td>
+        <td class="count">1</td>
+        <td class="code"><code>    let first = collection.indicator(now).unwrap();</code></td>
+      </tr>
+    
+      <tr id="L432" class="covered">
+        <td class="number"><a href="#L432">432</a></td>
+        <td class="count">1</td>
+        <td class="code"><code>    assert_ne!(collection.indicator(now + FRAME_INTERVAL).unwrap(), first);</code></td>
+      </tr>
+    
+      <tr id="L433" class="covered">
+        <td class="number"><a href="#L433">433</a></td>
+        <td class="count">1</td>
+        <td class="code"><code>    send.send(()).unwrap();</code></td>
+      </tr>
+    
+      <tr id="L434" class="covered">
+        <td class="number"><a href="#L434">434</a></td>
+        <td class="count">1</td>
+        <td class="code"><code>    collection.finish(now).unwrap().unwrap();</code></td>
+      </tr>
+    
+      <tr id="L435" class="covered">
+        <td class="number"><a href="#L435">435</a></td>
+        <td class="count">1</td>
+        <td class="code"><code>    assert_eq!(collection.indicator(now + FRAME_INTERVAL), None);</code></td>
+      </tr>
+    
+      <tr id="L436" class="covered">
+        <td class="number"><a href="#L436">436</a></td>
+        <td class="count">1</td>
+        <td class="code"><code>    assert!(!collection.due(now, interval));</code></td>
+      </tr>
+    
+      <tr id="L437" class="covered">
+        <td class="number"><a href="#L437">437</a></td>
+        <td class="count">1</td>
+        <td class="code"><code>    assert!(collection.due(now + interval, interval));</code></td>
+      </tr>
+    
+      <tr id="L438" class="covered">
+        <td class="number"><a href="#L438">438</a></td>
+        <td class="count">1</td>
+        <td class="code"><code>}</code></td>
+      </tr>
+    
+  </tbody>
+</table>
+      </main>
+      <footer class="page-footer">
+        <p>
+<svg class="covane-logo covane-logo-tight" aria-hidden="true" viewBox="0 0 64 64" width="64" height="64">
+  <rect x="4" y="4" width="8" height="56" fill="#263A4B" />
+  <rect x="4" y="4" width="8" height="26" class="logo-accent" fill="#76B1E3" />
+  <rect x="4" y="50" width="8" height="10" class="logo-accent" fill="#76B1E3" />
+  <rect x="18" y="4" width="42" height="10" class="logo-bars" fill="#E5ECF3" />
+  <rect x="26" y="19.3" width="26" height="10" class="logo-bars" fill="#E5ECF3" />
+  <rect x="26" y="34.7" width="18" height="10" class="logo-bars" fill="#E5ECF3" />
+  <rect x="18" y="50" width="34" height="10" class="logo-bars" fill="#E5ECF3" />
+</svg><span>Generated by <a href="https://covane.edudar.dev">covane</a></span></p>
+      </footer>
+    </div>
+    
+      <nav class="minimap" aria-label="Missed lines">
+  
+    <a class="mark partly" href="#L48" aria-label="Jump to line 48" style="top: 10.73%; height: 0.23%"></a>
+  
+    <a class="mark missed" href="#L56" aria-label="Jump to line 56" style="top: 12.56%; height: 0.23%"></a>
+  
+    <a class="mark missed" href="#L89" aria-label="Jump to line 89" style="top: 20.09%; height: 0.23%"></a>
+  
+    <a class="mark missed" href="#L95" aria-label="Jump to line 95" style="top: 21.46%; height: 0.23%"></a>
+  
+    <a class="mark missed" href="#L113" aria-label="Jump to line 113" style="top: 25.57%; height: 0.23%"></a>
+  
+    <a class="mark partly" href="#L189" aria-label="Jump to line 189" style="top: 42.92%; height: 0.23%"></a>
+  
+    <a class="mark partly" href="#L191" aria-label="Jump to line 191" style="top: 43.38%; height: 0.46%"></a>
+  
+    <a class="mark partly" href="#L200" aria-label="Jump to line 200" style="top: 45.43%; height: 0.23%"></a>
+  
+    <a class="mark missed" href="#L202" aria-label="Jump to line 202" style="top: 45.89%; height: 0.46%"></a>
+  
+    <a class="mark partly" href="#L232" aria-label="Jump to line 232" style="top: 52.74%; height: 0.23%"></a>
+  
+    <a class="mark missed" href="#L271" aria-label="Jump to line 271" style="top: 61.64%; height: 0.23%"></a>
+  
+    <a class="mark partly" href="#L292" aria-label="Jump to line 292" style="top: 66.44%; height: 0.23%"></a>
+  
+    <a class="mark partly" href="#L309" aria-label="Jump to line 309" style="top: 70.32%; height: 0.23%"></a>
+  
+    <a class="mark partly" href="#L313" aria-label="Jump to line 313" style="top: 71.23%; height: 0.23%"></a>
+  
+    <a class="mark partly" href="#L322" aria-label="Jump to line 322" style="top: 73.29%; height: 0.23%"></a>
+  
+    <a class="mark partly" href="#L327" aria-label="Jump to line 327" style="top: 74.43%; height: 0.23%"></a>
+  
+    <a class="mark partly" href="#L330" aria-label="Jump to line 330" style="top: 75.11%; height: 0.46%"></a>
+  
+    <a class="mark missed" href="#L333" aria-label="Jump to line 333" style="top: 75.80%; height: 0.46%"></a>
+  
+    <a class="mark missed" href="#L340" aria-label="Jump to line 340" style="top: 77.40%; height: 0.23%"></a>
+  
+    <a class="mark partly" href="#L355" aria-label="Jump to line 355" style="top: 80.82%; height: 0.23%"></a>
+  
+</nav>
+    
+    
+      <script>(() => {
+  const format = new Intl.DateTimeFormat(undefined, { dateStyle: "short", timeStyle: "short" });
+  for (const time of document.querySelectorAll("time[datetime]")) {
+    time.textContent = format.format(new Date(time.dateTime));
+  }
+})();</script>
+    
+    
+      <script>(() => {
+  // Where a row lands below the top of the window: the stylesheet's token, in pixels.
+  const topMargin = parseFloat(
+    getComputedStyle(document.documentElement).getPropertyValue("--source-top-margin"));
+  // Rows within this many pixels of the landing spot count as being on it.
+  const tolerance = 2;
+  if (location.hash) document.querySelector(location.hash)?.scrollIntoView();
+  const isMiss = row => row && (row.classList.contains("missed") || row.classList.contains("partly"));
+  // A gap is a run of missed or partly covered lines; its first row stands for it.
+  const gaps = [...document.querySelectorAll("tr.missed, tr.partly")]
+    .filter(row => !isMiss(row.previousElementSibling));
+  const count = document.querySelector(".gap-count");
+  const buttons = [...document.querySelectorAll("button[data-gap]")];
+  const top = row => row.getBoundingClientRect().top;
+  // "Next" means below the spot where rows land, so pressing n again moves on
+  // instead of finding the same row.
+  const find = direction => direction === "next"
+    ? gaps.find(row => top(row) > topMargin + tolerance)
+    : gaps.findLast(row => top(row) < topMargin - tolerance);
+  const jumpTo = row => {
+    window.scrollBy(0, top(row) - topMargin);
+    history.replaceState(null, "", "#" + row.id);
+    update();
+  };
+  const update = () => {
+    const position = gaps.filter(row => top(row) <= topMargin + tolerance).length;
+    if (count && gaps.length > 0) {
+      count.textContent = position > 0
+        ? `Gap ${position} of ${gaps.length}`
+        : `${gaps.length} ${gaps.length === 1 ? "gap" : "gaps"}`;
+    }
+    for (const button of buttons) button.disabled = !find(button.dataset.gap);
+  };
+  for (const button of buttons) {
+    button.hidden = false;
+    button.addEventListener("click", () => {
+      const row = find(button.dataset.gap);
+      if (row) jumpTo(row);
+    });
+  }
+  document.addEventListener("keydown", event => {
+    const key = event.key.toLowerCase();
+    if (event.metaKey || event.ctrlKey || event.altKey || (key !== "n" && key !== "p")) return;
+    const row = find(key === "n" ? "next" : "previous");
+    if (!row) return;
+    event.preventDefault();
+    jumpTo(row);
+  });
+  let isUpdateQueued = false;
+  window.addEventListener("scroll", () => {
+    if (isUpdateQueued) return;
+    isUpdateQueued = true;
+    requestAnimationFrame(() => { isUpdateQueued = false; update(); });
+  }, { passive: true });
+  update();
+})();</script>
+    
+  </body>
+</html>
