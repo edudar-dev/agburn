@@ -3,6 +3,7 @@
 ## Unreleased
 
 - CLI: interactive `--watch` opens in Explorer. Press `3` for Table and `1` to return.
+  Press `Enter` to inspect a session and `Esc` to return.
 
 - CLI: interactive `--watch` shows the visible line range and scroll boundaries.
 

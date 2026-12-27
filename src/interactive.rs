@@ -1,7 +1,7 @@
 use super::{CliOptions, INTERRUPTED, PricingError, collect_rows};
 use agburn::{
     aggregate::{Row, sort_by_updated},
-    render::{WatchOrder, clip, watch_explorer, watch_models, watch_sessions},
+    render::{WatchOrder, clip, watch_details, watch_explorer, watch_models, watch_sessions},
 };
 use chrono::{DateTime, Local};
 use crossterm::{
@@ -23,6 +23,9 @@ use std::{
 
 use unicode_width::UnicodeWidthStr;
 
+const SIDE_BY_SIDE: usize = 120;
+const INSPECTOR_WIDTH: usize = 46;
+const DIVIDER: &str = " │ ";
 const HEADER_LINES: usize = 2;
 const STATUS_LINES: usize = 1;
 const INPUT_POLL: Duration = Duration::from_millis(50);
@@ -69,6 +72,8 @@ enum Screen {
 
 struct View {
     screen: Screen,
+    details: Option<usize>,
+    detail_page: usize,
     rows: Vec<Row>,
     by_model: bool,
     order: WatchOrder,
@@ -134,6 +139,9 @@ impl View {
         self.selected = self.selected.min(rows.len().saturating_sub(1));
         self.skipped_models = 0;
         self.rows = rows;
+        if self.rows.is_empty() {
+            self.details = None;
+        }
     }
 
     fn move_cursor(&mut self, key: KeyCode) {
@@ -205,7 +213,25 @@ impl View {
         if key.kind == KeyEventKind::Release {
             return Action::Ignore;
         }
+        if let Some(scroll) = &mut self.details {
+            match key.code {
+                KeyCode::Esc | KeyCode::Enter => self.details = None,
+                KeyCode::Up => *scroll = scroll.saturating_sub(1),
+                KeyCode::Down => *scroll += 1,
+                KeyCode::PageUp => *scroll = scroll.saturating_sub(self.detail_page),
+                KeyCode::PageDown => *scroll += self.detail_page,
+                KeyCode::Char('1' | '3') => self.details = None,
+                _ => {}
+            }
+            if !matches!(key.code, KeyCode::Char(_)) {
+                return Action::Redraw;
+            }
+        }
         match key.code {
+            KeyCode::Enter if !self.rows.is_empty() => {
+                self.details = Some(0);
+                Action::Redraw
+            }
             KeyCode::Char('q') => Action::Quit,
             KeyCode::Char('c') if key.modifiers.contains(KeyModifiers::CONTROL) => Action::Quit,
             KeyCode::Char('r') => Action::Refresh,
@@ -267,14 +293,6 @@ impl View {
         let message = self.message.replace(char::is_control, " ");
         let notice = (!message.is_empty()).then_some(message.as_str());
         let available = height.saturating_sub(STATUS_LINES + usize::from(notice.is_some()));
-        // On short terminals give the separator's line to the selected session.
-        let expanded = self.screen == Screen::Table && self.by_model;
-        let headers = if available <= HEADER_LINES + usize::from(expanded) {
-            1
-        } else {
-            HEADER_LINES
-        };
-        self.page = available.saturating_sub(headers);
         let status = match (indicator, self.refreshed) {
             (Some(cell), Some(last)) => {
                 format!("{REFRESH_LABEL}{cell} {}", last.format("%H:%M:%S %Z"))
@@ -283,6 +301,52 @@ impl View {
             (None, Some(last)) => last.format("%H:%M:%S %Z").to_string(),
             (None, None) => "Failed".to_owned(),
         };
+        let selected = self.refreshed.zip(self.rows.get(self.selected));
+        if let Some(scroll) = &mut self.details
+            && let Some((last, row)) = selected
+        {
+            let details = watch_details(row, *last.offset(), width);
+            *scroll = (*scroll).min(details.len().saturating_sub(available));
+            self.detail_page = available;
+            let banner = format!("{status} | Details | Esc back | ↑↓ PgUp/Dn | q quit");
+            return std::iter::once(banner.as_str())
+                .chain(notice)
+                .chain(details.iter().skip(*scroll).map(String::as_str))
+                .take(height)
+                .map(|line| clip(line, width))
+                .collect::<Vec<_>>()
+                .join("\r\n");
+        }
+        let side = self.screen == Screen::Explorer && selected.is_some() && width >= SIDE_BY_SIDE;
+        let list_width = if side {
+            width - INSPECTOR_WIDTH - DIVIDER.width()
+        } else {
+            width
+        };
+        let inspector = match selected {
+            Some((last, row)) if self.screen == Screen::Explorer => watch_details(
+                row,
+                *last.offset(),
+                if side { INSPECTOR_WIDTH } else { width },
+            ),
+            _ => Vec::new(),
+        };
+        let below = if !side && available > inspector.len() + HEADER_LINES {
+            inspector.len()
+        } else {
+            0
+        };
+        let available = available - below;
+        // On short terminals give the separator's line to the selected session.
+        let expanded = self.screen == Screen::Table && self.by_model;
+        let headers = if available < HEADER_LINES {
+            0
+        } else if available <= HEADER_LINES + usize::from(expanded) {
+            1
+        } else {
+            HEADER_LINES
+        };
+        self.page = available.saturating_sub(headers);
         let models = if self.by_model {
             "MODEL on"
         } else {
@@ -294,7 +358,7 @@ impl View {
                     &self.rows,
                     *last.offset(),
                     self.order,
-                    width.saturating_sub(2),
+                    list_width.saturating_sub(2),
                 ),
                 (0..self.rows.len()).collect(),
             ),
@@ -335,7 +399,7 @@ impl View {
             Screen::Table => ("Table", format!(" | m {models}")),
         };
         let mut banner = format!(
-            "{status} | {view}{position}{model} | 1 Explorer | 3 Table | s sort | ↑↓ PgUp/Dn | r refresh | q/Ctrl+C quit"
+            "{status} | {view}{position}{model} | 1 Explorer | 3 Table | Enter details | s sort | ↑↓ PgUp/Dn | r refresh | q/Ctrl+C quit"
         );
         if banner.width() > width {
             let status = match (indicator, self.refreshed) {
@@ -348,10 +412,11 @@ impl View {
             } else {
                 ""
             };
-            banner =
-                format!("{status} {view}{position} | 1 Explorer 3 Table{model} s ↑↓ Pg r q quit");
+            banner = format!(
+                "{status} {view}{position} | 1 Explorer 3 Table{model} Enter s ↑↓ Pg r q quit"
+            );
             if banner.width() > width {
-                banner = format!("{status} {view}{position} | 1/3{model} s ↑↓ r q quit");
+                banner = format!("{status} {view}{position} | 1/3{model} Enter s ↑↓ r q quit");
             }
         }
         let body = lines
@@ -362,19 +427,37 @@ impl View {
                 let marker = if Some(index) == selected { "> " } else { "  " };
                 format!("{marker}{line}")
             });
-        std::iter::once(banner.as_str())
-            .chain(notice)
-            .map(str::to_owned)
-            .chain(header.into_iter().take(headers).map(|line| {
+        let mut list = header
+            .into_iter()
+            .take(headers)
+            .map(|line| {
                 if self.refreshed.is_some() {
                     format!("  {line}")
                 } else {
                     line.to_owned()
                 }
-            }))
+            })
             .chain(body)
+            .take(available)
+            .collect::<Vec<_>>();
+        if side {
+            list.resize(
+                list.len().max(inspector.len().min(available)),
+                String::new(),
+            );
+            for (line, detail) in list.iter_mut().zip(&inspector) {
+                line.push_str(&" ".repeat(list_width.saturating_sub(line.width())));
+                line.push_str(DIVIDER);
+                line.push_str(detail);
+            }
+        } else {
+            list.extend(inspector.into_iter().take(below));
+        }
+        std::iter::once(banner.as_str())
+            .chain(notice)
+            .chain(list.iter().map(String::as_str))
             .take(height)
-            .map(|line| clip(&line, width).to_owned())
+            .map(|line| clip(line, width))
             .collect::<Vec<_>>()
             .join("\r\n")
     }
@@ -451,6 +534,8 @@ impl Collection {
 fn watch(opts: CliOptions) -> io::Result<()> {
     let mut view = View {
         screen: Screen::Explorer,
+        details: None,
+        detail_page: 0,
         rows: Vec::new(),
         by_model: opts.by_model,
         order: WatchOrder::Updated,
