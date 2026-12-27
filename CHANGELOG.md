@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- CLI: interactive `--watch` keeps the selected session visible across redraws and refreshes.
+
 - CLI: interactive pretty `--watch` supports model toggles, scrolling, sorting, refresh
   and quit keys.
 

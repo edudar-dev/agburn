@@ -307,8 +307,19 @@ pub fn render_pretty_by_model(
     show_pct: bool,
     display_offset: Option<FixedOffset>,
 ) -> String {
+    model_table(rows, show_pct, display_offset).0
+}
+
+/// Return the model table and each session's starting line relative to the body.
+pub fn model_table(
+    rows: &[Row],
+    show_pct: bool,
+    display_offset: Option<FixedOffset>,
+) -> (String, Vec<usize>) {
     let mut lines = Vec::new();
+    let mut starts = Vec::with_capacity(rows.len());
     for row in rows {
+        starts.push(lines.len());
         let mut session = session_cells(row, display_offset);
         match row.models() {
             [] => session[MODEL_COLUMN] = "-".into(),
@@ -341,7 +352,7 @@ pub fn render_pretty_by_model(
     for line in lines {
         table.write(&mut out, &line);
     }
-    out
+    (out, starts)
 }
 
 /// Render aggregated rows as a human-readable table with sanitized titles.
