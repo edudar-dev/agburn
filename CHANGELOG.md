@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- CLI: keep pipe separators when showing model breakdowns in interactive watch.
+
 - CLI: interactive pretty `--watch` supports model toggles, scrolling, sorting, refresh
   and quit keys.
 

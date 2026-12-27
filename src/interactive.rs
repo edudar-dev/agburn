@@ -1,7 +1,7 @@
 use super::{CliOptions, INTERRUPTED, PricingError, collect_rows};
 use agburn::{
     aggregate::Row,
-    render::{render_pretty, render_pretty_by_model},
+    render::{render_pretty, render_watch_by_model},
 };
 use chrono::{DateTime, Local};
 use crossterm::{
@@ -145,7 +145,7 @@ impl View {
             "MODEL off"
         };
         let render = if self.by_model {
-            render_pretty_by_model
+            render_watch_by_model
         } else {
             render_pretty
         };
