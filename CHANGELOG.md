@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- CLI: toggle models, refresh and quit in interactive pretty `--watch`.
+
 - CLI: show single models inline and indent breakdowns under MODEL in the `--by-model` table.
 
 ## 0.5.0 — 2026-12-23

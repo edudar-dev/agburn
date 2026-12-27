@@ -97,6 +97,12 @@ agburn --today --by-model   # split each session's burn by model
 agburn -f csv > usage.csv   # also: json, jsonl
 ```
 
+With pretty output and both stdin and stdout connected to terminals, `--watch` accepts
+`m` to toggle model breakdowns, `r` to refresh now, and `q` or Ctrl+C to quit. The initial
+view follows `--by-model`. The table stays visible during collection and after errors.
+A refresh already in progress ignores `r`. Interactive Codex uses unified pricing from
+launch. Piped output and machine formats keep their streaming behavior.
+
 | Column | Meaning |
 | --- | --- |
 | TOTAL / MAIN / CHILD | Cost of the whole tree / the root session / its subagents |

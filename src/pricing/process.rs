@@ -23,7 +23,29 @@ pub fn run_sessions(
     command: &PricingCommand,
     timeout: Duration,
 ) -> Result<Vec<Map<String, Value>>, String> {
-    run_pricing(command, timeout, None)
+    run_pricing(command, timeout, None).map_err(String::from)
+}
+
+/// A report failure can leave the last good view visible. Failed cleanup
+/// must also reach the caller when cancellation races with terminal shutdown.
+#[derive(Debug)]
+pub enum PricingError {
+    Report(String),
+    Cleanup(String),
+}
+
+impl From<String> for PricingError {
+    fn from(message: String) -> Self {
+        Self::Report(message)
+    }
+}
+
+impl From<PricingError> for String {
+    fn from(error: PricingError) -> Self {
+        match error {
+            PricingError::Report(message) | PricingError::Cleanup(message) => message,
+        }
+    }
 }
 
 /// Cancel the isolated pricing tree, including launchers holding output pipes open.
@@ -31,7 +53,7 @@ pub fn run_cancellable(
     command: &PricingCommand,
     timeout: Duration,
     cancelled: &AtomicBool,
-) -> Result<Vec<Map<String, Value>>, String> {
+) -> Result<Vec<Map<String, Value>>, PricingError> {
     run_pricing(command, timeout, Some(cancelled))
 }
 
@@ -39,7 +61,7 @@ fn run_pricing(
     command: &PricingCommand,
     timeout: Duration,
     cancelled: Option<&AtomicBool>,
-) -> Result<Vec<Map<String, Value>>, String> {
+) -> Result<Vec<Map<String, Value>>, PricingError> {
     let deadline = Instant::now().checked_add(timeout).ok_or_else(|| {
         format!(
             "pricing command {:?}: timeout is too large",
@@ -100,7 +122,13 @@ fn run_pricing(
             .map_err(|error| format!("stdout is not valid UTF-8: {error}"))?;
         parse_sessions(&output)
     })();
-    let result = match result {
+    let describe = |error| {
+        format!(
+            "pricing command {:?} (child PID {child_pid}): {error}",
+            command.program
+        )
+    };
+    match result {
         Err(error) => {
             let stop = if reaped {
                 Ok(())
@@ -113,18 +141,14 @@ fn run_pricing(
                 terminate(&mut child)
             };
             match stop.and(reap) {
-                Ok(()) => Err(error),
-                Err(cleanup) => Err(format!("{error}; {cleanup}")),
+                Ok(()) => Err(PricingError::Report(describe(error))),
+                Err(cleanup) => Err(PricingError::Cleanup(describe(format!(
+                    "{error}; {cleanup}"
+                )))),
             }
         }
-        result => result,
-    };
-    result.map_err(|error| {
-        format!(
-            "pricing command {:?} (child PID {child_pid}): {error}",
-            command.program
-        )
-    })
+        Ok(rows) => Ok(rows),
+    }
 }
 
 fn check_cancelled(cancelled: Option<&AtomicBool>) -> Result<(), String> {
