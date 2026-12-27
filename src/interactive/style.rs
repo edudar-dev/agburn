@@ -51,15 +51,10 @@ impl Theme {
         if !crossterm::ansi_support::supports_ansi() {
             return Self(None);
         }
-        let light = env::var("COLORFGBG").is_ok_and(|value| {
-            matches!(
-                value
-                    .rsplit(';')
-                    .next()
-                    .and_then(|bg| bg.parse::<u8>().ok()),
-                Some(7 | 9..=15)
-            )
-        });
+        let bg = env::var("COLORFGBG")
+            .ok()
+            .and_then(|value| value.rsplit(';').next()?.parse().ok());
+        let light = matches!(bg, Some(7 | 9..=15));
         Self(Some(if light { LIGHT } else { DARK }))
     }
 
@@ -74,7 +69,7 @@ impl Theme {
         let Some(palette) = self.0 else {
             return line.to_owned();
         };
-        let rest = line.strip_prefix(status).unwrap_or_default();
+        let rest = line.strip_prefix(status).unwrap_or("");
         let status = &line[..line.len() - rest.len()];
         format!(
             "\x1b[48;2;{}m\x1b[38;2;{}m{status}\x1b[38;2;{}m{rest}\x1b[0m",
@@ -87,8 +82,7 @@ impl Theme {
         let Some(palette) = self.0 else {
             return line.to_owned();
         };
-        let selected = line.starts_with("> ");
-        let base = if selected {
+        let base = if line.starts_with("> ") {
             palette.selection
         } else {
             palette.background
@@ -104,75 +98,49 @@ impl Theme {
         };
         let prefix = clip(body, label.start);
         let end = clip(body, label.end);
-        let _ = write!(
-            out,
-            "\x1b[38;2;{}m{prefix}\x1b[38;2;{ink}m{}",
-            palette.text,
-            &end[prefix.len()..]
-        );
         let before = clip(body, list.total.start);
         let total = clip(body, list.total.end);
         let amount = &total[before.len()..];
         let filled = (list.total.len() as f64 * share).round() as usize;
         let (bar, tail) = amount.split_at(clip(amount, filled).len());
+        let text = palette.text;
+        let label = &end[prefix.len()..];
+        let gap = &before[end.len()..];
+        let rest = &body[total.len()..];
         let _ = write!(
             out,
-            "\x1b[38;2;{}m{}\x1b[38;2;{ink}m",
-            palette.text,
-            &before[end.len()..]
+            "\x1b[38;2;{text}m{prefix}\x1b[38;2;{ink}m{label}\x1b[38;2;{text}m{gap}\x1b[38;2;{ink}m"
         );
         if !bar.is_empty() {
-            let _ = write!(
-                out,
-                "\x1b[48;2;{}m{bar}\x1b[48;2;{base}m",
-                rgb(name, palette.bar, BAR_CHROMA)
-            );
+            let fill = rgb(name, palette.bar, BAR_CHROMA);
+            let _ = write!(out, "\x1b[48;2;{fill}m{bar}\x1b[48;2;{base}m");
         }
-        let _ = write!(
-            out,
-            "{tail}\x1b[38;2;{}m{}\x1b[0m",
-            palette.text,
-            &body[total.len()..]
-        );
+        let _ = write!(out, "{tail}\x1b[38;2;{text}m{rest}\x1b[0m");
         out
     }
 
     pub(super) fn details(self, name: &'static str) -> impl Fn(String, bool) -> String {
         move |line, agent| {
             let Some(palette) = self.0 else { return line };
-            let ink = if agent {
-                rgb(name, palette.ink, INK_CHROMA)
-            } else {
-                palette.text.to_owned()
-            };
+            if !agent {
+                return self.banner(&line, "");
+            }
+            let ink = rgb(name, palette.ink, INK_CHROMA);
             format!(
                 "\x1b[48;2;{}m\x1b[38;2;{ink}m{line}\x1b[0m",
                 palette.surface
             )
         }
     }
-
-    pub(super) fn row(self, line: &str) -> String {
-        let Some(palette) = self.0 else {
-            return line.to_owned();
-        };
-        format!(
-            "\x1b[48;2;{}m\x1b[38;2;{}m{line}\x1b[0m",
-            palette.background, palette.text
-        )
-    }
 }
 
 fn hue(name: &str) -> u32 {
     const FNV_OFFSET: u32 = 2_166_136_261;
     const FNV_PRIME: u32 = 16_777_619;
-    let hash = name
-        .trim()
-        .to_lowercase()
-        .bytes()
-        .fold(FNV_OFFSET, |hash, byte| {
-            (hash ^ u32::from(byte)).wrapping_mul(FNV_PRIME)
-        });
+    let mut hash = FNV_OFFSET;
+    for byte in name.trim().to_lowercase().bytes() {
+        hash = (hash ^ u32::from(byte)).wrapping_mul(FNV_PRIME);
+    }
     (60 + hash % 310) % 360
 }
 

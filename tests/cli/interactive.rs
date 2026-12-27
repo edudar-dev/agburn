@@ -153,7 +153,7 @@ impl Watch {
     fn quit(mut self, key: &[u8]) {
         self.key(key);
         let frame = self.until("Stopped.");
-        assert!(frame.contains("\x1b[?1049l"));
+        assert!(frame.contains("\x1b[0m\x1b[?25h\x1b[?1049l"));
         assert!(self.child.wait().unwrap().success());
         assert!(
             termios::tcgetattr(&self.slave)
@@ -182,19 +182,25 @@ echo '[{"agent":"codex","period":"parent","totalCost":0.555},{"agent":"codex","p
     for key in [b"".as_slice(), b"\r"] {
         watch.key(key);
         let frame = watch.until("Cache hit");
+        let details = frame.rsplit_once("Started").unwrap().1;
         let ends = ["$1.00", "$0.555", "$0.445"].map(|cost| {
-            frame
-                .rsplit("Started")
-                .next()
-                .unwrap()
-                .lines()
-                .find_map(|line| line.split_once(cost))
-                .unwrap()
-                .0
-                .width()
-                + cost.len()
+            let line = details.lines().find(|line| line.contains(cost)).unwrap();
+            line[..line.find(cost).unwrap()].width() + cost.len()
         });
         assert_eq!(ends, [ends[0]; 3]);
+    }
+    watch.quit(b"q");
+}
+
+#[test]
+fn table_bar_covers_only_the_total_with_a_wide_id() {
+    let report = REPORT.replace("kept", "测试");
+    let mut watch = Watch::terminal(&report, &[], "", "15;0");
+    watch.until("Cache hit");
+    for key in [b"3", b"m"] {
+        watch.key(key);
+        let frame = watch.until("(untitled)");
+        assert!(frame.contains("m  $2.00\x1b[48;2;"), "{frame}");
     }
     watch.quit(b"q");
 }
@@ -204,24 +210,12 @@ fn watch_uses_terminal_theme_and_resets_before_leaving() {
     for (colors, surface) in [("0;15", "255;255;255"), ("15;0", "27;20;18")] {
         let mut watch = Watch::terminal(REPORT, &[], "", colors);
         let frame = watch.until("Cache hit");
-        let banner = frame
-            .rsplit("\x1b[2J")
-            .next()
-            .unwrap()
-            .lines()
-            .next()
-            .unwrap();
+        let (_, latest) = frame.rsplit_once("\x1b[2J").unwrap();
+        let banner = latest.lines().next().unwrap();
         assert!(banner.contains("agburn") && banner.contains("\x1b[38;2;"));
         assert!(banner.contains(&format!("\x1b[48;2;{surface}m")));
-        let cursor = frame
-            .lines()
-            .find(|line| line.contains("codex") && line.contains("$2.00"))
-            .unwrap();
-        assert!(cursor.contains("> \x1b[") && cursor.contains("codex"));
-        watch.key(b"q");
-        let exit = watch.until("Stopped.");
-        assert!(exit.contains("\x1b[0m\x1b[?25h\x1b[?1049l"));
-        assert!(watch.child.wait().unwrap().success());
+        assert!(frame.contains("> \x1b[") && frame.contains("codex"));
+        watch.quit(b"q");
     }
 }
 
