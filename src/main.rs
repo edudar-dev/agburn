@@ -2,12 +2,15 @@ use agburn::aggregate::{Row, build_rows, select};
 use agburn::metadata::{Agent, Metadata};
 use agburn::pricing::command::{PricingCommand, session_command_for_agent};
 use agburn::pricing::process::{PricingError, run_cancellable, run_sessions};
-use agburn::pricing::session::{normalize_focused_sessions, normalize_unified_sessions};
+use agburn::pricing::session::{
+    PricedSession, normalize_focused_sessions, normalize_unified_sessions,
+};
 use agburn::providers::{HostDirs, collect_antigravity, collect_claude, collect_codex};
 use agburn::render::{
     OutputFormat, render_csv, render_csv_by_model, render_json, render_json_by_model, render_jsonl,
     render_jsonl_by_model, render_pretty, render_pretty_by_model,
 };
+use agburn::timestamps::Timestamp;
 use agburn::watch::{WatchConfig, run_watch};
 use agburn::window::{WindowMode, cutoff_at, effective_limit, parse_since_date};
 use chrono::{DateTime, Local};
@@ -272,19 +275,28 @@ fn run_report(
     now: DateTime<Local>,
     include_csv_header: bool,
 ) -> Result<String, String> {
-    let (rows, warnings) = collect_rows(opts, now, None)?;
-    for warning in warnings {
+    let collected = collect_sessions(opts, now, None)?;
+    let rows = build_rows(&collected.sessions, &collected.metadata)?;
+    let rows = select(rows, collected.cutoff, collected.limit);
+    for warning in collected.warnings {
         let _ = writeln!(io::stderr().lock(), "agburn: warning: {warning}");
     }
     render_report(opts, &rows, now, include_csv_header)
 }
 
-/// Apply the window and limit once, before any view-specific ordering.
-fn collect_rows(
+struct Collected {
+    sessions: Vec<PricedSession>,
+    metadata: Metadata,
+    cutoff: Option<Timestamp>,
+    limit: Option<usize>,
+    warnings: Vec<String>,
+}
+
+fn collect_sessions(
     opts: &CliOptions,
     now: DateTime<Local>,
     cancelled: Option<&AtomicBool>,
-) -> Result<(Vec<Row>, Vec<String>), PricingError> {
+) -> Result<Collected, PricingError> {
     let cutoff = cutoff_at(&opts.window, now);
     let limit = effective_limit(opts.limit, &opts.window);
     let home = resolve_home()?;
@@ -319,10 +331,13 @@ fn collect_rows(
         let hosts = resolve_host_dirs();
         warnings.extend(collect_antigravity(&home, &hosts, cutoff, &mut meta));
     }
-    Ok((
-        select(build_rows(&sessions, &meta)?, cutoff, limit),
+    Ok(Collected {
+        sessions,
+        metadata: meta,
+        cutoff,
+        limit,
         warnings,
-    ))
+    })
 }
 
 fn render_report(
