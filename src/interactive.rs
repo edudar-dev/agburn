@@ -1,7 +1,7 @@
 use super::{CliOptions, INTERRUPTED, PricingError, collect_rows};
 use agburn::{
-    aggregate::Row,
-    render::{render_pretty, render_watch_by_model},
+    aggregate::{Row, sort_by_updated},
+    render::{render_pretty, watch_model_table},
 };
 use chrono::{DateTime, Local};
 use crossterm::{
@@ -67,6 +67,10 @@ struct View {
     by_cost: bool,
     top: usize,
     page: usize,
+    selected: usize,
+    starts: Vec<usize>,
+    body_len: usize,
+    skipped_models: usize,
     message: String,
     refreshed: Option<DateTime<Local>>,
 }
@@ -79,14 +83,83 @@ enum Action {
 }
 
 impl View {
-    /// Move by display lines, including expanded model entries.
-    fn scroll(&mut self, key: KeyCode) {
-        self.top = match key {
-            KeyCode::Up => self.top.saturating_sub(1),
-            KeyCode::Down => self.top.saturating_add(1),
-            KeyCode::PageUp => self.top.saturating_sub(self.page),
-            KeyCode::PageDown => self.top.saturating_add(self.page),
-            _ => self.top,
+    /// Keep the full key across reorderings, falling back to the old list position.
+    fn replace(&mut self, mut rows: Vec<Row>) {
+        if self.by_cost {
+            rows.sort_by(|a, b| b.total_cost().total_cmp(&a.total_cost()));
+        }
+        if let Some(old) = self.rows.get(self.selected)
+            && let Some(index) = rows.iter().position(|row| row.key == old.key)
+        {
+            self.selected = index;
+        }
+        self.selected = self.selected.min(rows.len().saturating_sub(1));
+        self.skipped_models = 0;
+        self.rows = rows;
+    }
+
+    fn move_cursor(&mut self, key: KeyCode) {
+        let Some(&start) = self.starts.get(self.selected) else {
+            return;
+        };
+        let last = self.starts.len() - 1;
+        let end = self
+            .starts
+            .get(self.selected + 1)
+            .copied()
+            .unwrap_or(self.body_len);
+        let page = self.page.max(1);
+        // Repeat the selected session above each page of an oversized breakdown.
+        let step = page.saturating_sub(1);
+        let max_skip = (end - start).saturating_sub(page);
+        if key == KeyCode::PageDown && step > 0 && self.skipped_models < max_skip {
+            self.skipped_models = (self.skipped_models + step).min(max_skip);
+            return;
+        }
+        if key == KeyCode::PageDown && self.selected == last {
+            return;
+        }
+        if key == KeyCode::PageUp && self.skipped_models > 0 {
+            self.skipped_models = self.skipped_models.saturating_sub(step);
+            return;
+        }
+        let previous_skip = self.skipped_models;
+        self.skipped_models = 0;
+        self.selected = match key {
+            KeyCode::Up => self.selected.saturating_sub(1),
+            KeyCode::Down => (self.selected + 1).min(last),
+            KeyCode::PageUp => {
+                let previous_top = self.top;
+                self.top = previous_top.saturating_sub(page);
+                let target = start.saturating_sub(page);
+                let index = self.starts.partition_point(|&line| line <= target) - 1;
+                // Pinning a group above the page can hide sessions between pages.
+                if self.starts[index] < self.top
+                    && self
+                        .starts
+                        .get(index + 1)
+                        .is_some_and(|&next| next < previous_top)
+                {
+                    self.selected = index + 1;
+                    return;
+                }
+                self.skipped_models = target.saturating_sub(self.starts[index]);
+                index
+            }
+            KeyCode::PageDown => {
+                let target = start + previous_skip + page;
+                let mut index = self.starts.partition_point(|&line| line <= target) - 1;
+                self.top += page + previous_skip;
+                // A tall target can push earlier unseen sessions off the page.
+                let end = self.starts.get(index + 1).copied().unwrap_or(self.body_len);
+                if end > self.top + page {
+                    index = self.starts.partition_point(|&line| line <= self.top) - 1;
+                }
+                // Only skip model lines already visible on the previous page.
+                self.skipped_models = self.top.saturating_sub(self.starts[index] + 1);
+                index
+            }
+            _ => self.selected,
         };
     }
 
@@ -100,14 +173,20 @@ impl View {
             KeyCode::Char('r') => Action::Refresh,
             KeyCode::Char('s') => {
                 self.by_cost = !self.by_cost;
+                let mut rows = self.rows.clone();
+                if !self.by_cost {
+                    sort_by_updated(&mut rows);
+                }
+                self.replace(rows);
                 Action::Redraw
             }
             KeyCode::Up | KeyCode::Down | KeyCode::PageUp | KeyCode::PageDown => {
-                self.scroll(key.code);
+                self.move_cursor(key.code);
                 Action::Redraw
             }
             KeyCode::Char('m') => {
                 self.by_model = !self.by_model;
+                self.skipped_models = 0;
                 Action::Redraw
             }
             _ => Action::Ignore,
@@ -117,7 +196,7 @@ impl View {
     fn update(&mut self, report: DisplayReport, now: DateTime<Local>) {
         match report {
             Ok((rows, warnings)) => {
-                self.rows = rows;
+                self.replace(rows);
                 self.refreshed = Some(now);
                 self.message = warnings.join(" | ");
             }
@@ -136,8 +215,14 @@ impl View {
         let (width, height) = (usize::from(size.0), usize::from(size.1));
         let message = self.message.replace(char::is_control, " ");
         let notice = (!message.is_empty()).then_some(message.as_str());
-        self.page =
-            height.saturating_sub(STATUS_LINES + HEADER_LINES + usize::from(notice.is_some()));
+        let available = height.saturating_sub(STATUS_LINES + usize::from(notice.is_some()));
+        // On short terminals give the separator's line to the selected session.
+        let headers = if available <= HEADER_LINES + usize::from(self.by_model) {
+            1
+        } else {
+            HEADER_LINES
+        };
+        self.page = available.saturating_sub(headers);
         let status = match (indicator, self.refreshed) {
             (Some(cell), Some(last)) => {
                 format!("{REFRESH_LABEL}{cell} {}", last.format("%H:%M:%S %Z"))
@@ -151,36 +236,62 @@ impl View {
         } else {
             "MODEL off"
         };
-        let render = if self.by_model {
-            render_watch_by_model
-        } else {
-            render_pretty
+        let (table, starts) = match self.refreshed {
+            Some(last) if self.by_model => {
+                watch_model_table(&self.rows, opts.show_pct, Some(*last.offset()))
+            }
+            Some(last) => (
+                render_pretty(&self.rows, opts.show_pct, Some(*last.offset())),
+                (0..self.rows.len()).collect(),
+            ),
+            None if indicator.is_some() => ("Loading sessions…".to_owned(), Vec::new()),
+            None => (String::new(), Vec::new()),
         };
-        let mut ordered = std::borrow::Cow::Borrowed(self.rows.as_slice());
-        if self.by_cost {
-            ordered
-                .to_mut()
-                .sort_by(|a, b| b.total_cost().total_cmp(&a.total_cost()));
-        }
-        let table = match self.refreshed {
-            Some(last) => render(&ordered, opts.show_pct, Some(*last.offset())),
-            None if indicator.is_some() => "Loading sessions…".to_owned(),
-            None => String::new(),
-        };
+        self.starts = starts;
         let order = if self.by_cost { "cost" } else { "updated" };
         let status =
             format!("{status} | m {models} | s {order} | ↑↓ PgUp/Dn | r refresh | q/Ctrl+C quit");
         let mut lines = table.lines();
         let header = lines.by_ref().take(HEADER_LINES).collect::<Vec<_>>();
+        self.body_len = lines.clone().count();
+        let selected = self.starts.get(self.selected).copied();
+        let cursor = selected.unwrap_or(0);
+        let end = self
+            .starts
+            .get(self.selected + 1)
+            .copied()
+            .unwrap_or(self.body_len);
+        self.skipped_models = self
+            .skipped_models
+            .min((end - cursor).saturating_sub(self.page));
         self.top = self
             .top
-            .min(lines.clone().count().saturating_sub(self.page));
+            .min(self.body_len.saturating_sub(self.page))
+            .clamp(end.saturating_sub(self.page).min(cursor), cursor);
+        if self.skipped_models > 0 {
+            self.top = cursor;
+        }
+        let body = lines
+            .enumerate()
+            .skip(self.top)
+            .filter(|(index, _)| *index <= cursor || *index > cursor + self.skipped_models)
+            .map(|(index, line)| {
+                let marker = if Some(index) == selected { "> " } else { "  " };
+                format!("{marker}{line}")
+            });
         std::iter::once(status.as_str())
             .chain(notice)
-            .chain(header)
-            .chain(lines.skip(self.top))
+            .map(str::to_owned)
+            .chain(header.into_iter().take(headers).map(|line| {
+                if self.refreshed.is_some() {
+                    format!("  {line}")
+                } else {
+                    line.to_owned()
+                }
+            }))
+            .chain(body)
             .take(height)
-            .map(|line| clip(line, width))
+            .map(|line| clip(&line, width).to_owned())
             .collect::<Vec<_>>()
             .join("\r\n")
     }
@@ -281,6 +392,10 @@ fn watch(opts: CliOptions) -> io::Result<()> {
         by_cost: false,
         top: 0,
         page: 0,
+        selected: 0,
+        starts: Vec::new(),
+        body_len: 0,
+        skipped_models: 0,
         message: String::new(),
         refreshed: None,
     };

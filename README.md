@@ -99,10 +99,11 @@ agburn -f csv > usage.csv   # also: json, jsonl
 
 With pretty output and both stdin and stdout connected to terminals, `--watch` accepts
 `m` to toggle model breakdowns, `r` to refresh now, and `q` or Ctrl+C to quit. The initial
-view follows `--by-model`. Use Up/Down or Page Up/Page Down to scroll with the header
-fixed. The table fits the terminal as it resizes and clips long lines. Press `s` to switch
-between last updated and total cost, highest first. Sorting applies after the time window
-and limit. An animated indicator beside `Refreshing` shows collection in progress.
+view follows `--by-model`. Up/Down selects a session and Page Up/Page Down moves by a
+screenful, paging through long model breakdowns. The `>` cursor follows the session across
+sorting, refresh and resize. The header stays fixed and long lines are clipped. Press `s`
+to switch between last updated and total cost, highest first. Sorting applies after the
+time window and limit. An animated indicator beside `Refreshing` shows collection in progress.
 The first report shows a loading message until it succeeds or fails. Only a successful
 report with no selected sessions shows the empty message. Later refreshes and errors
 keep the last successful table visible.
@@ -116,10 +117,10 @@ launch. Piped output and machine formats keep their streaming behavior.
 | IN / CACHE / OUT | Uncached input (incl. cache writes) / cache reads / output incl. reasoning |
 | CACHE% | Cache reads as a share of all input |
 
-In the pretty table, `--by-model` puts MODEL after DUR. Outside interactive watch, two
-spaces separate the columns. A single priced model appears on the session line. For
-multiple models, the session shows their count and indented lines list usage across the
-session and its subagents, costliest first. With `-p`, only session lines show SHARE.
+In the pretty table, `--by-model` puts MODEL after DUR. A single priced model appears on
+the session line. For multiple models, the session shows their count and indented lines
+list usage across the session and its subagents, costliest first. With `-p`, only session
+lines show SHARE.
 
 ```text
 AGENT        ID        STARTED      UPDATED         DUR  MODEL        TOTAL

@@ -101,6 +101,18 @@ impl Watch {
         self.master.write_all(key).unwrap();
     }
 
+    fn select(&mut self, key: &[u8], cost: &str) -> String {
+        self.key(key);
+        let mut frame = self.until("> ");
+        if !frame.contains(cost) {
+            frame.push_str(&self.until(cost));
+        }
+        assert!(frame.contains("UPDATED"));
+        let cursor = frame.lines().find(|line| line.starts_with("> ")).unwrap();
+        assert!(cursor.contains(cost), "{cursor}");
+        frame
+    }
+
     fn quit(mut self, key: &[u8]) {
         self.key(key);
         let frame = self.until("Stopped.");
@@ -140,7 +152,7 @@ fn watch_model_pipes_align_across_toggles() {
         let header = |frame: &str| {
             frame
                 .lines()
-                .rfind(|line| line.starts_with("AGENT"))
+                .rfind(|line| line.trim_start().starts_with("AGENT"))
                 .unwrap()
                 .to_owned()
         };
@@ -299,7 +311,7 @@ fn sorting_only_reorders_selected_rows() {
 
 #[test]
 fn scroll_keeps_header_and_clamps_at_both_ends() {
-    let mut watch = Watch::start(SESSIONS, &[]);
+    let mut watch = Watch::start(&format!("echo run >> \"$HOME/runs\"\n{SESSIONS}"), &[]);
     watch.until("$5.00");
     termios::tcsetwinsize(
         &watch.slave,
@@ -311,18 +323,18 @@ fn scroll_keeps_header_and_clamps_at_both_ends() {
         },
     )
     .unwrap();
-    watch.key(b"\x1b[B");
-    let frame = watch.until("$3.00");
-    assert!(frame.contains("UPDATED") && !frame.contains("$1.00"));
-    watch.key(b"\x1b[6~");
-    let frame = watch.until("$5.00");
-    assert!(!frame.contains("$2.00"));
-    watch.key(b"\x1b[B");
-    assert!(watch.until("$5.00").contains("$4.00"));
-    watch.key(b"\x1b[A");
-    assert!(watch.until("$4.00").contains("$3.00"));
-    watch.key(b"\x1b[5~");
-    assert!(watch.until("$2.00").contains("$1.00"));
+    watch.select(b"\x1b[B", "$2.00");
+    assert!(!watch.select(b"\x1b[6~", "$4.00").contains("$1.00"));
+    watch.select(b"\x1b[B", "$5.00");
+    watch.select(b"\x1b[B", "$5.00");
+    watch.select(b"\x1b[A", "$4.00");
+    watch.select(b"\x1b[5~", "$2.00");
+    watch.select(b"\x1b[A", "$1.00");
+    watch.select(b"\x1b[A", "$1.00");
+    assert_eq!(
+        fs::read_to_string(watch.home.0.join("runs")).unwrap(),
+        "run\n"
+    );
     watch.quit(b"q");
 }
 
@@ -355,7 +367,8 @@ touch "$HOME/first"
         watch.until(cost);
     }
     watch.key(b"r");
-    let retry = watch.until_count("$0.00", 2);
+    let retry = watch.until("$5.00");
+    assert!(retry.contains("> codex"));
     assert!(retry.contains("Refreshing"));
     assert!(retry.contains(": failed"));
     assert!(!retry.contains("$4.00"));
@@ -396,7 +409,194 @@ fi"#,
     assert!(frame.contains("$4.00"));
     assert!(!frame.contains("$1.00"));
     watch.key(b"r");
-    watch.until("kept");
+    assert!(watch.until("$2.00").contains("> codex"));
+    watch.quit(b"q");
+}
+
+#[test]
+fn selection_follows_full_id_through_sort_and_refresh() {
+    let script = r#"if [ -f "$HOME/once" ]; then
+printf '[{"agent":"codex","period":"abcdefgh-b","totalCost":7},{"agent":"codex","period":"abcdefgh-a","totalCost":8}]'
+else
+touch "$HOME/once"
+printf '[{"agent":"codex","period":"abcdefgh-c","totalCost":1},{"agent":"codex","period":"abcdefgh-b","totalCost":1},{"agent":"codex","period":"abcdefgh-a","totalCost":3}]'
+fi"#;
+    let mut watch = Watch::start(script, &[]);
+    watch.until("$3.00");
+    watch.select(b"\x1b[B", "$1.00");
+    let sorted = watch.select(b"s", "$1.00");
+    assert!(sorted.find("$1.00").unwrap() < sorted.find("> codex").unwrap());
+    watch.key(b"r");
+    watch.until("Refreshing");
+    assert!(
+        watch
+            .until("$7.00")
+            .lines()
+            .any(|line| line.starts_with("> ") && line.contains("$7.00"))
+    );
+    watch.quit(b"q");
+}
+
+#[test]
+fn same_id_across_agents_stays_distinct_until_empty() {
+    let script = r#"if [ -f "$HOME/once" ]; then
+printf '[]'
+else
+touch "$HOME/once"
+printf '[{"agent":"claude","period":"shared","totalCost":1},{"agent":"codex","period":"shared","totalCost":2}]'
+fi"#;
+    let mut watch = Watch::start(script, &["-a", "all"]);
+    watch.until("$2.00");
+    watch.select(b"\x1b[B", "$2.00");
+    assert!(watch.select(b"s", "$2.00").contains("> codex"));
+    watch.key(b"r");
+    watch.until("no sessions");
+    watch.key(b"\x1b[B");
+    assert!(!watch.until("no sessions").contains("> "));
+    watch.quit(b"q");
+}
+
+#[test]
+fn down_shows_the_whole_selected_group_when_it_fits() {
+    let script = r#"printf '[{"agent":"codex","period":"b","totalCost":1},{"agent":"codex","period":"a","totalCost":5,"modelBreakdowns":[{"modelName":"first","cost":3},{"modelName":"last","cost":2}]}]'"#;
+    let mut watch = Watch::start(script, &["--by-model"]);
+    watch.until("last");
+    termios::tcsetwinsize(
+        &watch.slave,
+        termios::Winsize {
+            ws_row: 6,
+            ws_col: 110,
+            ws_xpixel: 0,
+            ws_ypixel: 0,
+        },
+    )
+    .unwrap();
+    watch.key(b"\x1b[B");
+    let frame = watch.until("last");
+    assert!(frame.contains("> codex") && frame.contains("first"));
+    watch.quit(b"q");
+}
+
+#[test]
+fn page_down_enters_a_large_middle_group() {
+    let script = r#"printf '[{"agent":"codex","period":"c","totalCost":1},{"agent":"codex","period":"b","totalCost":6,"modelBreakdowns":[{"modelName":"one","cost":2},{"modelName":"two","cost":1.5},{"modelName":"three","cost":1.25},{"modelName":"four","cost":0.75},{"modelName":"five","cost":0.4},{"modelName":"six","cost":0.1}]},{"agent":"codex","period":"a","totalCost":2}]'"#;
+    let mut watch = Watch::start(script, &["--by-model"]);
+    watch.until("six");
+    termios::tcsetwinsize(
+        &watch.slave,
+        termios::Winsize {
+            ws_row: 6,
+            ws_col: 110,
+            ws_xpixel: 0,
+            ws_ypixel: 0,
+        },
+    )
+    .unwrap();
+    watch.key(b"m");
+    watch.until("$6.00");
+    watch.key(b"m");
+    watch.until("one");
+    for model in ["three", "five", "six"] {
+        watch.key(b"\x1b[6~");
+        assert!(watch.until(model).contains("> codex"));
+    }
+    watch.select(b"\x1b[6~", "$2.00");
+    watch.quit(b"q");
+}
+
+#[test]
+fn paging_covers_sessions_before_an_expanded_group() {
+    let report = r#"printf '[{"agent":"codex","period":"g","totalCost":1},{"agent":"codex","period":"f","totalCost":2},{"agent":"codex","period":"e","totalCost":3},{"agent":"codex","period":"d","totalCost":4},{"agent":"codex","period":"c","totalCost":5},{"agent":"codex","period":"b","totalCost":6},{"agent":"codex","period":"a","totalCost":7,"modelBreakdowns":[{"modelName":"first","cost":4},{"modelName":"last","cost":3}]}]'"#;
+    let mut watch = Watch::start(report, &[]);
+    watch.until("$7.00");
+    termios::tcsetwinsize(
+        &watch.slave,
+        termios::Winsize {
+            ws_row: 6,
+            ws_col: 120,
+            ws_xpixel: 0,
+            ws_ypixel: 0,
+        },
+    )
+    .unwrap();
+    watch.key(b"m");
+    watch.until("$3.00");
+    watch.key(b"\x1b[6~");
+    let page = watch.until_count("(unattributed)", 3);
+    for cost in ["$4.00", "$5.00", "$6.00"] {
+        assert!(page.contains(cost), "{page}");
+    }
+    watch.key(b"\x1b[6~");
+    let page = watch.until("last");
+    assert!(page.contains("> codex") && page.contains("$7.00"));
+    watch.key(b"\x1b[5~");
+    watch.until_count("(unattributed)", 3);
+    watch.key(b"\x1b[5~");
+    watch.until_count("(unattributed)", 3);
+    watch.select(b"\x1b[B", "$2.00");
+    watch.select(b"\x1b[B", "$3.00");
+    watch.key(b"\x1b[6~");
+    let page = watch.until_count("(unattributed)", 3);
+    assert!(page.contains("$4.00") && page.contains("$6.00"));
+    watch.quit(b"q");
+}
+
+#[test]
+fn paging_back_visits_sessions_between_two_full_pages() {
+    let report = r#"printf '[{"agent":"codex","period":"d","totalCost":5,"modelBreakdowns":[{"modelName":"first","cost":3},{"modelName":"second","cost":2}]},{"agent":"codex","period":"c","totalCost":1},{"agent":"codex","period":"b","totalCost":2},{"agent":"codex","period":"a","totalCost":7,"modelBreakdowns":[{"modelName":"third","cost":4},{"modelName":"last","cost":3}]}]'"#;
+    let mut watch = Watch::start(report, &[]);
+    watch.until("$7.00");
+    termios::tcsetwinsize(
+        &watch.slave,
+        termios::Winsize {
+            ws_row: 6,
+            ws_col: 120,
+            ws_xpixel: 0,
+            ws_ypixel: 0,
+        },
+    )
+    .unwrap();
+    watch.key(b"m");
+    watch.until("second");
+    for key in [b"\x1b[6~", b"\x1b[5~"] {
+        watch.key(key);
+        let page = watch.until_count("(unattributed)", 2);
+        assert!(page.contains("$1.00") && page.contains("$2.00"));
+        if key == b"\x1b[6~" {
+            watch.key(key);
+            watch.until("last");
+        }
+    }
+    watch.key(b"\x1b[5~");
+    assert!(watch.until("second").contains("> codex"));
+    watch.quit(b"q");
+}
+
+#[test]
+fn pages_reach_models_beyond_the_viewport() {
+    let script = r#"printf '[{"agent":"codex","period":"a","totalCost":6,"modelBreakdowns":[{"modelName":"first","cost":3},{"modelName":"second","cost":2},{"modelName":"last","cost":1}]}]'"#;
+    let mut watch = Watch::start(script, &[]);
+    watch.until("$6.00");
+    termios::tcsetwinsize(
+        &watch.slave,
+        termios::Winsize {
+            ws_row: 5,
+            ws_col: 90,
+            ws_xpixel: 0,
+            ws_ypixel: 0,
+        },
+    )
+    .unwrap();
+    watch.key(b"m");
+    assert!(watch.until("first").contains("> codex"));
+    for model in ["second", "last"] {
+        watch.key(b"\x1b[6~");
+        assert!(watch.until(model).contains("> codex"));
+    }
+    watch.key(b"\x1b[6~");
+    assert!(watch.until("last").contains("> codex"));
+    watch.key(b"\x1b[5~");
+    assert!(watch.until("second").contains("> codex"));
     watch.quit(b"q");
 }
 

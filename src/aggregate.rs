@@ -185,6 +185,12 @@ pub fn build_rows(sessions: &[PricedSession], metadata: &Metadata) -> Result<Vec
                 .then_with(|| left.model.cmp(&right.model))
         });
     }
+    sort_by_updated(&mut rows);
+    Ok(rows)
+}
+
+/// Restore the report's original order after an interactive cost sort.
+pub fn sort_by_updated(rows: &mut [Row]) {
     rows.sort_by(|left, right| {
         right
             .updated
@@ -192,7 +198,6 @@ pub fn build_rows(sessions: &[PricedSession], metadata: &Metadata) -> Result<Vec
             .then_with(|| right.key.id.cmp(&left.key.id))
             .then_with(|| left.key.agent.cmp(&right.key.agent))
     });
-    Ok(rows)
 }
 
 fn add_usage(models: &mut Vec<ModelUsage>, usage: &ModelUsage) -> Result<(), String> {

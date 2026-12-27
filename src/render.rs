@@ -307,7 +307,7 @@ pub fn render_pretty_by_model(
     show_pct: bool,
     display_offset: Option<FixedOffset>,
 ) -> String {
-    render_models(rows, show_pct, display_offset, "  ")
+    render_models(rows, show_pct, display_offset, "  ").0
 }
 
 /// Keep watch's column dividers when displaying model breakdowns.
@@ -316,6 +316,15 @@ pub fn render_watch_by_model(
     show_pct: bool,
     display_offset: Option<FixedOffset>,
 ) -> String {
+    watch_model_table(rows, show_pct, display_offset).0
+}
+
+/// Return the watch table and each session's starting line relative to the body.
+pub fn watch_model_table(
+    rows: &[Row],
+    show_pct: bool,
+    display_offset: Option<FixedOffset>,
+) -> (String, Vec<usize>) {
     render_models(rows, show_pct, display_offset, PIPE_SEPARATOR)
 }
 
@@ -326,9 +335,11 @@ fn render_models(
     show_pct: bool,
     display_offset: Option<FixedOffset>,
     separator: &'static str,
-) -> String {
+) -> (String, Vec<usize>) {
     let mut lines = Vec::new();
+    let mut starts = Vec::with_capacity(rows.len());
     for row in rows {
+        starts.push(lines.len());
         let mut session = session_cells(row, display_offset);
         match row.models() {
             [] => session[MODEL_COLUMN] = "-".into(),
@@ -361,7 +372,7 @@ fn render_models(
     for line in lines {
         table.write(&mut out, &line);
     }
-    out
+    (out, starts)
 }
 
 /// Render aggregated rows as a human-readable table with sanitized titles.
