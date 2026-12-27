@@ -3,6 +3,7 @@ use rustix::{event, pty, termios};
 use std::fs::{self, File};
 use std::io::{Read, Write};
 use std::os::unix::ffi::OsStrExt;
+use std::os::unix::process::CommandExt;
 use std::process::Child;
 
 const WAIT: event::Timespec = event::Timespec {
@@ -50,7 +51,17 @@ impl Watch {
         let pricing = home.0.join("pricing");
         write_exec(&pricing, script);
         let (master, slave) = terminal_pair();
-        let child = agburn_command(&home.0, &pricing)
+        let mut command = agburn_command(&home.0, &pricing);
+        // crossterm prefers /dev/tty. Detach from the test runner's controlling
+        // terminal so it measures the slave wired to stdout instead.
+        // SAFETY: setsid is async-signal-safe and the closure touches no shared state.
+        unsafe {
+            command.pre_exec(|| {
+                rustix::process::setsid()?;
+                Ok(())
+            });
+        }
+        let child = command
             .args(["--watch", "-a", "codex"])
             .args(args)
             .stdin(slave.try_clone().unwrap())
@@ -66,8 +77,12 @@ impl Watch {
     }
 
     fn until(&mut self, expected: &str) -> String {
+        self.until_count(expected, 1)
+    }
+
+    fn until_count(&mut self, expected: &str, count: usize) -> String {
         let mut output = String::new();
-        while !output.contains(expected) {
+        while output.matches(expected).count() < count {
             let mut fds = [event::PollFd::new(&self.master, event::PollFlags::IN)];
             assert_ne!(
                 event::poll(&mut fds, Some(&WAIT)).unwrap(),
@@ -178,14 +193,17 @@ const SESSIONS: &str = r#"printf '[{"agent":"codex","period":"e","totalCost":1},
 
 #[test]
 fn sorting_only_reorders_selected_rows() {
-    let mut watch = Watch::start(SESSIONS, &["-n", "2"]);
-    watch.until("$2.00");
+    let limit = 2;
+    let mut watch = Watch::start(SESSIONS, &["-n", &limit.to_string()]);
+    let original = watch.until_count("(untitled)", limit);
+    assert!(original.find("$1.00").unwrap() < original.find("$2.00").unwrap());
     watch.key(b"s");
-    let frame = watch.until("$1.00");
-    assert!(frame.contains("$2.00") && !frame.contains("$3.00"));
+    let by_cost = watch.until_count("(untitled)", limit);
+    assert!(by_cost.find("$2.00").unwrap() < by_cost.find("$1.00").unwrap());
+    assert!(!by_cost.contains("$3.00"));
     watch.key(b"s");
-    let frame = watch.until("$2.00");
-    assert!(frame.contains("$1.00"));
+    let by_update = watch.until_count("(untitled)", limit);
+    assert!(by_update.find("$1.00").unwrap() < by_update.find("$2.00").unwrap());
     watch.quit(b"q");
 }
 
@@ -256,7 +274,6 @@ fi"#
 
 #[test]
 fn piped_watch_interrupt_reaches_pricing_in_foreground_group() {
-    use std::os::unix::process::CommandExt;
     let dir = TempDir::new("interrupt");
     let pricing = dir.0.join("pricing");
     write_exec(
