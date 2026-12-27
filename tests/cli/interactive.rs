@@ -413,6 +413,33 @@ fn down_shows_the_whole_selected_group_when_it_fits() {
 }
 
 #[test]
+fn page_down_enters_a_large_middle_group() {
+    let script = r#"printf '[{"agent":"codex","period":"c","totalCost":1},{"agent":"codex","period":"b","totalCost":6,"modelBreakdowns":[{"modelName":"one","cost":2},{"modelName":"two","cost":1.5},{"modelName":"three","cost":1.25},{"modelName":"four","cost":0.75},{"modelName":"five","cost":0.4},{"modelName":"six","cost":0.1}]},{"agent":"codex","period":"a","totalCost":2}]'"#;
+    let mut watch = Watch::start(script, &["--by-model"]);
+    watch.until("six");
+    termios::tcsetwinsize(
+        &watch.slave,
+        termios::Winsize {
+            ws_row: 6,
+            ws_col: 110,
+            ws_xpixel: 0,
+            ws_ypixel: 0,
+        },
+    )
+    .unwrap();
+    watch.key(b"m");
+    watch.until("$6.00");
+    watch.key(b"m");
+    watch.until("one");
+    for model in ["three", "five", "six"] {
+        watch.key(b"\x1b[6~");
+        assert!(watch.until(model).contains("> codex"));
+    }
+    watch.select(b"\x1b[6~", "$2.00");
+    watch.quit(b"q");
+}
+
+#[test]
 fn pages_reach_models_beyond_the_viewport() {
     let script = r#"printf '[{"agent":"codex","period":"a","totalCost":6,"modelBreakdowns":[{"modelName":"first","cost":3},{"modelName":"second","cost":2},{"modelName":"last","cost":1}]}]'"#;
     let mut watch = Watch::start(script, &[]);

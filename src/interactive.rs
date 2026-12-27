@@ -120,6 +120,7 @@ impl View {
             self.skipped_models = self.skipped_models.saturating_sub(step);
             return;
         }
+        let previous_skip = self.skipped_models;
         self.skipped_models = 0;
         self.selected = match key {
             KeyCode::Up => self.selected.saturating_sub(1),
@@ -131,8 +132,11 @@ impl View {
                 index
             }
             KeyCode::PageDown => {
-                let target = start + page;
-                self.starts.partition_point(|&line| line < target).min(last)
+                let target = start + previous_skip + page;
+                let index = self.starts.partition_point(|&line| line <= target) - 1;
+                // Only skip model lines already visible on the previous page.
+                self.skipped_models = (self.top + page).saturating_sub(self.starts[index] + 1);
+                index
             }
             _ => self.selected,
         };
