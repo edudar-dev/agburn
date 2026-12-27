@@ -137,6 +137,21 @@ impl Theme {
         out
     }
 
+    pub(super) fn details(self, name: &'static str) -> impl Fn(String, bool) -> String {
+        move |line, agent| {
+            let Some(palette) = self.0 else { return line };
+            let ink = if agent {
+                rgb(name, palette.ink, INK_CHROMA)
+            } else {
+                palette.text.to_owned()
+            };
+            format!(
+                "\x1b[48;2;{}m\x1b[38;2;{ink}m{line}\x1b[0m",
+                palette.surface
+            )
+        }
+    }
+
     pub(super) fn row(self, line: &str) -> String {
         let Some(palette) = self.0 else {
             return line.to_owned();

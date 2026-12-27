@@ -187,6 +187,11 @@ fn watch_uses_terminal_theme_and_resets_before_leaving() {
             .unwrap();
         assert!(banner.contains("agburn") && banner.contains("\x1b[38;2;"));
         assert!(banner.contains(&format!("\x1b[48;2;{surface}m")));
+        let cursor = frame
+            .lines()
+            .find(|line| line.contains("codex") && line.contains("$2.00"))
+            .unwrap();
+        assert!(cursor.contains("> \x1b[") && cursor.contains("codex"));
         watch.key(b"q");
         let exit = watch.until("Stopped.");
         assert!(exit.contains("\x1b[0m\x1b[?25h\x1b[?1049l"));

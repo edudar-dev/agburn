@@ -2,7 +2,7 @@
 
 ## Unreleased
 
-- CLI: interactive watch adds light and dark terracotta themes and highlights the selection.
+- CLI: interactive watch adds terracotta themes, stable agent colors and cost bars in TOTAL.
 
 - CLI: interactive `--watch` opens in Explorer. Press `3` for Table and `1` to return.
   Press `Enter` to inspect a session and `Esc` to return.

@@ -3,8 +3,8 @@ use super::{CliOptions, INTERRUPTED, PricingError, collect_sessions};
 use agburn::{
     aggregate::{Children, Row, WatchReport, sort_by_updated, watch_report},
     render::{
-        WatchList, WatchOrder, agent_name, clip, explorer_list, model_list, session_list,
-        watch_details, watch_inspector,
+        WatchList, WatchOrder, agent_name, clip, detail_lines, explorer_list, inspector_lines,
+        model_list, session_list,
     },
 };
 use chrono::{DateTime, Local};
@@ -321,7 +321,12 @@ impl View {
         if let Some(scroll) = &mut self.details
             && let Some((last, row)) = selected
         {
-            let details = watch_details(row, *last.offset(), width);
+            let details = detail_lines(
+                row,
+                *last.offset(),
+                width,
+                self.theme.details(agent_name(row.key.agent)),
+            );
             *scroll = (*scroll).min(details.len().saturating_sub(available));
             self.detail_page = available;
             let banner = format!("{status} | agburn Details | Esc back | ↑↓ PgUp/Dn | q quit");
@@ -330,8 +335,8 @@ impl View {
                 .chain(
                     notice
                         .into_iter()
-                        .chain(details.iter().skip(*scroll).map(String::as_str))
-                        .map(|line| self.theme.row(clip(line, width))),
+                        .map(|line| self.theme.row(clip(line, width)))
+                        .chain(details.into_iter().skip(*scroll)),
                 )
                 .take(height)
                 .collect::<Vec<_>>()
@@ -344,10 +349,11 @@ impl View {
             width
         };
         let inspector = match selected {
-            Some((last, row)) if self.screen == Screen::Explorer => watch_inspector(
+            Some((last, row)) if self.screen == Screen::Explorer => inspector_lines(
                 row,
                 *last.offset(),
                 if side { INSPECTOR_WIDTH } else { width },
+                self.theme.details(agent_name(row.key.agent)),
             ),
             _ => Vec::new(),
         };
@@ -459,7 +465,11 @@ impl View {
                 };
                 let cost = match index - self.starts[group - 1] {
                     0 => row.total_cost(),
-                    model => row.models()[model - 1].known_cost().unwrap_or(0.0),
+                    model => row
+                        .models()
+                        .get(model - 1)
+                        .and_then(|usage| usage.known_cost())
+                        .unwrap_or(0.0),
                 };
                 let share = if maximum > 0.0 { cost / maximum } else { 0.0 };
                 self.theme
@@ -489,15 +499,10 @@ impl View {
                     line.push_str(&" ".repeat(list_width));
                 }
                 line.push_str(DIVIDER);
-                line.push_str(&self.theme.row(detail));
+                line.push_str(detail);
             }
         } else {
-            list.extend(
-                inspector
-                    .into_iter()
-                    .take(below)
-                    .map(|line| self.theme.row(&line)),
-            );
+            list.extend(inspector.into_iter().take(below));
         }
         let banner = self.theme.banner(clip(&banner, width), &status);
         std::iter::once(banner)
