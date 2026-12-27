@@ -5,6 +5,13 @@ use std::io::{Read, Write};
 use std::os::unix::ffi::OsStrExt;
 use std::os::unix::process::CommandExt;
 use std::process::Child;
+use unicode_width::UnicodeWidthStr;
+
+fn pipe_columns(line: &str) -> Vec<usize> {
+    line.match_indices(" | ")
+        .map(|(index, _)| line[..index].width())
+        .collect()
+}
 
 const WAIT: event::Timespec = event::Timespec {
     tv_sec: 10,
@@ -140,6 +147,39 @@ const REPORT: &str = r#"[ "$1" = session ] || exit 9
 printf '[{"agent":"codex","period":"kept","totalCost":2,"modelBreakdowns":[{"modelName":"model-a","cost":2}]}]'"#;
 
 #[test]
+fn watch_marks_only_the_active_sort_column() {
+    for args in [&[][..], &["-p"], &["--by-model"], &["--by-model", "-p"]] {
+        let mut watch = Watch::start(&format!("echo run >> \"$HOME/runs\"\n{REPORT}"), args);
+        for (step, active) in ["UPDATED", "TOTAL", "UPDATED"].into_iter().enumerate() {
+            if step > 0 {
+                watch.key(b"s");
+            }
+            let frame = watch.until("(untitled)");
+            let header = frame
+                .lines()
+                .find(|line| line.trim_start().starts_with("AGENT"))
+                .unwrap();
+            let row = frame.lines().find(|line| line.contains("$2.00")).unwrap();
+            assert_eq!(pipe_columns(header), pipe_columns(row));
+            assert_eq!(header.contains("SHARE"), args.contains(&"-p"));
+            assert_eq!(header.matches('↓').count(), 1);
+            assert!(
+                header
+                    .split('|')
+                    .any(|cell| cell.contains(active) && cell.contains('↓'))
+            );
+            assert!(frame.contains(" | s sort | "));
+            assert!(!frame.contains("s updated") && !frame.contains("s cost"));
+        }
+        assert_eq!(
+            fs::read_to_string(watch.home.0.join("runs")).unwrap(),
+            "run\n"
+        );
+        watch.quit(b"q");
+    }
+}
+
+#[test]
 fn watch_model_pipes_align_across_toggles() {
     let report = r#"printf '[{"agent":"codex","period":"one","totalCost":2,"modelBreakdowns":[{"modelName":"solo","cost":2}]},{"agent":"codex","period":"two","totalCost":5,"modelBreakdowns":[{"modelName":"long-model","cost":4},{"modelName":"short","cost":1}]}]'"#;
     for args in [&["--by-model"][..], &["--by-model", "-p"]] {
@@ -164,14 +204,9 @@ fn watch_model_pipes_align_across_toggles() {
             let header = header(frame);
             assert_eq!(header.contains("SHARE"), args.contains(&"-p"));
             assert!(header.contains(" | MODEL"));
-            let model = header.find("MODEL").unwrap();
-            let total_end = header.find("TOTAL").unwrap() + "TOTAL".len();
-            let pipes = |line: &str| {
-                line.match_indices(" | ")
-                    .map(|(index, _)| index)
-                    .collect::<Vec<_>>()
-            };
-            assert_eq!(pipes(&header).len(), pipes(&plain).len() + 1);
+            let model = header[..header.find("MODEL").unwrap()].width();
+            let total_end = header[..header.find("TOTAL").unwrap()].width() + "TOTAL".len();
+            assert_eq!(pipe_columns(&header).len(), pipe_columns(&plain).len() + 1);
             for (name, cost) in [
                 ("solo", "$2.00"),
                 ("2 models", "$5.00"),
@@ -179,7 +214,7 @@ fn watch_model_pipes_align_across_toggles() {
                 ("  short", "$1.00"),
             ] {
                 let row = frame.lines().find(|line| line.contains(name)).unwrap();
-                assert_eq!(pipes(row), pipes(&header));
+                assert_eq!(pipe_columns(row), pipe_columns(&header));
                 assert!(row[model..].starts_with(name));
                 assert!(row[..total_end].ends_with(cost));
             }
@@ -199,7 +234,8 @@ fn watch_model_pipes_align_across_toggles() {
         watch.until("MODEL off");
         watch.key(b"m");
         let narrow = watch.until("$4.00");
-        assert_eq!(header(&narrow), header(&expanded)[..usize::from(width)]);
+        let expected: String = header(&expanded).chars().take(usize::from(width)).collect();
+        assert_eq!(header(&narrow), expected);
         watch.quit(b"q");
     }
 }

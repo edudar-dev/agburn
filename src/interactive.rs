@@ -1,7 +1,7 @@
 use super::{CliOptions, INTERRUPTED, PricingError, collect_sessions};
 use agburn::{
     aggregate::{Children, Row, WatchReport, sort_by_updated, watch_report},
-    render::{render_pretty, watch_model_table},
+    render::{WatchOrder, watch_models, watch_sessions},
 };
 use chrono::{DateTime, Local};
 use crossterm::{
@@ -73,7 +73,7 @@ struct View {
     rows: Vec<Row>,
     children: Children,
     by_model: bool,
-    by_cost: bool,
+    order: WatchOrder,
     top: usize,
     page: usize,
     selected: usize,
@@ -94,7 +94,7 @@ enum Action {
 impl View {
     /// Keep the full key across reorderings, falling back to the old list position.
     fn replace(&mut self, mut rows: Vec<Row>) {
-        if self.by_cost {
+        if self.order == WatchOrder::Total {
             rows.sort_by(|a, b| b.total_cost().total_cmp(&a.total_cost()));
         }
         if let Some(old) = self.rows.get(self.selected)
@@ -181,9 +181,12 @@ impl View {
             KeyCode::Char('c') if key.modifiers.contains(KeyModifiers::CONTROL) => Action::Quit,
             KeyCode::Char('r') => Action::Refresh,
             KeyCode::Char('s') => {
-                self.by_cost = !self.by_cost;
+                self.order = match self.order {
+                    WatchOrder::Updated => WatchOrder::Total,
+                    WatchOrder::Total => WatchOrder::Updated,
+                };
                 let mut rows = self.rows.clone();
-                if !self.by_cost {
+                if self.order == WatchOrder::Updated {
                     sort_by_updated(&mut rows);
                 }
                 self.replace(rows);
@@ -248,19 +251,18 @@ impl View {
         };
         let (table, starts) = match self.refreshed {
             Some(last) if self.by_model => {
-                watch_model_table(&self.rows, opts.show_pct, Some(*last.offset()))
+                watch_models(&self.rows, opts.show_pct, Some(*last.offset()), self.order)
             }
             Some(last) => (
-                render_pretty(&self.rows, opts.show_pct, Some(*last.offset())),
+                watch_sessions(&self.rows, opts.show_pct, Some(*last.offset()), self.order),
                 (0..self.rows.len()).collect(),
             ),
             None if indicator.is_some() => ("Loading sessions…".to_owned(), Vec::new()),
             None => (String::new(), Vec::new()),
         };
         self.starts = starts;
-        let order = if self.by_cost { "cost" } else { "updated" };
         let status =
-            format!("{status} | m {models} | s {order} | ↑↓ PgUp/Dn | r refresh | q/Ctrl+C quit");
+            format!("{status} | m {models} | s sort | ↑↓ PgUp/Dn | r refresh | q/Ctrl+C quit");
         let mut lines = table.lines();
         let header = lines.by_ref().take(HEADER_LINES).collect::<Vec<_>>();
         self.body_len = lines.clone().count();
@@ -400,7 +402,7 @@ fn watch(opts: CliOptions) -> io::Result<()> {
         rows: Vec::new(),
         children: Children::new(),
         by_model: opts.by_model,
-        by_cost: false,
+        order: WatchOrder::Updated,
         top: 0,
         page: 0,
         selected: 0,

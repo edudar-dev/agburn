@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- CLI: interactive `--watch` marks the active sort column with a down arrow.
+
 - CLI: interactive `--watch` keeps the selected session visible across redraws and refreshes.
 
 - CLI: keep pipe separators when showing model breakdowns in interactive watch.
