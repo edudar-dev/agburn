@@ -5,6 +5,9 @@ use chrono::FixedOffset;
 use unicode_width::UnicodeWidthStr;
 
 const MIN_TITLE: usize = 12;
+const STARTED: usize = 2;
+const MAIN: usize = 7;
+const CHILD: usize = 8;
 const KIDS: usize = 10;
 const AGENT: usize = 0;
 const GAP: usize = 2;
@@ -99,4 +102,59 @@ pub fn clip(line: &str, columns: usize) -> &str {
         end = next;
     }
     &line[..end]
+}
+
+/// Keep the list page size stable when selection changes.
+pub fn watch_inspector(row: &Row, offset: FixedOffset, width: usize) -> Vec<String> {
+    detail_fields(row, offset)
+        .map(|field| {
+            if width > 0 && field.width() > width {
+                format!("{}…", clip(&field, width - 1))
+            } else {
+                field
+            }
+        })
+        .to_vec()
+}
+
+fn detail_fields(row: &Row, offset: FixedOffset) -> [String; 14] {
+    let cells = session_cells(row, Some(offset));
+    let id = super::sanitize_pretty_title(&row.key.id);
+    [
+        cells[TITLE_COLUMN].clone(),
+        format!("{}  {id}", cells[AGENT]),
+        String::new(),
+        format!("Started  {}", cells[STARTED]),
+        format!(
+            "Updated  {}  ({})",
+            cells[UPDATED_COLUMN], cells[DURATION_COLUMN]
+        ),
+        String::new(),
+        format!("Total    {}", cells[TOTAL_COLUMN]),
+        format!("Main     {}", cells[MAIN]),
+        format!("Child    {}  ({} children)", cells[CHILD], row.kids),
+        String::new(),
+        format!("Input    {}", row.input_tokens),
+        format!("Cache    {}", row.cache_tokens),
+        format!("Output   {}", row.output_tokens),
+        format!("Cache hit  {}", cells[super::CACHE_PCT_COLUMN]),
+    ]
+}
+
+/// Return the selected session's details in terminal-width lines.
+pub fn watch_details(row: &Row, offset: FixedOffset, width: usize) -> Vec<String> {
+    let mut lines = Vec::new();
+    for field in detail_fields(row, offset) {
+        let mut rest = field.as_str();
+        while rest.width() > width {
+            let part = clip(rest, width);
+            if part.is_empty() {
+                break;
+            }
+            lines.push(part.to_owned());
+            rest = &rest[part.len()..];
+        }
+        lines.push(rest.to_owned());
+    }
+    lines
 }

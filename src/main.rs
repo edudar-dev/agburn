@@ -43,7 +43,7 @@ Options:
   -f, --format, --output FMT  Output format: pretty, csv, json, jsonl (default: pretty)
   -w, --watch                 Refresh continuously
                               Pretty terminal: 1 Explorer (default), 3 Table, m models in Table
-                              s sort by updated or cost
+                              Enter details, Esc back, s sort by updated or cost
                               Up/Down select, Page Up/Down page, r refresh, q or Ctrl+C quit
   -i, --interval N            Refresh interval in seconds (default: 60)
 ";

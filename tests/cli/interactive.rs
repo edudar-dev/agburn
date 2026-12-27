@@ -85,7 +85,7 @@ impl Watch {
 
     fn table(script: &str, args: &[&str]) -> Self {
         let mut watch = Self::start(script, args);
-        watch.until("(untitled)");
+        watch.until("Cache hit");
         watch.key(b"3");
         watch
     }
@@ -96,7 +96,12 @@ impl Watch {
 
     fn until_count(&mut self, expected: &str, count: usize) -> String {
         let mut output = String::new();
+        let deadline = deadline();
         while output.matches(expected).count() < count {
+            assert!(
+                std::time::Instant::now() < deadline,
+                "waiting for {expected}: {output}"
+            );
             let mut fds = [event::PollFd::new(&self.master, event::PollFlags::IN)];
             assert_ne!(
                 event::poll(&mut fds, Some(&WAIT)).unwrap(),
@@ -109,6 +114,13 @@ impl Watch {
             output.push_str(&String::from_utf8_lossy(&bytes[..count]));
         }
         output
+    }
+
+    fn resize(&self, width: u16, height: u16) {
+        let mut size = termios::tcgetwinsize(&self.slave).unwrap();
+        size.ws_col = width;
+        size.ws_row = height;
+        termios::tcsetwinsize(&self.slave, size).unwrap();
     }
 
     fn key(&mut self, key: &[u8]) {
@@ -156,10 +168,8 @@ impl Drop for Watch {
 #[test]
 fn compact_hints_keep_views_and_quit_visible() {
     let mut watch = Watch::start(SESSIONS, &[]);
-    watch.until_count("(untitled)", 5);
-    let mut size = termios::tcgetwinsize(&watch.slave).unwrap();
-    size.ws_col = 80;
-    termios::tcsetwinsize(&watch.slave, size).unwrap();
+    watch.until("Cache hit");
+    watch.resize(80, 24);
     watch.key(b"3");
     let frame = watch.until("$5.00");
     for hint in ["1 Explorer", "3 Table", "q quit"] {
@@ -186,19 +196,19 @@ fn compact_hints_keep_views_and_quit_visible() {
 #[test]
 fn explorer_and_table_share_selection_sort_and_model_preference() {
     let mut watch = Watch::start(SESSIONS, &["--by-model", "-p"]);
-    let explorer = watch.until("$5.00");
+    let explorer = watch.until("Cache hit");
     assert!(explorer.contains("Explorer") && !explorer.contains("SHARE"));
     watch.key(b"\x1b[B");
-    watch.until("$5.00");
+    watch.until("Cache hit");
     watch.key(b"s");
-    watch.until("$1.00");
+    watch.until("Cache hit");
     watch.key(b"3");
     let table = watch.until_count("(untitled)", 5);
     assert!(table.contains("Table") && table.contains("SHARE") && table.contains("MODEL"));
     watch.key(b"m");
     watch.until_count("(untitled)", 5);
     watch.key(b"1");
-    let list = watch.until("$1.00");
+    let list = watch.until("Cache hit");
     assert!(list.contains("TOTAL ↓"));
     for frame in [table, list] {
         assert!(
@@ -210,6 +220,81 @@ fn explorer_and_table_share_selection_sort_and_model_preference() {
     watch.key(b"m3");
     let back = watch.until_count("(untitled)", 5);
     assert!(back.contains("MODEL off") && back.contains("SHARE"));
+    watch.quit(b"q");
+}
+
+#[test]
+fn explorer_places_the_inspector_by_width_during_refresh() {
+    let script = format!(
+        "if test -f \"$HOME/pending\"; then while test -f \"$HOME/pending\"; do :; done; fi\n{SESSIONS}"
+    );
+    let mut watch = Watch::start(&script, &[]);
+    watch.until("Cache hit");
+    let pending = watch.home.0.join("pending");
+    fs::write(&pending, "").unwrap();
+    watch.key(b"r");
+    watch.until("Cache hit");
+    for width in [60, 80, 119, 120, 160] {
+        watch.resize(width, 24);
+        watch.key(b"1");
+        let frame = watch.until("Cache hit");
+        let frame = frame.rsplit("\x1b[2J").next().unwrap();
+        assert!(frame.contains("Refreshing"), "{frame}");
+        assert!(frame.lines().all(|line| line.width() <= usize::from(width)));
+        let cursor = frame.lines().find(|line| line.starts_with("> ")).unwrap();
+        assert!(cursor.contains("$1.00") && cursor.contains("(untitled)"));
+        assert_eq!(cursor.contains("│"), width >= 120);
+        assert!(frame.contains("Started") && frame.contains("Child") && frame.contains("Output"));
+    }
+    fs::remove_file(pending).unwrap();
+    watch.until("Cache hit");
+    watch.quit(b"q");
+}
+
+#[test]
+fn full_details_wrap_wide_titles_and_return_to_the_same_session() {
+    let mut watch = Watch::start(SESSIONS, &[]);
+    watch.until("Cache hit");
+    let metadata = watch.home.0.join(".codex");
+    fs::create_dir_all(&metadata).unwrap();
+    let title = format!("{} last word", "界".repeat(40));
+    fs::write(
+        metadata.join("session_index.jsonl"),
+        format!("{{\"id\":\"d\",\"thread_name\":\"{title}\"}}\n{{\"id\":\"b\",\"thread_name\":\"{title}\"}}"),
+    )
+    .unwrap();
+    watch.resize(60, 24);
+    watch.key(b"r");
+    watch.until_count("Cache hit", 2);
+    watch.key(b"\x1b[B");
+    watch.until("Cache hit");
+    watch.key(b"\r");
+    let details = watch.until("Cache hit");
+    let details = details.rsplit("\x1b[2J").next().unwrap();
+    assert!(
+        details.contains("last word") && details.contains("codex") && details.contains("$2.00")
+    );
+    assert!(details.lines().all(|line| line.width() <= 60));
+    watch.key(b"\x1b[D");
+    assert!(watch.until("Cache hit").contains("> codex  界"));
+    watch.key(b"\r");
+    watch.until("Cache hit");
+    watch.key(b"\x1b");
+    let list = watch.until("Cache hit");
+    assert!(
+        list.lines()
+            .any(|line| line.starts_with("> ") && line.contains("界") && line.contains("$2.00"))
+    );
+    watch.resize(80, 19);
+    watch.key(b"\x1b[A");
+    watch.until("Cache hit");
+    watch.key(b"\x1b[B");
+    watch.until("Cache hit");
+    for (key, range) in [(b"\x1b[6~", "3–4 of 5"), (b"\x1b[5~", "1–2 of 5")] {
+        watch.key(key);
+        let page = watch.until("Cache hit");
+        assert!(page.contains(range), "{page}");
+    }
     watch.quit(b"q");
 }
 
@@ -403,14 +488,14 @@ const SESSIONS: &str = r#"printf '[{"agent":"codex","period":"e","totalCost":1},
 fn sorting_only_reorders_selected_rows() {
     let limit = 2;
     let mut watch = Watch::start(SESSIONS, &["-n", &limit.to_string()]);
-    let original = watch.until_count("(untitled)", limit);
+    let original = watch.until("Cache hit");
     assert!(original.find("$1.00").unwrap() < original.find("$2.00").unwrap());
     watch.key(b"s");
-    let by_cost = watch.until_count("(untitled)", limit);
+    let by_cost = watch.until("Cache hit");
     assert!(by_cost.find("$2.00").unwrap() < by_cost.find("$1.00").unwrap());
     assert!(!by_cost.contains("$3.00"));
     watch.key(b"s");
-    let by_update = watch.until_count("(untitled)", limit);
+    let by_update = watch.until("Cache hit");
     assert!(by_update.find("$1.00").unwrap() < by_update.find("$2.00").unwrap());
     watch.quit(b"q");
 }
@@ -418,7 +503,7 @@ fn sorting_only_reorders_selected_rows() {
 #[test]
 fn scroll_keeps_header_and_clamps_at_both_ends() {
     let mut watch = Watch::start(&format!("echo run >> \"$HOME/runs\"\n{SESSIONS}"), &[]);
-    assert!(watch.until("$5.00").contains("1–5 of 5 all"));
+    assert!(watch.until("Cache hit").contains("1–5 of 5 all"));
     termios::tcsetwinsize(
         &watch.slave,
         termios::Winsize {
@@ -457,7 +542,7 @@ touch "$HOME/first"
 {SESSIONS}"#
     );
     let mut watch = Watch::start(&script, &[]);
-    watch.until("$5.00");
+    watch.until("Cache hit");
     termios::tcsetwinsize(
         &watch.slave,
         termios::Winsize {
@@ -498,7 +583,7 @@ fi"#,
         updated = SESSIONS.replace("\"totalCost\":5", "\"totalCost\":6")
     );
     let mut watch = Watch::start(&script, &[]);
-    watch.until("$5.00");
+    watch.until("Cache hit");
     termios::tcsetwinsize(
         &watch.slave,
         termios::Winsize {
