@@ -20,6 +20,10 @@ use std::{
     time::{Duration, Instant},
 };
 
+use unicode_width::UnicodeWidthStr;
+
+const HEADER_LINES: usize = 2;
+const STATUS_LINES: usize = 1;
 const INPUT_POLL: Duration = Duration::from_millis(50);
 
 type Report = Result<(Vec<Row>, Vec<String>), PricingError>;
@@ -56,6 +60,9 @@ impl Refresh {
 struct View {
     rows: Vec<Row>,
     by_model: bool,
+    by_cost: bool,
+    top: usize,
+    page: usize,
     message: String,
     refreshed: DateTime<Local>,
 }
@@ -68,6 +75,17 @@ enum Action {
 }
 
 impl View {
+    /// Move by display lines, including expanded model entries.
+    fn scroll(&mut self, key: KeyCode) {
+        self.top = match key {
+            KeyCode::Up => self.top.saturating_sub(1),
+            KeyCode::Down => self.top.saturating_add(1),
+            KeyCode::PageUp => self.top.saturating_sub(self.page),
+            KeyCode::PageDown => self.top.saturating_add(self.page),
+            _ => self.top,
+        };
+    }
+
     fn key(&mut self, key: KeyEvent) -> Action {
         if key.kind == KeyEventKind::Release {
             return Action::Ignore;
@@ -76,6 +94,14 @@ impl View {
             KeyCode::Char('q') => Action::Quit,
             KeyCode::Char('c') if key.modifiers.contains(KeyModifiers::CONTROL) => Action::Quit,
             KeyCode::Char('r') => Action::Refresh,
+            KeyCode::Char('s') => {
+                self.by_cost = !self.by_cost;
+                Action::Redraw
+            }
+            KeyCode::Up | KeyCode::Down | KeyCode::PageUp | KeyCode::PageDown => {
+                self.scroll(key.code);
+                Action::Redraw
+            }
             KeyCode::Char('m') => {
                 self.by_model = !self.by_model;
                 Action::Redraw
@@ -91,11 +117,23 @@ impl View {
                 self.refreshed = now;
                 self.message = warnings.join(" | ");
             }
-            Err(error) => self.message = format!("Error: {error}"),
+            Err(error) => {
+                // Put the diagnostic before the executable path on narrow terminals.
+                let detail = error
+                    .strip_prefix("pricing command ")
+                    .and_then(|text| text.split_once("): "))
+                    .map_or(error.as_str(), |(_, detail)| detail);
+                self.message = format!("Error: {detail}");
+            }
         }
     }
 
-    fn draw(&self, opts: &CliOptions, refreshing: bool) -> io::Result<()> {
+    fn frame(&mut self, opts: &CliOptions, refreshing: bool, size: (u16, u16)) -> String {
+        let (width, height) = (usize::from(size.0), usize::from(size.1));
+        let message = self.message.replace(char::is_control, " ");
+        let notice = (!message.is_empty()).then_some(message.as_str());
+        self.page =
+            height.saturating_sub(STATUS_LINES + HEADER_LINES + usize::from(notice.is_some()));
         let status = if refreshing {
             "Refreshing".to_owned()
         } else {
@@ -111,17 +149,58 @@ impl View {
         } else {
             render_pretty
         };
-        let table = render(&self.rows, opts.show_pct, Some(*self.refreshed.offset()));
-        let message = self.message.replace(char::is_control, " ");
+        let mut ordered = std::borrow::Cow::Borrowed(self.rows.as_slice());
+        if self.by_cost {
+            ordered
+                .to_mut()
+                .sort_by(|a, b| b.total_cost().total_cmp(&a.total_cost()));
+        }
+        let table = render(&ordered, opts.show_pct, Some(*self.refreshed.offset()));
+        let order = if self.by_cost { "cost" } else { "updated" };
+        let status =
+            format!("{status} | m {models} | s {order} | ↑↓ PgUp/Dn | r refresh | q/Ctrl+C quit");
+        let mut lines = table.lines();
+        let header = lines.by_ref().take(HEADER_LINES).collect::<Vec<_>>();
+        self.top = self
+            .top
+            .min(lines.clone().count().saturating_sub(self.page));
+        std::iter::once(status.as_str())
+            .chain(notice)
+            .chain(header)
+            .chain(lines.skip(self.top))
+            .take(height)
+            .map(|line| clip(line, width))
+            .collect::<Vec<_>>()
+            .join("\r\n")
+    }
+
+    fn draw(&mut self, opts: &CliOptions, refreshing: bool) -> io::Result<()> {
+        let frame = self.frame(opts, refreshing, terminal::size()?);
         let mut out = io::stdout().lock();
         execute!(out, MoveTo(0, 0), Clear(ClearType::All))?;
-        write!(
-            out,
-            "{status} | m {models} | r refresh | q/Ctrl+C quit | {message}\r\n"
-        )?;
-        out.write_all(table.replace('\n', "\r\n").as_bytes())?;
+        out.write_all(frame.as_bytes())?;
         out.flush()
     }
+}
+
+/// Stop at a character boundary before the terminal would wrap.
+fn clip(line: &str, columns: usize) -> &str {
+    if line.is_ascii() {
+        return &line[..line.len().min(columns)];
+    }
+    if line.width() <= columns {
+        return line;
+    }
+    // A variation selector can change the width of the preceding character.
+    let mut end = 0;
+    for (index, ch) in line.char_indices() {
+        let next = index + ch.len_utf8();
+        if line[..next].width() > columns {
+            break;
+        }
+        end = next;
+    }
+    &line[..end]
 }
 
 pub(super) fn run(opts: CliOptions, launched: DateTime<Local>) -> io::Result<()> {
@@ -169,6 +248,9 @@ fn watch(opts: CliOptions, launched: DateTime<Local>) -> io::Result<()> {
     let mut view = View {
         rows: Vec::new(),
         by_model: opts.by_model,
+        by_cost: false,
+        top: 0,
+        page: 0,
         message: String::new(),
         refreshed: launched,
     };
@@ -203,10 +285,13 @@ fn event_loop(
             view.draw(&opts, matches!(collection, Collection::Running(_)))?;
             redraw = false;
         }
-        if event::poll(INPUT_POLL)?
-            && let Event::Key(key) = event::read()?
-        {
-            match view.key(key) {
+        if event::poll(INPUT_POLL)? {
+            let action = match event::read()? {
+                Event::Key(key) => view.key(key),
+                Event::Resize(..) => Action::Redraw,
+                _ => Action::Ignore,
+            };
+            match action {
                 Action::Quit => break,
                 Action::Refresh => collection.request(),
                 Action::Redraw => redraw = true,
@@ -261,6 +346,19 @@ fn restores_terminal_after_event_error() {
         termios::tcgetattr(&slave).unwrap().local_modes & raw_flags,
         before
     );
+}
+
+#[test]
+fn clipping_counts_wide_characters_and_preserves_combining_marks() {
+    let width = 3;
+    assert_eq!(clip("e\u{301}界x", width), "e\u{301}界");
+    assert_eq!(clip("界", 1), "");
+}
+
+#[test]
+fn clipping_counts_emoji_presentation_at_the_boundary() {
+    let emoji_columns = 2;
+    assert_eq!(clip("❤️x", emoji_columns), "❤️");
 }
 
 #[test]

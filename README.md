@@ -99,7 +99,10 @@ agburn -f csv > usage.csv   # also: json, jsonl
 
 With pretty output and both stdin and stdout connected to terminals, `--watch` accepts
 `m` to toggle model breakdowns, `r` to refresh now, and `q` or Ctrl+C to quit. The initial
-view follows `--by-model`. The table stays visible during collection and after errors.
+view follows `--by-model`. Use Up/Down or Page Up/Page Down to scroll with the header
+fixed. The table fits the terminal as it resizes and clips long lines. Press `s` to switch
+between last updated and total cost, highest first. Sorting applies after the time window
+and limit. The table stays visible during collection and after errors.
 A refresh already in progress ignores `r`. Interactive Codex uses unified pricing from
 launch. Piped output and machine formats keep their streaming behavior.
 

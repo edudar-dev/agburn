@@ -39,7 +39,8 @@ Options:
   --by-model                  Break each session down by model
   -f, --format, --output FMT  Output format: pretty, csv, json, jsonl (default: pretty)
   -w, --watch                 Refresh continuously
-                              Pretty terminal keys: m models, r refresh, q or Ctrl+C quit
+                              Pretty terminal keys: m models, s sort by updated or cost
+                              Up/Down, Page Up/Down scroll, r refresh, q or Ctrl+C quit
   -i, --interval N            Refresh interval in seconds (default: 60)
 ";
 

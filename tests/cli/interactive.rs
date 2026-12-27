@@ -3,6 +3,7 @@ use rustix::{event, pty, termios};
 use std::fs::{self, File};
 use std::io::{Read, Write};
 use std::os::unix::ffi::OsStrExt;
+use std::os::unix::process::CommandExt;
 use std::process::Child;
 
 const WAIT: event::Timespec = event::Timespec {
@@ -31,6 +32,16 @@ fn terminal_pair() -> (File, File) {
         .write(true)
         .open(std::ffi::OsStr::from_bytes(name.as_bytes()))
         .unwrap();
+    termios::tcsetwinsize(
+        &slave,
+        termios::Winsize {
+            ws_row: 24,
+            ws_col: 200,
+            ws_xpixel: 0,
+            ws_ypixel: 0,
+        },
+    )
+    .unwrap();
     (master, slave)
 }
 
@@ -40,7 +51,17 @@ impl Watch {
         let pricing = home.0.join("pricing");
         write_exec(&pricing, script);
         let (master, slave) = terminal_pair();
-        let child = agburn_command(&home.0, &pricing)
+        let mut command = agburn_command(&home.0, &pricing);
+        // crossterm prefers /dev/tty. Detach from the test runner's controlling
+        // terminal so it measures the slave wired to stdout instead.
+        // SAFETY: setsid is async-signal-safe and the closure touches no shared state.
+        unsafe {
+            command.pre_exec(|| {
+                rustix::process::setsid()?;
+                Ok(())
+            });
+        }
+        let child = command
             .args(["--watch", "-a", "codex"])
             .args(args)
             .stdin(slave.try_clone().unwrap())
@@ -56,8 +77,12 @@ impl Watch {
     }
 
     fn until(&mut self, expected: &str) -> String {
+        self.until_count(expected, 1)
+    }
+
+    fn until_count(&mut self, expected: &str, count: usize) -> String {
         let mut output = String::new();
-        while !output.contains(expected) {
+        while output.matches(expected).count() < count {
             let mut fds = [event::PollFd::new(&self.master, event::PollFlags::IN)];
             assert_ne!(
                 event::poll(&mut fds, Some(&WAIT)).unwrap(),
@@ -164,9 +189,91 @@ while [ -e "$HOME/pid" ]; do :; done"#;
     );
 }
 
+const SESSIONS: &str = r#"printf '[{"agent":"codex","period":"e","totalCost":1},{"agent":"codex","period":"d","totalCost":2},{"agent":"codex","period":"c","totalCost":3},{"agent":"codex","period":"b","totalCost":4},{"agent":"codex","period":"a","totalCost":5}]'"#;
+
+#[test]
+fn sorting_only_reorders_selected_rows() {
+    let limit = 2;
+    let mut watch = Watch::start(SESSIONS, &["-n", &limit.to_string()]);
+    let original = watch.until_count("(untitled)", limit);
+    assert!(original.find("$1.00").unwrap() < original.find("$2.00").unwrap());
+    watch.key(b"s");
+    let by_cost = watch.until_count("(untitled)", limit);
+    assert!(by_cost.find("$2.00").unwrap() < by_cost.find("$1.00").unwrap());
+    assert!(!by_cost.contains("$3.00"));
+    watch.key(b"s");
+    let by_update = watch.until_count("(untitled)", limit);
+    assert!(by_update.find("$1.00").unwrap() < by_update.find("$2.00").unwrap());
+    watch.quit(b"q");
+}
+
+#[test]
+fn scroll_keeps_header_and_clamps_at_both_ends() {
+    let mut watch = Watch::start(SESSIONS, &[]);
+    watch.until("$5.00");
+    termios::tcsetwinsize(
+        &watch.slave,
+        termios::Winsize {
+            ws_row: 5,
+            ws_col: 90,
+            ws_xpixel: 0,
+            ws_ypixel: 0,
+        },
+    )
+    .unwrap();
+    watch.key(b"\x1b[B");
+    let frame = watch.until("$3.00");
+    assert!(frame.contains("UPDATED") && !frame.contains("$1.00"));
+    watch.key(b"\x1b[6~");
+    let frame = watch.until("$5.00");
+    assert!(!frame.contains("$2.00"));
+    watch.key(b"\x1b[B");
+    assert!(watch.until("$5.00").contains("$4.00"));
+    watch.key(b"\x1b[A");
+    assert!(watch.until("$4.00").contains("$3.00"));
+    watch.key(b"\x1b[5~");
+    assert!(watch.until("$2.00").contains("$1.00"));
+    watch.quit(b"q");
+}
+
+#[test]
+fn refresh_preserves_position_and_clamps_shorter_reports() {
+    let script = format!(
+        r#"if [ -f "$HOME/second" ]; then
+{REPORT}
+elif [ -f "$HOME/first" ]; then
+touch "$HOME/second"
+{SESSIONS}
+else
+touch "$HOME/first"
+{SESSIONS}
+fi"#
+    );
+    let mut watch = Watch::start(&script, &[]);
+    watch.until("$5.00");
+    termios::tcsetwinsize(
+        &watch.slave,
+        termios::Winsize {
+            ws_row: 5,
+            ws_col: 90,
+            ws_xpixel: 0,
+            ws_ypixel: 0,
+        },
+    )
+    .unwrap();
+    watch.key(b"\x1b[6~");
+    watch.until("$4.00");
+    watch.key(b"r");
+    watch.until("Refreshing");
+    let frame = watch.until("$4.00");
+    assert!(!frame.contains("$1.00"));
+    watch.key(b"r");
+    watch.until("kept");
+    watch.quit(b"q");
+}
+
 #[test]
 fn piped_watch_interrupt_reaches_pricing_in_foreground_group() {
-    use std::os::unix::process::CommandExt;
     let dir = TempDir::new("interrupt");
     let pricing = dir.0.join("pricing");
     write_exec(
