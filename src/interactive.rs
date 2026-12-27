@@ -129,6 +129,7 @@ impl View {
             KeyCode::Up => self.selected.saturating_sub(1),
             KeyCode::Down => (self.selected + 1).min(last),
             KeyCode::PageUp => {
+                self.top = self.top.saturating_sub(page);
                 let target = start.saturating_sub(page);
                 let index = self.starts.partition_point(|&line| line <= target) - 1;
                 self.skipped_models = target.saturating_sub(self.starts[index]);
@@ -136,9 +137,15 @@ impl View {
             }
             KeyCode::PageDown => {
                 let target = start + previous_skip + page;
-                let index = self.starts.partition_point(|&line| line <= target) - 1;
+                let mut index = self.starts.partition_point(|&line| line <= target) - 1;
+                self.top += page + previous_skip;
+                // A tall target can push earlier unseen sessions off the page.
+                let end = self.starts.get(index + 1).copied().unwrap_or(self.body_len);
+                if end > self.top + page {
+                    index = self.starts.partition_point(|&line| line <= self.top) - 1;
+                }
                 // Only skip model lines already visible on the previous page.
-                self.skipped_models = (self.top + page).saturating_sub(self.starts[index] + 1);
+                self.skipped_models = self.top.saturating_sub(self.starts[index] + 1);
                 index
             }
             _ => self.selected,

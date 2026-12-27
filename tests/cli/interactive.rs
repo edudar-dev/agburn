@@ -505,6 +505,43 @@ fn page_down_enters_a_large_middle_group() {
 }
 
 #[test]
+fn paging_covers_sessions_before_an_expanded_group() {
+    let report = r#"printf '[{"agent":"codex","period":"g","totalCost":1},{"agent":"codex","period":"f","totalCost":2},{"agent":"codex","period":"e","totalCost":3},{"agent":"codex","period":"d","totalCost":4},{"agent":"codex","period":"c","totalCost":5},{"agent":"codex","period":"b","totalCost":6},{"agent":"codex","period":"a","totalCost":7,"modelBreakdowns":[{"modelName":"first","cost":4},{"modelName":"last","cost":3}]}]'"#;
+    let mut watch = Watch::start(report, &[]);
+    watch.until("$7.00");
+    termios::tcsetwinsize(
+        &watch.slave,
+        termios::Winsize {
+            ws_row: 6,
+            ws_col: 120,
+            ws_xpixel: 0,
+            ws_ypixel: 0,
+        },
+    )
+    .unwrap();
+    watch.key(b"m");
+    watch.until("$3.00");
+    watch.key(b"\x1b[6~");
+    let page = watch.until_count("(unattributed)", 3);
+    for cost in ["$4.00", "$5.00", "$6.00"] {
+        assert!(page.contains(cost), "{page}");
+    }
+    watch.key(b"\x1b[6~");
+    let page = watch.until("last");
+    assert!(page.contains("> codex") && page.contains("$7.00"));
+    watch.key(b"\x1b[5~");
+    watch.until_count("(unattributed)", 3);
+    watch.key(b"\x1b[5~");
+    watch.until_count("(unattributed)", 3);
+    watch.select(b"\x1b[B", "$2.00");
+    watch.select(b"\x1b[B", "$3.00");
+    watch.key(b"\x1b[6~");
+    let page = watch.until_count("(unattributed)", 3);
+    assert!(page.contains("$4.00") && page.contains("$6.00"));
+    watch.quit(b"q");
+}
+
+#[test]
 fn pages_reach_models_beyond_the_viewport() {
     let script = r#"printf '[{"agent":"codex","period":"a","totalCost":6,"modelBreakdowns":[{"modelName":"first","cost":3},{"modelName":"second","cost":2},{"modelName":"last","cost":1}]}]'"#;
     let mut watch = Watch::start(script, &[]);
