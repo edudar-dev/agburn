@@ -107,7 +107,13 @@ pub fn clip(line: &str, columns: usize) -> &str {
 /// Keep the list page size stable when selection changes.
 pub fn watch_inspector(row: &Row, offset: FixedOffset, width: usize) -> Vec<String> {
     detail_fields(row, offset)
-        .map(|field| clip(&field, width).to_owned())
+        .map(|field| {
+            if width > 0 && field.width() > width {
+                format!("{}…", clip(&field, width - 1))
+            } else {
+                field
+            }
+        })
         .to_vec()
 }
 
