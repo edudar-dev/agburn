@@ -157,7 +157,10 @@ fn agent_field(index: usize) -> bool {
 fn detail_fields(row: &Row, offset: FixedOffset) -> [String; 14] {
     let cells = session_cells(row, Some(offset));
     let id = super::sanitize_pretty_title(&row.key.id);
-    let money = cells[TOTAL_COLUMN].width();
+    let money = cells[TOTAL_COLUMN]
+        .width()
+        .max(cells[MAIN].width())
+        .max(cells[CHILD].width());
     let tokens = row
         .input_tokens
         .max(row.output_tokens)

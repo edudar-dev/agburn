@@ -174,6 +174,32 @@ impl Drop for Watch {
 }
 
 #[test]
+fn detail_costs_align_across_mixed_precision() {
+    let script = r#"mkdir -p "$HOME/.codex/sessions"
+echo '{"type":"session_meta","payload":{"id":"child","source":{"subagent":{"thread_spawn":{"parent_thread_id":"parent"}}}}}' > "$HOME/.codex/sessions/rollout-child.jsonl"
+echo '[{"agent":"codex","period":"parent","totalCost":0.555},{"agent":"codex","period":"child","totalCost":0.445}]'"#;
+    let mut watch = Watch::start(script, &[]);
+    for key in [b"".as_slice(), b"\r"] {
+        watch.key(key);
+        let frame = watch.until("Cache hit");
+        let ends = ["$1.00", "$0.555", "$0.445"].map(|cost| {
+            frame
+                .rsplit("Started")
+                .next()
+                .unwrap()
+                .lines()
+                .find_map(|line| line.split_once(cost))
+                .unwrap()
+                .0
+                .width()
+                + cost.len()
+        });
+        assert_eq!(ends, [ends[0]; 3]);
+    }
+    watch.quit(b"q");
+}
+
+#[test]
 fn watch_uses_terminal_theme_and_resets_before_leaving() {
     for (colors, surface) in [("0;15", "255;255;255"), ("15;0", "27;20;18")] {
         let mut watch = Watch::terminal(REPORT, &[], "", colors);
