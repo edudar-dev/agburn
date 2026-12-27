@@ -98,7 +98,8 @@ agburn -f csv > usage.csv   # also: json, jsonl
 ```
 
 With pretty output and both stdin and stdout connected to terminals, `--watch` opens
-in Explorer. Press `Enter` for full session details and `Esc` to return. Press `3` for Table
+in Explorer. Press `Enter` for full session details and `Esc` to return. Use Page Up and
+Page Down in details to see all models when the inspector runs out of room. Press `3` for Table
 and `1` to return to Explorer. In Table, `--by-model`
 starts with model breakdowns visible and `m` toggles them. Press `r` to refresh now and
 `q` or Ctrl+C to quit. Up/Down selects a session and Page Up/Page Down moves by a
