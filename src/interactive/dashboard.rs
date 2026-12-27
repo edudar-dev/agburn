@@ -45,7 +45,7 @@ fn scope_tracks_the_cutoff_of_each_report() {
     let first = chrono::DateTime::parse_from_rfc3339("2025-01-01T00:00:00Z").unwrap();
     let next = first + chrono::Days::new(1);
     for cutoff in [first, next] {
-        let summary = Summary::new(&[], Some(cutoff), None);
+        let summary = Summary::new(&[], Some(cutoff), None).unwrap();
         assert!(
             summary.lines(Theme::terminal(), 80, 1)[0].contains(&cutoff.date_naive().to_string())
         );
@@ -53,17 +53,26 @@ fn scope_tracks_the_cutoff_of_each_report() {
 }
 
 impl Summary {
-    pub(super) fn new(rows: &[Row], cutoff: Option<Timestamp>, limit: Option<usize>) -> Self {
-        Self {
+    pub(super) fn new(
+        rows: &[Row],
+        cutoff: Option<Timestamp>,
+        limit: Option<usize>,
+    ) -> Result<Self, String> {
+        let total: f64 = rows.iter().map(Row::total_cost).sum();
+        let agents = spend(
+            rows.iter()
+                .map(|row| (agent_name(row.key.agent), row.total_cost())),
+        );
+        if !total.is_finite() || agents.values().any(|cost| !cost.is_finite()) {
+            return Err("selected cost sum is not finite".into());
+        }
+        Ok(Self {
             cutoff,
             limit,
             count: rows.len(),
-            total: rows.iter().map(Row::total_cost).sum(),
-            agents: spend(
-                rows.iter()
-                    .map(|row| (agent_name(row.key.agent), row.total_cost())),
-            ),
-        }
+            total,
+            agents,
+        })
     }
 
     fn headline(&self) -> String {

@@ -63,7 +63,7 @@ impl Refresh {
                 collected.cutoff,
                 collected.limit,
             )?;
-            let summary = Summary::new(&report.rows, collected.cutoff, collected.limit);
+            let summary = Summary::new(&report.rows, collected.cutoff, collected.limit)?;
             Ok((report, summary, collected.warnings))
         })?;
         Ok(Self { cancelled, worker })

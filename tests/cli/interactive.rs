@@ -260,6 +260,32 @@ fn dashboard_keeps_selection_and_summary_on_small_pages_and_detail_return() {
 }
 
 #[test]
+fn dashboard_keeps_last_good_report_when_finite_root_costs_overflow() {
+    let script = format!(
+        r#"if test -f "$HOME/once"; then
+echo '[{{"agent":"codex","period":"a","totalCost":1e308}},{{"agent":"codex","period":"b","totalCost":1e308}}]'
+else
+touch "$HOME/once"
+{REPORT}
+fi"#
+    );
+    let mut watch = Watch::start(&script, &[]);
+    watch.until("Cache hit");
+    watch.key(b"2");
+    watch.until("TOTAL");
+    watch.key(b"r");
+    let frames = watch.until_count("TOTAL", 2);
+    let frame = frames.rsplit("\x1b[2J").next().unwrap();
+    assert!(
+        frame.contains("Error: selected cost sum is not finite")
+            && frame.contains("1 session")
+            && frame.contains("$2.00"),
+        "{frame}"
+    );
+    watch.quit(b"q");
+}
+
+#[test]
 fn dashboard_uses_no_token_share_for_free_sessions() {
     let script = r#"echo '[{"agent":"codex","period":"free","totalCost":0,"inputTokens":10}]'"#;
     let mut watch = Watch::start(script, &[]);
