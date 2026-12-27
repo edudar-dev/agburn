@@ -1,11 +1,14 @@
 #![cfg(unix)]
 
-use agburn::pricing::{command::PricingCommand, process::run_sessions};
+use agburn::pricing::{
+    command::PricingCommand,
+    process::{run_cancellable, run_sessions},
+};
 use std::fs;
 use std::os::unix::fs::PermissionsExt;
 use std::path::PathBuf;
 use std::process::{Command, Stdio};
-use std::sync::atomic::{AtomicUsize, Ordering};
+use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
 use std::time::Duration;
 
 const TEST_TIMEOUT: Duration = Duration::from_secs(10);
@@ -168,4 +171,69 @@ fn zero_timeout_terminates_a_child_that_would_run_indefinitely() {
             .unwrap();
     }
     assert!(!is_present, "timed-out child {pid} still exists");
+}
+
+#[test]
+fn cancellation_reaps_running_pricing_child() {
+    cancel_after_start(
+        r#"echo $$ > "$1"
+while [ -e "$1" ]; do :; done"#,
+    );
+}
+
+#[test]
+fn cancellation_stops_pricing_behind_a_launcher() {
+    cancel_after_start(
+        r#"(
+while [ -e "$1" ]; do :; done
+) &
+echo $! > "$1"
+wait"#,
+    );
+}
+
+#[test]
+fn cancellation_stops_pipe_writers_after_launcher_exit() {
+    cancel_after_start(
+        r#"(
+while [ -e "$1" ]; do :; done
+) &
+echo $! > "$1"
+exit 0"#,
+    );
+}
+
+fn cancel_after_start(script: &str) {
+    let helper = Helper::new(script);
+    let pid_file = helper.0.join("pid");
+    fs::write(&pid_file, "").unwrap();
+    let mut command = helper.command();
+    command.args[0] = pid_file.clone().into_os_string();
+    let cancelled = AtomicBool::new(false);
+    std::thread::scope(|scope| {
+        let worker = scope.spawn(|| run_cancellable(&command, TEST_TIMEOUT, &cancelled));
+        let deadline = std::time::Instant::now() + TEST_TIMEOUT;
+        let pid = loop {
+            if let Ok(pid) = fs::read_to_string(&pid_file)
+                && let Ok(pid) = pid.trim().parse::<u32>()
+            {
+                break pid;
+            }
+            assert!(std::time::Instant::now() < deadline);
+            std::thread::yield_now();
+        };
+        cancelled.store(true, Ordering::Release);
+        let error = worker.join().unwrap().unwrap_err();
+        assert!(error.contains("cancelled"), "{error}");
+        while Command::new("/bin/kill")
+            .args(["-0", &pid.to_string()])
+            .stderr(Stdio::null())
+            .status()
+            .unwrap()
+            .success()
+        {
+            assert!(std::time::Instant::now() < deadline, "worker still alive");
+            std::thread::yield_now();
+        }
+    });
 }

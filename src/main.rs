@@ -1,4 +1,4 @@
-use agburn::aggregate::{build_rows, select};
+use agburn::aggregate::{Row, build_rows, select};
 use agburn::metadata::{Agent, Metadata};
 use agburn::pricing::command::{PricingCommand, session_command_for_agent};
 use agburn::pricing::process::run_sessions;
@@ -269,9 +269,14 @@ fn run_report(
     now: DateTime<Local>,
     include_csv_header: bool,
 ) -> Result<String, String> {
+    let rows = collect_rows(opts, now)?;
+    render_report(opts, &rows, now, include_csv_header)
+}
+
+/// Apply the window and limit once, before any view-specific ordering.
+fn collect_rows(opts: &CliOptions, now: DateTime<Local>) -> Result<Vec<Row>, String> {
     let cutoff = cutoff_at(&opts.window, now);
     let limit = effective_limit(opts.limit, &opts.window);
-    let display_offset = Some(*now.offset());
     let home = resolve_home()?;
     let selected_agent = match opts.agent {
         AgentFilter::All => None,
@@ -303,32 +308,41 @@ fn run_report(
     for warning in warnings {
         let _ = writeln!(io::stderr().lock(), "agburn: warning: {warning}");
     }
-    let rows = select(build_rows(&sessions, &meta)?, cutoff, limit);
+    Ok(select(build_rows(&sessions, &meta)?, cutoff, limit))
+}
+
+fn render_report(
+    opts: &CliOptions,
+    rows: &[Row],
+    now: DateTime<Local>,
+    include_csv_header: bool,
+) -> Result<String, String> {
+    let display_offset = Some(*now.offset());
     match opts.format {
         OutputFormat::Pretty if opts.by_model => {
-            Ok(render_pretty_by_model(&rows, opts.show_pct, display_offset))
+            Ok(render_pretty_by_model(rows, opts.show_pct, display_offset))
         }
-        OutputFormat::Pretty => Ok(render_pretty(&rows, opts.show_pct, display_offset)),
+        OutputFormat::Pretty => Ok(render_pretty(rows, opts.show_pct, display_offset)),
         OutputFormat::Csv if opts.by_model => Ok(render_csv_by_model(
-            &rows,
+            rows,
             opts.show_pct,
             display_offset,
             include_csv_header,
         )),
         OutputFormat::Json if opts.by_model => {
-            render_json_by_model(&rows, opts.show_pct, display_offset)
+            render_json_by_model(rows, opts.show_pct, display_offset)
         }
         OutputFormat::Jsonl if opts.by_model => {
-            render_jsonl_by_model(&rows, opts.show_pct, display_offset)
+            render_jsonl_by_model(rows, opts.show_pct, display_offset)
         }
         OutputFormat::Csv => Ok(render_csv(
-            &rows,
+            rows,
             opts.show_pct,
             display_offset,
             include_csv_header,
         )),
-        OutputFormat::Json => render_json(&rows, opts.show_pct, display_offset),
-        OutputFormat::Jsonl => render_jsonl(&rows, opts.show_pct, display_offset),
+        OutputFormat::Json => render_json(rows, opts.show_pct, display_offset),
+        OutputFormat::Jsonl => render_jsonl(rows, opts.show_pct, display_offset),
     }
 }
 
