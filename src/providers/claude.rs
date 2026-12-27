@@ -2,6 +2,8 @@ use std::collections::HashSet;
 use std::fs::File;
 use std::io::{BufRead, BufReader};
 use std::path::{Component, Path, PathBuf};
+use std::sync::Mutex;
+use std::thread;
 
 use serde_json::{Map, Value};
 
@@ -12,6 +14,7 @@ use crate::timestamps::{Timestamp, parse_timestamp};
 const ROOTS: &[&str] = &[".claude/projects", ".config/claude/projects"];
 const PROMPT_CHARS: usize = 55;
 const UNTITLED: &str = "(untitled)";
+const MAX_READERS: usize = 8;
 
 struct DiscoveredFile {
     path: PathBuf,
@@ -78,18 +81,62 @@ pub fn collect_claude(home: &Path, since: Option<Timestamp>, meta: &mut Metadata
 
     let active_roots: HashSet<SessionKey> =
         active_keys.iter().map(|key| meta.root_of(key)).collect();
-    for entry in discovered {
-        if active_roots.contains(&meta.root_of(&entry.key)) {
-            read_session(
-                &entry.path,
-                &entry.key,
-                entry.is_subagent,
-                meta,
-                &mut warnings,
-            );
+    discovered.retain(|entry| active_roots.contains(&meta.root_of(&entry.key)));
+    read_sessions(&discovered, meta, &mut warnings);
+    warnings
+}
+
+/// Merge scans in discovery order so duplicate IDs retain title precedence.
+fn read_sessions(entries: &[DiscoveredFile], meta: &mut Metadata, warnings: &mut Vec<String>) {
+    let readers = thread::available_parallelism()
+        .map_or(1, usize::from)
+        .min(MAX_READERS)
+        .min(entries.len());
+    // File sizes vary widely. Let each reader claim another file as it finishes.
+    let mut results = vec![None; entries.len()];
+    let remaining = Mutex::new(entries.iter().zip(&mut results));
+    let scan = || {
+        loop {
+            let next = match remaining.lock() {
+                Ok(mut queue) => queue.next(),
+                Err(_) => return,
+            };
+            let Some((entry, result)) = next else {
+                return;
+            };
+            let mut notices = Vec::new();
+            let record = read_session(entry, &mut notices);
+            *result = Some((record, notices));
+        }
+    };
+    thread::scope(|scope| {
+        let mut workers = Vec::new();
+        for _ in 1..readers {
+            match thread::Builder::new().spawn_scoped(scope, scan) {
+                Ok(worker) => workers.push(worker),
+                // The caller drains the same queue even if the OS limits threads.
+                Err(_) => break,
+            }
+        }
+        scan();
+        for worker in workers {
+            if worker.join().is_err() {
+                warnings.push("claude: reader failed, retrying unfinished files".into());
+            }
+        }
+    });
+    for (entry, result) in entries.iter().zip(results) {
+        let record = match result {
+            Some((record, notices)) => {
+                warnings.extend(notices);
+                record
+            }
+            None => read_session(entry, warnings),
+        };
+        if let Some(record) = record {
+            meta.record(entry.key.clone(), record);
         }
     }
-    warnings
 }
 
 fn subagent_component_index(path: &Path) -> Option<usize> {
@@ -111,18 +158,13 @@ fn parent_at(path: &Path, subagent_idx: usize) -> Option<String> {
     }
 }
 
-fn read_session(
-    path: &Path,
-    key: &SessionKey,
-    is_subagent: bool,
-    meta: &mut Metadata,
-    warnings: &mut Vec<String>,
-) {
+fn read_session(entry: &DiscoveredFile, warnings: &mut Vec<String>) -> Option<SessionMetadata> {
+    let path = &entry.path;
     let file = match File::open(path) {
         Ok(file) => file,
         Err(err) => {
             warnings.push(format!("claude: failed to open {}: {err}", path.display()));
-            return;
+            return None;
         }
     };
     let mut reader = BufReader::new(file);
@@ -143,7 +185,7 @@ fn read_session(
         }
     }
 
-    let title = if is_subagent {
+    let title = if entry.is_subagent {
         None
     } else {
         Some(
@@ -153,15 +195,12 @@ fn read_session(
                 .unwrap_or_else(|| UNTITLED.to_string()),
         )
     };
-    meta.record(
-        key.clone(),
-        SessionMetadata {
-            title,
-            started: scan.first,
-            updated: scan.last,
-            parent_id: None,
-        },
-    );
+    Some(SessionMetadata {
+        title,
+        started: scan.first,
+        updated: scan.last,
+        parent_id: None,
+    })
 }
 
 fn scan_line(line: &str, scan: &mut SessionScan) {

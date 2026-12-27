@@ -4,6 +4,12 @@
 
 - CLI: keep pipe separators when showing model breakdowns in interactive watch.
 
+- Providers: scan Claude session files in parallel to shorten report startup, including
+  the first table in interactive `--watch`.
+  
+- CLI: interactive watch animates refreshes and shows an empty window only after a
+  successful report.
+
 - CLI: interactive pretty `--watch` supports model toggles, scrolling, sorting, refresh
   and quit keys.
 
