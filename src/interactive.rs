@@ -311,7 +311,10 @@ fn event_loop(
         }
         if collection.due(now, interval) {
             *collection = Collection::Running(Refresh::start(opts, Local::now())?, now);
-            view.message.clear();
+            // Keep the notice row with a cached table so retrying cannot shift the viewport.
+            if view.refreshed.is_none() {
+                view.message.clear();
+            }
             redraw = true;
         }
         let indicator = collection.indicator(now);

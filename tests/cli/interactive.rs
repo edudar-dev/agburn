@@ -262,6 +262,42 @@ fn scroll_keeps_header_and_clamps_at_both_ends() {
 }
 
 #[test]
+fn failed_retry_keeps_last_row_visible_in_a_short_terminal() {
+    let script = format!(
+        r#"if [ -f "$HOME/first" ]; then
+echo failed >&2
+exit 1
+fi
+touch "$HOME/first"
+{SESSIONS}"#
+    );
+    let mut watch = Watch::start(&script, &[]);
+    watch.until("$5.00");
+    termios::tcsetwinsize(
+        &watch.slave,
+        termios::Winsize {
+            ws_row: 5,
+            ws_col: 90,
+            ws_xpixel: 0,
+            ws_ypixel: 0,
+        },
+    )
+    .unwrap();
+    watch.key(b"r");
+    watch.until(": failed");
+    for cost in ["$2.00", "$3.00", "$4.00", "$5.00"] {
+        watch.key(b"\x1b[B");
+        watch.until(cost);
+    }
+    watch.key(b"r");
+    let retry = watch.until_count("$0.00", 2);
+    assert!(retry.contains("Refreshing"));
+    assert!(retry.contains(": failed"));
+    assert!(!retry.contains("$4.00"));
+    watch.quit(b"q");
+}
+
+#[test]
 fn refresh_preserves_position_and_clamps_shorter_reports() {
     let script = format!(
         r#"if [ -f "$HOME/second" ]; then
