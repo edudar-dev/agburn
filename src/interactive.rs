@@ -129,9 +129,20 @@ impl View {
             KeyCode::Up => self.selected.saturating_sub(1),
             KeyCode::Down => (self.selected + 1).min(last),
             KeyCode::PageUp => {
-                self.top = self.top.saturating_sub(page);
+                let previous_top = self.top;
+                self.top = previous_top.saturating_sub(page);
                 let target = start.saturating_sub(page);
                 let index = self.starts.partition_point(|&line| line <= target) - 1;
+                // Pinning a group above the page can hide sessions between pages.
+                if self.starts[index] < self.top
+                    && self
+                        .starts
+                        .get(index + 1)
+                        .is_some_and(|&next| next < previous_top)
+                {
+                    self.selected = index + 1;
+                    return;
+                }
                 self.skipped_models = target.saturating_sub(self.starts[index]);
                 index
             }
