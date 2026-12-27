@@ -307,7 +307,34 @@ pub fn render_pretty_by_model(
     show_pct: bool,
     display_offset: Option<FixedOffset>,
 ) -> String {
-    render_models(rows, show_pct, display_offset, "  ").0
+    render_models(rows, show_pct, display_offset, "  ", None).0
+}
+
+/// The descending order applied to interactive watch sessions.
+#[derive(Clone, Copy, PartialEq, Eq)]
+pub enum WatchOrder {
+    Updated,
+    Total,
+}
+
+/// Render the interactive model breakdown with the active sort column marked.
+pub fn watch_models(
+    rows: &[Row],
+    show_pct: bool,
+    display_offset: Option<FixedOffset>,
+    order: WatchOrder,
+) -> (String, Vec<usize>) {
+    render_models(rows, show_pct, display_offset, PIPE_SEPARATOR, Some(order))
+}
+
+/// Render interactive session rows with the active sort column marked.
+pub fn watch_sessions(
+    rows: &[Row],
+    show_pct: bool,
+    display_offset: Option<FixedOffset>,
+    order: WatchOrder,
+) -> String {
+    render_sessions(rows, show_pct, display_offset, Some(order))
 }
 
 /// Keep watch's column dividers when displaying model breakdowns.
@@ -325,7 +352,7 @@ pub fn watch_model_table(
     show_pct: bool,
     display_offset: Option<FixedOffset>,
 ) -> (String, Vec<usize>) {
-    render_models(rows, show_pct, display_offset, PIPE_SEPARATOR)
+    render_models(rows, show_pct, display_offset, PIPE_SEPARATOR, None)
 }
 
 const PIPE_SEPARATOR: &str = " | ";
@@ -335,6 +362,7 @@ fn render_models(
     show_pct: bool,
     display_offset: Option<FixedOffset>,
     separator: &'static str,
+    order: Option<WatchOrder>,
 ) -> (String, Vec<usize>) {
     let mut lines = Vec::new();
     let mut starts = Vec::with_capacity(rows.len());
@@ -368,7 +396,7 @@ fn render_models(
             }
         }
     }
-    let mut out = table.start(rows.is_empty());
+    let mut out = table.start(rows.is_empty(), order);
     for line in lines {
         table.write(&mut out, &line);
     }
@@ -377,9 +405,18 @@ fn render_models(
 
 /// Render aggregated rows as a human-readable table with sanitized titles.
 pub fn render_pretty(rows: &[Row], show_pct: bool, display_offset: Option<FixedOffset>) -> String {
+    render_sessions(rows, show_pct, display_offset, None)
+}
+
+fn render_sessions(
+    rows: &[Row],
+    show_pct: bool,
+    display_offset: Option<FixedOffset>,
+    order: Option<WatchOrder>,
+) -> String {
     let mut table = PrettyTable::new(show_pct, PIPE_SEPARATOR);
     table.widths[MODEL_COLUMN] = 0;
-    let mut out = table.start(rows.is_empty());
+    let mut out = table.start(rows.is_empty(), order);
     for row in rows {
         table.write(&mut out, &session_cells(row, display_offset));
     }
@@ -394,6 +431,7 @@ const PRETTY_HEADER: [&str; 16] = [
     "    OUT", "CACHE%", "CHAT NAME",
 ];
 const PRETTY_COLUMNS: usize = PRETTY_HEADER.len();
+const UPDATED_COLUMN: usize = 3;
 const DURATION_COLUMN: usize = 4;
 const MODEL_COLUMN: usize = 5;
 const TOTAL_COLUMN: usize = 6;
@@ -419,10 +457,16 @@ impl PrettyTable {
         Self { widths, separator }
     }
 
-    fn start(&self, is_empty: bool) -> String {
+    fn start(&self, is_empty: bool, order: Option<WatchOrder>) -> String {
         let mut out = String::new();
-        self.write(&mut out, &PRETTY_HEADER);
-        out.push_str(&"-".repeat(out.len() - 1 + PRETTY_SEPARATOR_EXTRA));
+        let mut header = PRETTY_HEADER;
+        match order {
+            Some(WatchOrder::Updated) => header[UPDATED_COLUMN] = "UPDATED ↓",
+            Some(WatchOrder::Total) => header[TOTAL_COLUMN] = "↓ TOTAL",
+            None => {}
+        }
+        self.write(&mut out, &header);
+        out.push_str(&"-".repeat(out.trim_end_matches('\n').width() + PRETTY_SEPARATOR_EXTRA));
         out.push('\n');
         if is_empty {
             out.push_str("(no sessions in window yet)\n");
