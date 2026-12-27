@@ -1,5 +1,6 @@
 use super::{
-    DURATION_COLUMN, Row, TITLE_COLUMN, TOTAL_COLUMN, UPDATED_COLUMN, WatchOrder, session_cells,
+    DURATION_COLUMN, Row, TITLE_COLUMN, TOTAL_COLUMN, UPDATED_COLUMN, WatchList, WatchOrder,
+    session_cells,
 };
 use chrono::FixedOffset;
 use unicode_width::UnicodeWidthStr;
@@ -19,6 +20,16 @@ pub fn watch_explorer(
     order: WatchOrder,
     width: usize,
 ) -> String {
+    explorer_list(rows, offset, order, width).text
+}
+
+/// Include the total column position for watch styling.
+pub fn explorer_list(
+    rows: &[Row],
+    offset: FixedOffset,
+    order: WatchOrder,
+    width: usize,
+) -> WatchList {
     let mut header = super::PRETTY_HEADER.map(|cell| cell.trim().to_owned());
     header[TITLE_COLUMN] = "SESSION".into();
     match order {
@@ -81,7 +92,14 @@ pub fn watch_explorer(
     if rows.is_empty() {
         out.push_str("(no sessions in window yet)\n");
     }
-    out
+    let start = width.saturating_sub(widths[TOTAL_COLUMN]);
+    WatchList {
+        text: out,
+        starts: (0..rows.len()).collect(),
+        agent_width: widths[AGENT],
+        total: start..width,
+        model: 0..0,
+    }
 }
 
 /// Stop at a character boundary before the terminal would wrap.

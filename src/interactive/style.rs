@@ -1,4 +1,5 @@
-use std::env;
+use agburn::render::{WatchList, clip};
+use std::{env, fmt::Write};
 
 #[derive(Clone, Copy)]
 pub(super) struct Theme(Option<Palette>);
@@ -10,6 +11,8 @@ struct Palette {
     text: &'static str,
     accent: &'static str,
     selection: &'static str,
+    ink: u8,
+    bar: u8,
 }
 
 // sRGB equivalents of the brand's 35° OKLCH palette.
@@ -19,6 +22,8 @@ const LIGHT: Palette = Palette {
     text: "35;23;20",
     accent: "139;55;34",
     selection: "255;231;223",
+    ink: 28,
+    bar: 202,
 };
 const DARK: Palette = Palette {
     background: "15;10;8",
@@ -26,6 +31,8 @@ const DARK: Palette = Palette {
     text: "240;229;226",
     accent: "248;145;119",
     selection: "54;32;26",
+    ink: 188,
+    bar: 45,
 };
 
 impl Theme {
@@ -75,21 +82,131 @@ impl Theme {
         )
     }
 
-    pub(super) fn row(self, line: &str, selected: bool) -> String {
+    /// Paint the already clipped body using the same columns as the table.
+    pub(super) fn session(self, line: &str, list: &WatchList, name: &str, share: f64) -> String {
         let Some(palette) = self.0 else {
             return line.to_owned();
         };
-        if selected && !line.is_empty() {
-            let (marker, rest) = line.split_at(1);
-            format!(
-                "\x1b[48;2;{}m\x1b[38;2;{}m{marker}\x1b[38;2;{}m{rest}\x1b[0m",
-                palette.selection, palette.accent, palette.text
-            )
+        let selected = line.starts_with("> ");
+        let base = if selected {
+            palette.selection
         } else {
-            format!(
-                "\x1b[48;2;{}m\x1b[38;2;{}m{line}\x1b[0m",
-                palette.background, palette.text
-            )
+            palette.background
+        };
+        let ink = rgb(name, palette.ink, INK_CHROMA);
+        let mut out = format!("\x1b[48;2;{base}m\x1b[38;2;{}m", palette.accent);
+        let (marker, body) = line.split_at(clip(line, 2).len());
+        out.push_str(marker);
+        let label = if body.starts_with(name) {
+            0..list.agent_width
+        } else {
+            list.model.clone()
+        };
+        let prefix = clip(body, label.start);
+        let end = clip(body, label.end);
+        let _ = write!(
+            out,
+            "\x1b[38;2;{}m{prefix}\x1b[38;2;{ink}m{}",
+            palette.text,
+            &end[prefix.len()..]
+        );
+        let before = clip(body, list.total.start);
+        let total = clip(body, list.total.end);
+        let amount = &total[before.len()..];
+        let filled = (list.total.len() as f64 * share).round() as usize;
+        let (bar, tail) = amount.split_at(clip(amount, filled).len());
+        let _ = write!(
+            out,
+            "\x1b[38;2;{}m{}\x1b[38;2;{ink}m",
+            palette.text,
+            &before[end.len()..]
+        );
+        if !bar.is_empty() {
+            let _ = write!(
+                out,
+                "\x1b[48;2;{}m{bar}\x1b[48;2;{base}m",
+                rgb(name, palette.bar, BAR_CHROMA)
+            );
         }
+        let _ = write!(
+            out,
+            "{tail}\x1b[38;2;{}m{}\x1b[0m",
+            palette.text,
+            &body[total.len()..]
+        );
+        out
     }
+
+    pub(super) fn row(self, line: &str) -> String {
+        let Some(palette) = self.0 else {
+            return line.to_owned();
+        };
+        format!(
+            "\x1b[48;2;{}m\x1b[38;2;{}m{line}\x1b[0m",
+            palette.background, palette.text
+        )
+    }
+}
+
+fn hue(name: &str) -> u32 {
+    const FNV_OFFSET: u32 = 2_166_136_261;
+    const FNV_PRIME: u32 = 16_777_619;
+    let hash = name
+        .trim()
+        .to_lowercase()
+        .bytes()
+        .fold(FNV_OFFSET, |hash, byte| {
+            (hash ^ u32::from(byte)).wrapping_mul(FNV_PRIME)
+        });
+    (60 + hash % 310) % 360
+}
+
+// Equal channel ranges preserve hue across themes. Bound the brightest light
+// ink and darkest dark ink so even yellow and blue contrast with the bars.
+const INK_CHROMA: u8 = 60;
+const BAR_CHROMA: u8 = 32;
+
+fn rgb(name: &str, base: u8, chroma: u8) -> String {
+    let angle = hue(name);
+    let high = base + chroma;
+    let step = ((angle % 60) * u32::from(chroma) / 60) as u8;
+    let rise = base + step;
+    let fall = high - step;
+    let (r, g, b) = match angle / 60 {
+        0 => (high, rise, base),
+        1 => (fall, high, base),
+        2 => (base, high, rise),
+        3 => (base, fall, high),
+        4 => (rise, base, high),
+        _ => (high, base, fall),
+    };
+    format!("{r};{g};{b}")
+}
+
+#[test]
+fn canonical_names_have_stable_hues() {
+    for (name, expected) in [
+        ("codex", 236),
+        ("claude", 353),
+        ("antigravity", 67),
+        (" UNFamiliar ", 201),
+        ("测试", 101),
+    ] {
+        assert_eq!(hue(name), expected);
+    }
+}
+
+#[test]
+fn total_fill_scales_to_the_full_list_and_ignores_zero() {
+    let theme = Theme(Some(DARK));
+    let list = WatchList {
+        agent_width: 5,
+        total: 8..14,
+        ..WatchList::default()
+    };
+    let line = "> codex   $12.00";
+    let half = theme.session(line, &list, "codex", 0.5);
+    assert!(half.contains("$12\x1b[48;2;"), "{half}");
+    let empty = theme.session(line, &list, "codex", 0.0);
+    assert!(empty.contains("$12.00"));
 }

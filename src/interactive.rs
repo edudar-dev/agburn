@@ -3,8 +3,8 @@ use super::{CliOptions, INTERRUPTED, PricingError, collect_sessions};
 use agburn::{
     aggregate::{Children, Row, WatchReport, sort_by_updated, watch_report},
     render::{
-        WatchOrder, clip, watch_details, watch_explorer, watch_inspector, watch_models,
-        watch_sessions,
+        WatchList, WatchOrder, agent_name, clip, explorer_list, model_list, session_list,
+        watch_details, watch_inspector,
     },
 };
 use chrono::{DateTime, Local};
@@ -331,7 +331,7 @@ impl View {
                     notice
                         .into_iter()
                         .chain(details.iter().skip(*scroll).map(String::as_str))
-                        .map(|line| self.theme.row(clip(line, width), false)),
+                        .map(|line| self.theme.row(clip(line, width))),
                 )
                 .take(height)
                 .collect::<Vec<_>>()
@@ -372,28 +372,25 @@ impl View {
         } else {
             "MODEL off"
         };
-        let (table, starts) = match self.refreshed {
-            Some(last) if self.screen == Screen::Explorer => (
-                watch_explorer(
-                    &self.rows,
-                    *last.offset(),
-                    self.order,
-                    list_width.saturating_sub(2),
-                ),
-                (0..self.rows.len()).collect(),
+        let mut table = match self.refreshed {
+            Some(last) if self.screen == Screen::Explorer => explorer_list(
+                &self.rows,
+                *last.offset(),
+                self.order,
+                list_width.saturating_sub(2),
             ),
             Some(last) if expanded => {
-                watch_models(&self.rows, opts.show_pct, Some(*last.offset()), self.order)
+                model_list(&self.rows, opts.show_pct, Some(*last.offset()), self.order)
             }
-            Some(last) => (
-                watch_sessions(&self.rows, opts.show_pct, Some(*last.offset()), self.order),
-                (0..self.rows.len()).collect(),
-            ),
-            None if indicator.is_some() => ("Loading sessions…".to_owned(), Vec::new()),
-            None => (String::new(), Vec::new()),
+            Some(last) => session_list(&self.rows, opts.show_pct, Some(*last.offset()), self.order),
+            None if indicator.is_some() => WatchList {
+                text: "Loading sessions…".to_owned(),
+                ..WatchList::default()
+            },
+            None => WatchList::default(),
         };
-        self.starts = starts;
-        let mut lines = table.lines();
+        self.starts = std::mem::take(&mut table.starts);
+        let mut lines = table.text.lines();
         let header = lines.by_ref().take(HEADER_LINES).collect::<Vec<_>>();
         self.body_len = lines.clone().count();
         let selected = self.starts.get(self.selected).copied();
@@ -447,23 +444,37 @@ impl View {
                 }
             }
         }
+        let maximum = self.rows.iter().map(Row::total_cost).fold(0.0, f64::max);
         let body = lines
             .enumerate()
             .skip(self.top)
             .filter(|(index, _)| *index <= cursor || *index > cursor + self.skipped_models)
             .map(|(index, line)| {
                 let marker = if Some(index) == selected { "> " } else { "  " };
-                format!("{marker}{line}")
+                let line = format!("{marker}{line}");
+                let line = clip(&line, list_width);
+                let group = self.starts.partition_point(|&start| start <= index);
+                let Some(row) = group.checked_sub(1).and_then(|i| self.rows.get(i)) else {
+                    return self.theme.row(line);
+                };
+                let cost = match index - self.starts[group - 1] {
+                    0 => row.total_cost(),
+                    model => row.models()[model - 1].known_cost().unwrap_or(0.0),
+                };
+                let share = if maximum > 0.0 { cost / maximum } else { 0.0 };
+                self.theme
+                    .session(line, &table, agent_name(row.key.agent), share)
             });
         let mut list = header
             .into_iter()
             .take(headers)
             .map(|line| {
-                if self.refreshed.is_some() {
+                let line = if self.refreshed.is_some() {
                     format!("  {line}")
                 } else {
                     line.to_owned()
-                }
+                };
+                self.theme.banner(clip(&line, list_width), "")
             })
             .chain(body)
             .take(available)
@@ -474,12 +485,19 @@ impl View {
                 String::new(),
             );
             for (line, detail) in list.iter_mut().zip(&inspector) {
-                line.push_str(&" ".repeat(list_width.saturating_sub(line.width())));
+                if line.is_empty() {
+                    line.push_str(&" ".repeat(list_width));
+                }
                 line.push_str(DIVIDER);
-                line.push_str(detail);
+                line.push_str(&self.theme.row(detail));
             }
         } else {
-            list.extend(inspector.into_iter().take(below));
+            list.extend(
+                inspector
+                    .into_iter()
+                    .take(below)
+                    .map(|line| self.theme.row(&line)),
+            );
         }
         let banner = self.theme.banner(clip(&banner, width), &status);
         std::iter::once(banner)
@@ -488,10 +506,7 @@ impl View {
                     .into_iter()
                     .map(|line| self.theme.banner(clip(line, width), line)),
             )
-            .chain(list.iter().enumerate().map(|(index, line)| {
-                let active = selected.is_some() && index == headers + cursor - self.top;
-                self.theme.row(clip(line, width), active)
-            }))
+            .chain(list)
             .take(height)
             .collect::<Vec<_>>()
             .join("\r\n")
