@@ -8,6 +8,7 @@ use crossterm::{
     cursor::{Hide, MoveTo, Show},
     event::{self, Event, KeyCode, KeyEvent, KeyEventKind, KeyModifiers},
     execute,
+    style::Print,
     terminal::{self, Clear, ClearType, EnterAlternateScreen, LeaveAlternateScreen},
 };
 use std::{
@@ -25,6 +26,9 @@ use unicode_width::UnicodeWidthStr;
 const HEADER_LINES: usize = 2;
 const STATUS_LINES: usize = 1;
 const INPUT_POLL: Duration = Duration::from_millis(50);
+const FRAME_INTERVAL: Duration = Duration::from_millis(150);
+const REFRESH_LABEL: &str = "Refreshing ";
+const FRAMES: [char; 4] = ['|', '/', '-', '\\'];
 
 type Report = Result<(Vec<Row>, Vec<String>), PricingError>;
 type DisplayReport = Result<(Vec<Row>, Vec<String>), String>;
@@ -64,7 +68,7 @@ struct View {
     top: usize,
     page: usize,
     message: String,
-    refreshed: DateTime<Local>,
+    refreshed: Option<DateTime<Local>>,
 }
 
 enum Action {
@@ -114,7 +118,7 @@ impl View {
         match report {
             Ok((rows, warnings)) => {
                 self.rows = rows;
-                self.refreshed = now;
+                self.refreshed = Some(now);
                 self.message = warnings.join(" | ");
             }
             Err(error) => {
@@ -128,16 +132,19 @@ impl View {
         }
     }
 
-    fn frame(&mut self, opts: &CliOptions, refreshing: bool, size: (u16, u16)) -> String {
+    fn frame(&mut self, opts: &CliOptions, indicator: Option<char>, size: (u16, u16)) -> String {
         let (width, height) = (usize::from(size.0), usize::from(size.1));
         let message = self.message.replace(char::is_control, " ");
         let notice = (!message.is_empty()).then_some(message.as_str());
         self.page =
             height.saturating_sub(STATUS_LINES + HEADER_LINES + usize::from(notice.is_some()));
-        let status = if refreshing {
-            "Refreshing".to_owned()
-        } else {
-            self.refreshed.format("%H:%M:%S %Z").to_string()
+        let status = match (indicator, self.refreshed) {
+            (Some(cell), Some(last)) => {
+                format!("{REFRESH_LABEL}{cell} {}", last.format("%H:%M:%S %Z"))
+            }
+            (Some(cell), None) => format!("{REFRESH_LABEL}{cell}"),
+            (None, Some(last)) => last.format("%H:%M:%S %Z").to_string(),
+            (None, None) => "Failed".to_owned(),
         };
         let models = if self.by_model {
             "MODEL on"
@@ -155,7 +162,11 @@ impl View {
                 .to_mut()
                 .sort_by(|a, b| b.total_cost().total_cmp(&a.total_cost()));
         }
-        let table = render(&ordered, opts.show_pct, Some(*self.refreshed.offset()));
+        let table = match self.refreshed {
+            Some(last) => render(&ordered, opts.show_pct, Some(*last.offset())),
+            None if indicator.is_some() => "Loading sessions…".to_owned(),
+            None => String::new(),
+        };
         let order = if self.by_cost { "cost" } else { "updated" };
         let status =
             format!("{status} | m {models} | s {order} | ↑↓ PgUp/Dn | r refresh | q/Ctrl+C quit");
@@ -174,13 +185,23 @@ impl View {
             .join("\r\n")
     }
 
-    fn draw(&mut self, opts: &CliOptions, refreshing: bool) -> io::Result<()> {
-        let frame = self.frame(opts, refreshing, terminal::size()?);
+    fn draw(&mut self, opts: &CliOptions, indicator: Option<char>) -> io::Result<()> {
+        let frame = self.frame(opts, indicator, terminal::size()?);
         let mut out = io::stdout().lock();
         execute!(out, MoveTo(0, 0), Clear(ClearType::All))?;
         out.write_all(frame.as_bytes())?;
         out.flush()
     }
+}
+
+/// Update just the indicator, leaving the viewport and table untouched.
+fn draw_indicator(cell: char) -> io::Result<()> {
+    let column = REFRESH_LABEL.len() as u16;
+    let (width, height) = terminal::size()?;
+    if width > column && height > 0 {
+        execute!(io::stdout(), MoveTo(column, 0), Print(cell))?;
+    }
+    Ok(())
 }
 
 /// Stop at a character boundary before the terminal would wrap.
@@ -203,8 +224,8 @@ fn clip(line: &str, columns: usize) -> &str {
     &line[..end]
 }
 
-pub(super) fn run(opts: CliOptions, launched: DateTime<Local>) -> io::Result<()> {
-    with_terminal(|| watch(opts, launched))
+pub(super) fn run(opts: CliOptions) -> io::Result<()> {
+    with_terminal(|| watch(opts))
 }
 
 fn with_terminal(run: impl FnOnce() -> io::Result<()>) -> io::Result<()> {
@@ -217,11 +238,20 @@ fn with_terminal(run: impl FnOnce() -> io::Result<()>) -> io::Result<()> {
 
 enum Collection {
     Due,
-    Running(Refresh),
+    Running(Refresh, Instant),
     Waiting(Instant),
 }
 
 impl Collection {
+    /// Return the indicator cell for the current refresh, if any.
+    fn indicator(&self, now: Instant) -> Option<char> {
+        let Self::Running(_, start) = self else {
+            return None;
+        };
+        let frame = now.duration_since(*start).as_millis() / FRAME_INTERVAL.as_millis();
+        Some(FRAMES[(frame % FRAMES.len() as u128) as usize])
+    }
+
     fn request(&mut self) {
         if matches!(self, Self::Waiting(_)) {
             *self = Self::Due;
@@ -232,19 +262,19 @@ impl Collection {
         match self {
             Self::Due => true,
             Self::Waiting(last) => now.duration_since(*last) >= interval,
-            Self::Running(_) => false,
+            Self::Running(..) => false,
         }
     }
 
     fn finish(&mut self, now: Instant) -> io::Result<DisplayReport> {
-        let Self::Running(active) = std::mem::replace(self, Self::Waiting(now)) else {
+        let Self::Running(active, _) = std::mem::replace(self, Self::Waiting(now)) else {
             return Err(io::Error::other("no active refresh"));
         };
         active.finish()
     }
 }
 
-fn watch(opts: CliOptions, launched: DateTime<Local>) -> io::Result<()> {
+fn watch(opts: CliOptions) -> io::Result<()> {
     let mut view = View {
         rows: Vec::new(),
         by_model: opts.by_model,
@@ -252,11 +282,11 @@ fn watch(opts: CliOptions, launched: DateTime<Local>) -> io::Result<()> {
         top: 0,
         page: 0,
         message: String::new(),
-        refreshed: launched,
+        refreshed: None,
     };
     let mut collection = Collection::Due;
     let result = event_loop(opts, &mut view, &mut collection, Instant::now);
-    if let Collection::Running(active) = collection {
+    if let Collection::Running(active, _) = collection {
         active.cancelled.store(true, Ordering::Release);
         // The view is closing, so only cleanup failure matters here.
         let _ = active.finish()?;
@@ -272,19 +302,31 @@ fn event_loop(
 ) -> io::Result<()> {
     let interval = Duration::from_secs(opts.interval_secs);
     let mut redraw = false;
+    let mut previous = None;
     while !INTERRUPTED.load(Ordering::Acquire) {
-        if matches!(collection, Collection::Running(active) if active.worker.is_finished()) {
-            view.update(collection.finish(clock())?, Local::now());
+        let now = clock();
+        if matches!(collection, Collection::Running(active, _) if active.worker.is_finished()) {
+            view.update(collection.finish(now)?, Local::now());
             redraw = true;
         }
-        if collection.due(clock(), interval) {
-            *collection = Collection::Running(Refresh::start(opts, Local::now())?);
+        if collection.due(now, interval) {
+            *collection = Collection::Running(Refresh::start(opts, Local::now())?, now);
+            // Keep the notice row with a cached table so retrying cannot shift the viewport.
+            if view.refreshed.is_none() {
+                view.message.clear();
+            }
             redraw = true;
         }
+        let indicator = collection.indicator(now);
         if redraw {
-            view.draw(&opts, matches!(collection, Collection::Running(_)))?;
+            view.draw(&opts, indicator)?;
             redraw = false;
+        } else if let Some(cell) = indicator
+            && indicator != previous
+        {
+            draw_indicator(cell)?;
         }
+        previous = indicator;
         if event::poll(INPUT_POLL)? {
             let action = match event::read()? {
                 Event::Key(key) => view.key(key),
@@ -371,20 +413,26 @@ fn cleanup_failure_reaches_shutdown() {
 }
 
 #[test]
-fn refresh_key_during_collection_does_not_queue_another_run() {
+fn pending_refresh_animates_until_completion_without_queueing_another_run() {
     let now = Instant::now();
     let interval = Duration::from_secs(super::DEFAULT_INTERVAL_SECS);
     let (send, receive) = std::sync::mpsc::channel();
-    let mut collection = Collection::Running(Refresh {
-        cancelled: Arc::new(AtomicBool::new(false)),
-        worker: thread::spawn(move || {
-            receive.recv().unwrap();
-            Ok((Vec::new(), Vec::new()))
-        }),
-    });
+    let mut collection = Collection::Running(
+        Refresh {
+            cancelled: Arc::new(AtomicBool::new(false)),
+            worker: thread::spawn(move || {
+                receive.recv().unwrap();
+                Ok((Vec::new(), Vec::new()))
+            }),
+        },
+        now,
+    );
     collection.request();
+    let first = collection.indicator(now).unwrap();
+    assert_ne!(collection.indicator(now + FRAME_INTERVAL).unwrap(), first);
     send.send(()).unwrap();
     collection.finish(now).unwrap().unwrap();
+    assert_eq!(collection.indicator(now + FRAME_INTERVAL), None);
     assert!(!collection.due(now, interval));
     assert!(collection.due(now + interval, interval));
 }

@@ -73,6 +73,7 @@ fn non_tty_pretty_watch_skips_escape_sequences_and_prints_stopped() {
     .unwrap();
 
     let text = String::from_utf8(out).unwrap();
+    assert!(!text.contains("Refreshing"));
     assert!(!text.contains("\x1b[?1049h"));
     assert!(!text.contains("\x1b[H\x1b[2J\x1b[3J"));
     assert!(!text.contains("\x1b[?1049l"));

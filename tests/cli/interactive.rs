@@ -159,11 +159,36 @@ touch "$HOME/once"
 }
 
 #[test]
+fn first_failure_and_retry_only_show_empty_after_success() {
+    let script = r#"if [ -f "$HOME/once" ]; then
+printf '[]'
+else
+touch "$HOME/once"
+echo failed >&2
+exit 1
+fi"#;
+    let mut watch = Watch::start(script, &[]);
+    let failed = watch.until(": failed");
+    assert!(failed.contains("Error:"));
+    assert!(failed.contains("Loading"));
+    assert!(!failed.contains("no sessions"));
+    watch.key(b"r");
+    let retry = watch.until("no sessions in window yet");
+    assert!(retry.contains("Refreshing"));
+    assert!(!retry.contains("Error:"));
+    watch.quit(b"q");
+}
+
+#[test]
 fn refresh_during_collection_is_ignored_and_quit_reaps_child() {
     let script = r#"echo $$ >> "$HOME/pid"
 while [ -e "$HOME/pid" ]; do :; done"#;
     let mut watch = Watch::start(script, &[]);
-    watch.until("Refreshing");
+    let pending = watch.until("Loading");
+    assert!(pending.contains("Refreshing"));
+    assert!(!pending.contains("no sessions"));
+    let indicator = crossterm::cursor::MoveTo("Refreshing ".len() as u16, 0);
+    watch.until(&indicator.to_string());
     let path = watch.home.0.join("pid");
     let deadline = deadline();
     let pid = loop {
@@ -237,17 +262,54 @@ fn scroll_keeps_header_and_clamps_at_both_ends() {
 }
 
 #[test]
+fn failed_retry_keeps_last_row_visible_in_a_short_terminal() {
+    let script = format!(
+        r#"if [ -f "$HOME/first" ]; then
+echo failed >&2
+exit 1
+fi
+touch "$HOME/first"
+{SESSIONS}"#
+    );
+    let mut watch = Watch::start(&script, &[]);
+    watch.until("$5.00");
+    termios::tcsetwinsize(
+        &watch.slave,
+        termios::Winsize {
+            ws_row: 5,
+            ws_col: 90,
+            ws_xpixel: 0,
+            ws_ypixel: 0,
+        },
+    )
+    .unwrap();
+    watch.key(b"r");
+    watch.until(": failed");
+    for cost in ["$2.00", "$3.00", "$4.00", "$5.00"] {
+        watch.key(b"\x1b[B");
+        watch.until(cost);
+    }
+    watch.key(b"r");
+    let retry = watch.until_count("$0.00", 2);
+    assert!(retry.contains("Refreshing"));
+    assert!(retry.contains(": failed"));
+    assert!(!retry.contains("$4.00"));
+    watch.quit(b"q");
+}
+
+#[test]
 fn refresh_preserves_position_and_clamps_shorter_reports() {
     let script = format!(
         r#"if [ -f "$HOME/second" ]; then
 {REPORT}
 elif [ -f "$HOME/first" ]; then
 touch "$HOME/second"
-{SESSIONS}
+{updated}
 else
 touch "$HOME/first"
 {SESSIONS}
-fi"#
+fi"#,
+        updated = SESSIONS.replace("\"totalCost\":5", "\"totalCost\":6")
     );
     let mut watch = Watch::start(&script, &[]);
     watch.until("$5.00");
@@ -264,8 +326,9 @@ fi"#
     watch.key(b"\x1b[6~");
     watch.until("$4.00");
     watch.key(b"r");
-    watch.until("Refreshing");
-    let frame = watch.until("$4.00");
+    let frame = watch.until("$6.00");
+    assert!(frame.contains("Refreshing"));
+    assert!(frame.contains("$4.00"));
     assert!(!frame.contains("$1.00"));
     watch.key(b"r");
     watch.until("kept");
