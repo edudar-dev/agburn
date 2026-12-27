@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- CLI: press `2` in interactive watch to see total spend and each agent's share in Dashboard.
+
 - CLI: Explorer and full details show model usage automatically in interactive watch.
 
 - CLI: interactive watch adds terracotta themes, stable agent colors and cost bars in TOTAL.

@@ -174,6 +174,113 @@ impl Drop for Watch {
 }
 
 #[test]
+fn dashboard_groups_selected_roots_across_views_and_keeps_them_on_failure() {
+    let script = r#"if test -f "$HOME/once"; then echo failed >&2; exit 1; fi
+touch "$HOME/once"
+echo '[{"agent":"codex","period":"a","totalCost":1,"lastActivity":"2025-01-04T00:00:00Z"},
+{"agent":"claude","period":"b","totalCost":3,"lastActivity":"2025-01-03T00:00:00Z"},
+{"agent":"codex","period":"c","totalCost":2,"lastActivity":"2025-01-02T00:00:00Z"},
+{"agent":"antigravity","period":"d","totalCost":4,"lastActivity":"2025-01-01T00:00:00Z"},
+{"agent":"codex","period":"e","totalCost":50,"lastActivity":"2024-12-31T00:00:00Z"}]'"#;
+    let mut watch = Watch::start(script, &["-a", "all", "--since", "2024-01-01", "-n", "4"]);
+    let explorer = watch.until("Cache hit");
+    watch.key(b"3");
+    let table = watch.until_count("(untitled)", 4);
+    for frame in [explorer, table] {
+        for cost in ["$1.00", "$2.00", "$3.00", "$4.00"] {
+            assert!(frame.contains(cost), "{frame}");
+        }
+        assert!(!frame.contains("$50.00"));
+    }
+    watch.key(b"2");
+    let dashboard = watch.until("TOTAL");
+    assert!(
+        dashboard.contains("4 sessions") && dashboard.contains("$10.00"),
+        "{dashboard}"
+    );
+    assert!(dashboard.contains("2024-01-01") && dashboard.contains("limit 4"));
+    for (agent, share) in [
+        ("codex", "30.0%"),
+        ("claude", "30.0%"),
+        ("antigravity", "40.0%"),
+    ] {
+        assert!(
+            dashboard
+                .lines()
+                .any(|line| line.contains(agent) && line.contains(share))
+        );
+    }
+    watch.key(b"r");
+    watch.until(": failed");
+    watch.key(b"s");
+    let mut failed = watch.until("TOTAL ↓");
+    if !failed.contains("$1.00") {
+        failed.push_str(&watch.until("$1.00"));
+    }
+    let failed = failed.rsplit("\x1b[2J").next().unwrap();
+    assert!(failed.contains("Error:") && failed.contains("$10.00"));
+    assert!(
+        failed.contains("TOTAL ↓")
+            && failed
+                .lines()
+                .any(|line| line.starts_with("> codex") && line.contains("$1.00"))
+    );
+    watch.quit(b"q");
+}
+
+#[test]
+fn dashboard_keeps_selection_and_summary_on_small_pages_and_detail_return() {
+    let mut watch = Watch::start(SESSIONS, &[]);
+    watch.until("Cache hit");
+    watch.key(b"2");
+    watch.until_count("(untitled)", 5);
+    watch.resize(60, 5);
+    watch.key(b"\x1b[B");
+    let mut frame = watch.until("2 of 5");
+    if !frame.contains("$2.00") {
+        frame.push_str(&watch.until("$2.00"));
+    }
+    let frame = frame.rsplit("\x1b[2J").next().unwrap();
+    assert!(
+        frame.contains("$15.00") && frame.contains("> codex"),
+        "{frame}"
+    );
+    assert!(frame.lines().all(|line| line.width() <= 60));
+    watch.resize(120, 24);
+    watch.key(b"\r");
+    watch.until("Cache hit");
+    watch.key(b"\x1b");
+    let back = watch.until_count("(untitled)", 5);
+    assert!(back.contains("Dashboard") && back.contains("$15.00"));
+    assert!(
+        back.lines()
+            .any(|line| line.starts_with("> ") && line.contains("$2.00"))
+    );
+    watch.quit(b"q");
+}
+
+#[test]
+fn dashboard_uses_no_token_share_for_free_sessions() {
+    let script = r#"echo '[{"agent":"codex","period":"free","totalCost":0,"inputTokens":10}]'"#;
+    let mut watch = Watch::start(script, &[]);
+    watch.until("Cache hit");
+    watch.key(b"2");
+    let frame = watch.until("TOTAL");
+    assert!(frame.contains("1 session") && frame.contains("$0.00") && frame.contains("0.0%"));
+    watch.quit(b"q");
+}
+
+#[test]
+fn dashboard_shows_empty_window_only_after_success() {
+    let mut watch = Watch::start("echo '[]'", &["--today"]);
+    watch.until("no sessions");
+    watch.key(b"2");
+    let frame = watch.until("no sessions");
+    assert!(frame.contains("0 sessions") && frame.contains("$0.00"));
+    watch.quit(b"q");
+}
+
+#[test]
 fn detail_costs_align_across_mixed_precision() {
     let script = r#"mkdir -p "$HOME/.codex/sessions"
 echo '{"type":"session_meta","payload":{"id":"child","source":{"subagent":{"thread_spawn":{"parent_thread_id":"parent"}}}}}' > "$HOME/.codex/sessions/rollout-child.jsonl"
@@ -189,6 +296,9 @@ echo '[{"agent":"codex","period":"parent","totalCost":0.555},{"agent":"codex","p
         });
         assert_eq!(ends, [ends[0]; 3]);
     }
+    watch.key(b"2");
+    let dashboard = watch.until("TOTAL");
+    assert!(dashboard.contains("1 session") && dashboard.contains("$1.00"));
     watch.quit(b"q");
 }
 
@@ -227,7 +337,7 @@ fn compact_hints_keep_views_and_quit_visible() {
     watch.key(b"3");
     let frame = watch.until("$5.00");
     assert!(!frame.contains("\x1b[38;") && !frame.contains("\x1b[48;"));
-    for hint in ["1 Explorer", "3 Table", "q quit"] {
+    for hint in ["1 Explorer", "2 Dashboard", "3 Table", "q quit"] {
         assert!(frame.contains(hint), "{frame}");
     }
     let timestamp = frame
@@ -278,6 +388,9 @@ fn explorer_and_table_share_selection_sort_and_model_preference() {
     watch.until("Cache hit");
     watch.key(b"s");
     watch.until("Cache hit");
+    watch.key(b"2");
+    let dashboard = watch.until_count("(untitled)", 5);
+    assert!(dashboard.contains("TOTAL ↓"));
     watch.key(b"3");
     let table = watch.until_count("(untitled)", 5);
     assert!(table.contains("Table") && table.contains("SHARE") && table.contains("MODEL"));
@@ -286,7 +399,7 @@ fn explorer_and_table_share_selection_sort_and_model_preference() {
     watch.key(b"1");
     let list = watch.until("Cache hit");
     assert!(list.contains("TOTAL ↓"));
-    for frame in [table, list] {
+    for frame in [dashboard, table, list] {
         assert!(
             frame
                 .lines()

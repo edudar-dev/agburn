@@ -1,0 +1,124 @@
+use super::Theme;
+use agburn::{
+    aggregate::Row,
+    render::{WatchList, agent_name, clip, fmt_usd},
+    timestamps::Timestamp,
+};
+use std::collections::BTreeMap;
+
+/// Sum unrounded root costs by canonical agent name.
+fn spend(roots: impl Iterator<Item = (&'static str, f64)>) -> BTreeMap<&'static str, f64> {
+    let mut totals = BTreeMap::new();
+    for (name, cost) in roots {
+        *totals.entry(name).or_default() += cost;
+    }
+    totals
+}
+
+#[test]
+fn spend_includes_every_agent_and_sums_before_rounding() {
+    let roots = [
+        ("a", 0.0004),
+        ("b", 2.0),
+        ("c", 3.0),
+        ("d", 4.0),
+        ("a", 0.0004),
+    ];
+    let totals = spend(roots.into_iter());
+    assert_eq!(totals.len(), 4);
+    assert_eq!(totals["a"], 0.0008);
+    assert_eq!(totals["d"], 4.0);
+}
+
+/// Spend and time scope of the complete last successful root selection.
+#[derive(Default, Debug)]
+pub(super) struct Summary {
+    cutoff: Option<Timestamp>,
+    limit: Option<usize>,
+    count: usize,
+    total: f64,
+    agents: BTreeMap<&'static str, f64>,
+}
+
+#[test]
+fn scope_tracks_the_cutoff_of_each_report() {
+    let first = chrono::DateTime::parse_from_rfc3339("2025-01-01T00:00:00Z").unwrap();
+    let next = first + chrono::Days::new(1);
+    for cutoff in [first, next] {
+        let summary = Summary::new(&[], Some(cutoff), None);
+        assert!(
+            summary.lines(Theme::terminal(), 80, 1)[0].contains(&cutoff.date_naive().to_string())
+        );
+    }
+}
+
+impl Summary {
+    pub(super) fn new(rows: &[Row], cutoff: Option<Timestamp>, limit: Option<usize>) -> Self {
+        Self {
+            cutoff,
+            limit,
+            count: rows.len(),
+            total: rows.iter().map(Row::total_cost).sum(),
+            agents: spend(
+                rows.iter()
+                    .map(|row| (agent_name(row.key.agent), row.total_cost())),
+            ),
+        }
+    }
+
+    fn headline(&self) -> String {
+        let noun = if self.count == 1 {
+            "session"
+        } else {
+            "sessions"
+        };
+        let mut text = format!("  {} {noun}   {}   ", self.count, fmt_usd(self.total));
+        match self.cutoff {
+            Some(cutoff) => text.push_str(&format!("since {}", cutoff.format("%Y-%m-%d %H:%M:%S"))),
+            None => text.push_str("all time"),
+        }
+        if let Some(limit) = self.limit {
+            text.push_str(&format!("   limit {limit}"));
+        }
+        text
+    }
+
+    /// Fit the summary above the list, leaving room for its selected row.
+    pub(super) fn lines(&self, theme: Theme, width: usize, height: usize) -> Vec<String> {
+        if height == 0 {
+            return Vec::new();
+        }
+        let mut lines = vec![theme.banner(clip(&self.headline(), width), "")];
+        let name_width = self.agents.keys().map(|name| name.len()).max().unwrap_or(0);
+        let amount_width = self
+            .agents
+            .values()
+            .map(|&value| fmt_usd(value).len())
+            .max()
+            .unwrap_or(0);
+        const GAP: usize = 2;
+        const PERCENT: usize = "100.0%".len();
+        const SCALE: f64 = 100.0;
+        let start = name_width + GAP;
+        let columns = WatchList {
+            agent_width: name_width,
+            total: start..start + amount_width,
+            ..WatchList::default()
+        };
+        let maximum = self.agents.values().copied().fold(0.0, f64::max);
+        for (&name, &cost) in self.agents.iter().take(height - 1) {
+            let percent = if self.total > 0.0 {
+                SCALE * (cost / self.total)
+            } else {
+                0.0
+            };
+            let share = if maximum > 0.0 { cost / maximum } else { 0.0 };
+            let amount = fmt_usd(cost);
+            let percent = format!("{percent:.1}%");
+            let line =
+                format!("  {name:<name_width$}  {amount:>amount_width$}  {percent:>PERCENT$}");
+            lines.push(theme.session(clip(&line, width), &columns, name, share));
+        }
+        lines
+    }
+}

@@ -1,3 +1,4 @@
+mod dashboard;
 mod style;
 use super::{CliOptions, INTERRUPTED, PricingError, collect_sessions};
 use agburn::{
@@ -15,6 +16,7 @@ use crossterm::{
     style::{Print, ResetColor},
     terminal::{self, Clear, ClearType, EnterAlternateScreen, LeaveAlternateScreen},
 };
+use dashboard::Summary;
 use std::{
     io::{self, Write},
     sync::{
@@ -38,8 +40,9 @@ const FRAME_INTERVAL: Duration = Duration::from_millis(150);
 const REFRESH_LABEL: &str = "Refreshing ";
 const FRAMES: [char; 4] = ['|', '/', '-', '\\'];
 
-type Report = Result<(WatchReport, Vec<String>), PricingError>;
-type DisplayReport = Result<(WatchReport, Vec<String>), String>;
+type Snapshot = (WatchReport, Summary, Vec<String>);
+type Report = Result<Snapshot, PricingError>;
+type DisplayReport = Result<Snapshot, String>;
 
 struct Refresh {
     cancelled: Arc<AtomicBool>,
@@ -60,7 +63,8 @@ impl Refresh {
                 collected.cutoff,
                 collected.limit,
             )?;
-            Ok((report, collected.warnings))
+            let summary = Summary::new(&report.rows, collected.cutoff, collected.limit);
+            Ok((report, summary, collected.warnings))
         })?;
         Ok(Self { cancelled, worker })
     }
@@ -80,6 +84,7 @@ impl Refresh {
 #[derive(Clone, Copy, PartialEq, Eq)]
 enum Screen {
     Explorer,
+    Dashboard,
     Table,
 }
 
@@ -89,6 +94,7 @@ struct View {
     details: Option<usize>,
     detail_page: usize,
     rows: Vec<Row>,
+    summary: Summary,
     children: Children,
     by_model: bool,
     order: WatchOrder,
@@ -235,7 +241,7 @@ impl View {
                 KeyCode::Down => *scroll += 1,
                 KeyCode::PageUp => *scroll = scroll.saturating_sub(self.detail_page),
                 KeyCode::PageDown => *scroll += self.detail_page,
-                KeyCode::Char('1' | '3') => self.details = None,
+                KeyCode::Char('1'..='3') => self.details = None,
                 _ => {}
             }
             if !matches!(key.code, KeyCode::Char(_)) {
@@ -266,11 +272,11 @@ impl View {
                 self.move_cursor(key.code);
                 Action::Redraw
             }
-            KeyCode::Char('1' | '3') => {
-                self.screen = if key.code == KeyCode::Char('1') {
-                    Screen::Explorer
-                } else {
-                    Screen::Table
+            KeyCode::Char(key @ '1'..='3') => {
+                self.screen = match key {
+                    '1' => Screen::Explorer,
+                    '2' => Screen::Dashboard,
+                    _ => Screen::Table,
                 };
                 self.skipped_models = 0;
                 self.top = 0;
@@ -287,7 +293,8 @@ impl View {
 
     fn update(&mut self, report: DisplayReport, now: DateTime<Local>) {
         match report {
-            Ok((report, warnings)) => {
+            Ok((report, summary, warnings)) => {
+                self.summary = summary;
                 self.replace(report.rows);
                 self.children = report.children;
                 self.refreshed = Some(now);
@@ -365,10 +372,18 @@ impl View {
         } else {
             0
         };
-        let available = available - below;
+        let summary = if self.screen == Screen::Dashboard && self.refreshed.is_some() {
+            self.summary
+                .lines(self.theme, width, available.saturating_sub(1))
+        } else {
+            Vec::new()
+        };
+        let available = available - below - summary.len();
         // On short terminals give the separator's line to the selected session.
         let expanded = self.screen == Screen::Table && self.by_model;
-        let headers = if available < HEADER_LINES {
+        let headers = if self.screen == Screen::Dashboard && self.refreshed.is_some() {
+            usize::from(available >= HEADER_LINES)
+        } else if available < HEADER_LINES {
             0
         } else if available <= HEADER_LINES + usize::from(expanded) {
             1
@@ -382,7 +397,7 @@ impl View {
             "MODEL off"
         };
         let mut table = match self.refreshed {
-            Some(last) if self.screen == Screen::Explorer => explorer_list(
+            Some(last) if self.screen != Screen::Table => explorer_list(
                 &self.rows,
                 *last.offset(),
                 self.order,
@@ -427,10 +442,11 @@ impl View {
         let position = self.position();
         let (view, model) = match self.screen {
             Screen::Explorer => ("Explorer", String::new()),
+            Screen::Dashboard => ("Dashboard", String::new()),
             Screen::Table => ("Table", format!(" | m {models}")),
         };
         let mut banner = format!(
-            "{status} | agburn {view}{position}{model} | 1 Explorer | 3 Table | Enter details | s sort | ↑↓ PgUp/Dn | r refresh | q/Ctrl+C quit"
+            "{status} | agburn {view}{position}{model} | 1 Explorer | 2 Dashboard | 3 Table | Enter details | s sort | ↑↓ PgUp/Dn | r refresh | q/Ctrl+C quit"
         );
         if banner.width() > width {
             if self.refreshed.is_some() {
@@ -441,14 +457,20 @@ impl View {
             } else {
                 ""
             };
-            let hints =
-                format!("{view}{position} | 1 Explorer 3 Table{model} Enter s ↑↓ Pg r q quit");
+            let hints = format!(
+                "{view}{position} | 1 Explorer 2 Dashboard 3 Table{model} Enter s ↑↓ Pg r q quit"
+            );
             banner = format!("{status} agburn {hints}");
             if banner.width() > width {
                 banner = format!("{status} {hints}");
             }
             if banner.width() > width {
-                banner = format!("{status} {view}{position} | 1/3{model} Enter s ↑↓ r q quit");
+                banner = format!(
+                    "{status} {view}{position} | 1 Explorer 2 Dashboard 3 Table{model} q quit"
+                );
+            }
+            if banner.width() > width {
+                banner = format!("{status} {view}{position} | 1/2/3{model} Enter s ↑↓ r q quit");
             }
         }
         let maximum = self.rows.iter().map(Row::total_cost).fold(0.0, f64::max);
@@ -509,6 +531,7 @@ impl View {
         let banner = self.theme.banner(clip(&banner, width), &status);
         std::iter::once(banner)
             .chain(notice)
+            .chain(summary)
             .chain(list)
             .take(height)
             .collect::<Vec<_>>()
@@ -595,6 +618,7 @@ fn watch(opts: CliOptions) -> io::Result<()> {
         details: None,
         detail_page: 0,
         rows: Vec::new(),
+        summary: Summary::default(),
         children: Children::new(),
         by_model: opts.by_model,
         order: WatchOrder::Updated,
@@ -745,7 +769,7 @@ fn pending_refresh_animates_until_completion_without_queueing_another_run() {
             cancelled: Arc::new(AtomicBool::new(false)),
             worker: thread::spawn(move || {
                 receive.recv().unwrap();
-                Ok((WatchReport::default(), Vec::new()))
+                Ok((WatchReport::default(), Summary::default(), Vec::new()))
             }),
         },
         now,
