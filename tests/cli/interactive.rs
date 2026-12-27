@@ -83,6 +83,13 @@ impl Watch {
         }
     }
 
+    fn table(script: &str, args: &[&str]) -> Self {
+        let mut watch = Self::start(script, args);
+        watch.until("(untitled)");
+        watch.key(b"3");
+        watch
+    }
+
     fn until(&mut self, expected: &str) -> String {
         self.until_count(expected, 1)
     }
@@ -111,7 +118,10 @@ impl Watch {
     fn select(&mut self, key: &[u8], cost: &str) -> String {
         self.key(key);
         let mut frame = self.until("> ");
-        if !frame.contains(cost) {
+        if !frame
+            .lines()
+            .any(|line| line.starts_with("> ") && line.contains(cost))
+        {
             frame.push_str(&self.until(cost));
         }
         assert!(frame.contains("UPDATED"));
@@ -143,13 +153,73 @@ impl Drop for Watch {
     }
 }
 
+#[test]
+fn compact_hints_keep_views_and_quit_visible() {
+    let mut watch = Watch::start(SESSIONS, &[]);
+    watch.until_count("(untitled)", 5);
+    let mut size = termios::tcgetwinsize(&watch.slave).unwrap();
+    size.ws_col = 80;
+    termios::tcsetwinsize(&watch.slave, size).unwrap();
+    watch.key(b"3");
+    let frame = watch.until("$5.00");
+    for hint in ["1 Explorer", "3 Table", "q quit"] {
+        assert!(frame.contains(hint), "{frame}");
+    }
+    let timestamp = frame
+        .rsplit("\x1b[2J")
+        .next()
+        .unwrap()
+        .split_whitespace()
+        .next()
+        .unwrap();
+    watch.key(b"r");
+    let pending = watch.until("$5.00");
+    let pending = pending.rsplit("\x1b[2J").next().unwrap();
+    assert!(
+        pending.contains("Refreshing") && pending.contains(timestamp),
+        "{pending}"
+    );
+    watch.until("$5.00");
+    watch.quit(b"q");
+}
+
+#[test]
+fn explorer_and_table_share_selection_sort_and_model_preference() {
+    let mut watch = Watch::start(SESSIONS, &["--by-model", "-p"]);
+    let explorer = watch.until("$5.00");
+    assert!(explorer.contains("Explorer") && !explorer.contains("SHARE"));
+    watch.key(b"\x1b[B");
+    watch.until("$5.00");
+    watch.key(b"s");
+    watch.until("$1.00");
+    watch.key(b"3");
+    let table = watch.until_count("(untitled)", 5);
+    assert!(table.contains("Table") && table.contains("SHARE") && table.contains("MODEL"));
+    watch.key(b"m");
+    watch.until_count("(untitled)", 5);
+    watch.key(b"1");
+    let list = watch.until("$1.00");
+    assert!(list.contains("TOTAL ↓"));
+    for frame in [table, list] {
+        assert!(
+            frame
+                .lines()
+                .any(|line| line.starts_with("> ") && line.contains("$2.00"))
+        );
+    }
+    watch.key(b"m3");
+    let back = watch.until_count("(untitled)", 5);
+    assert!(back.contains("MODEL off") && back.contains("SHARE"));
+    watch.quit(b"q");
+}
+
 const REPORT: &str = r#"[ "$1" = session ] || exit 9
 printf '[{"agent":"codex","period":"kept","totalCost":2,"modelBreakdowns":[{"modelName":"model-a","cost":2}]}]'"#;
 
 #[test]
 fn watch_marks_only_the_active_sort_column() {
     for args in [&[][..], &["-p"], &["--by-model"], &["--by-model", "-p"]] {
-        let mut watch = Watch::start(&format!("echo run >> \"$HOME/runs\"\n{REPORT}"), args);
+        let mut watch = Watch::table(&format!("echo run >> \"$HOME/runs\"\n{REPORT}"), args);
         for (step, active) in ["UPDATED", "TOTAL", "UPDATED"].into_iter().enumerate() {
             if step > 0 {
                 watch.key(b"s");
@@ -183,7 +253,7 @@ fn watch_marks_only_the_active_sort_column() {
 fn watch_model_pipes_align_across_toggles() {
     let report = r#"printf '[{"agent":"codex","period":"one","totalCost":2,"modelBreakdowns":[{"modelName":"solo","cost":2}]},{"agent":"codex","period":"two","totalCost":5,"modelBreakdowns":[{"modelName":"long-model","cost":4},{"modelName":"short","cost":1}]}]'"#;
     for args in [&["--by-model"][..], &["--by-model", "-p"]] {
-        let mut watch = Watch::start(report, args);
+        let mut watch = Watch::table(report, args);
         let initial = watch.until_count("(untitled)", 2);
         watch.key(b"m");
         let collapsed = watch.until_count("(untitled)", 2);
@@ -231,7 +301,7 @@ fn watch_model_pipes_align_across_toggles() {
         )
         .unwrap();
         watch.key(b"m");
-        watch.until("MODEL off");
+        watch.until_count("$2.00", 2);
         watch.key(b"m");
         let narrow = watch.until("$4.00");
         let expected: String = header(&expanded).chars().take(usize::from(width)).collect();
@@ -242,8 +312,8 @@ fn watch_model_pipes_align_across_toggles() {
 
 #[test]
 fn toggle_uses_cached_unified_codex_rows() {
-    let mut watch = Watch::start(&format!("echo run >> \"$HOME/runs\"\n{REPORT}"), &[]);
-    watch.until("$2.00");
+    let mut watch = Watch::table(&format!("echo run >> \"$HOME/runs\"\n{REPORT}"), &[]);
+    watch.until("(untitled)");
     watch.key(b"m");
     watch.until("model-a");
     assert_eq!(
@@ -255,7 +325,7 @@ fn toggle_uses_cached_unified_codex_rows() {
 
 #[test]
 fn failed_refresh_keeps_table_and_ctrl_c_restores_terminal() {
-    let mut watch = Watch::start(
+    let mut watch = Watch::table(
         &format!(
             r#"if [ -f "$HOME/once" ]; then echo failed >&2; exit 1; fi
 touch "$HOME/once"
@@ -313,8 +383,8 @@ while [ -e "$HOME/pid" ]; do :; done"#;
         assert!(std::time::Instant::now() < deadline);
         std::thread::yield_now();
     };
-    watch.key(b"rm");
-    watch.until("MODEL");
+    watch.key(b"r3m");
+    watch.until("MODEL on");
     assert_eq!(fs::read_to_string(path).unwrap(), pid);
     watch.quit(b"q");
     assert!(
@@ -462,8 +532,8 @@ else
 touch "$HOME/once"
 printf '[{"agent":"codex","period":"abcdefgh-c","totalCost":1},{"agent":"codex","period":"abcdefgh-b","totalCost":1},{"agent":"codex","period":"abcdefgh-a","totalCost":3}]'
 fi"#;
-    let mut watch = Watch::start(script, &[]);
-    watch.until("$3.00");
+    let mut watch = Watch::table(script, &[]);
+    watch.until_count("(untitled)", 3);
     watch.select(b"\x1b[B", "$1.00");
     let sorted = watch.select(b"s", "$1.00");
     assert!(sorted.find("$1.00").unwrap() < sorted.find("> codex").unwrap());
@@ -486,8 +556,8 @@ else
 touch "$HOME/once"
 printf '[{"agent":"claude","period":"shared","totalCost":1},{"agent":"codex","period":"shared","totalCost":2}]'
 fi"#;
-    let mut watch = Watch::start(script, &["-a", "all"]);
-    watch.until("$2.00");
+    let mut watch = Watch::table(script, &["-a", "all"]);
+    watch.until_count("(untitled)", 2);
     watch.select(b"\x1b[B", "$2.00");
     assert!(watch.select(b"s", "$2.00").contains("> codex"));
     watch.key(b"r");
@@ -500,7 +570,7 @@ fi"#;
 #[test]
 fn down_shows_the_whole_selected_group_when_it_fits() {
     let script = r#"printf '[{"agent":"codex","period":"b","totalCost":1},{"agent":"codex","period":"a","totalCost":5,"modelBreakdowns":[{"modelName":"first","cost":3},{"modelName":"last","cost":2}]}]'"#;
-    let mut watch = Watch::start(script, &["--by-model"]);
+    let mut watch = Watch::table(script, &["--by-model"]);
     watch.until("last");
     termios::tcsetwinsize(
         &watch.slave,
@@ -521,7 +591,7 @@ fn down_shows_the_whole_selected_group_when_it_fits() {
 #[test]
 fn page_down_enters_a_large_middle_group() {
     let script = r#"printf '[{"agent":"codex","period":"c","totalCost":1},{"agent":"codex","period":"b","totalCost":6,"modelBreakdowns":[{"modelName":"one","cost":2},{"modelName":"two","cost":1.5},{"modelName":"three","cost":1.25},{"modelName":"four","cost":0.75},{"modelName":"five","cost":0.4},{"modelName":"six","cost":0.1}]},{"agent":"codex","period":"a","totalCost":2}]'"#;
-    let mut watch = Watch::start(script, &["--by-model"]);
+    let mut watch = Watch::table(script, &["--by-model"]);
     watch.until("six");
     termios::tcsetwinsize(
         &watch.slave,
@@ -548,8 +618,8 @@ fn page_down_enters_a_large_middle_group() {
 #[test]
 fn paging_covers_sessions_before_an_expanded_group() {
     let report = r#"printf '[{"agent":"codex","period":"g","totalCost":1},{"agent":"codex","period":"f","totalCost":2},{"agent":"codex","period":"e","totalCost":3},{"agent":"codex","period":"d","totalCost":4},{"agent":"codex","period":"c","totalCost":5},{"agent":"codex","period":"b","totalCost":6},{"agent":"codex","period":"a","totalCost":7,"modelBreakdowns":[{"modelName":"first","cost":4},{"modelName":"last","cost":3}]}]'"#;
-    let mut watch = Watch::start(report, &[]);
-    watch.until("$7.00");
+    let mut watch = Watch::table(report, &[]);
+    watch.until_count("(untitled)", 7);
     termios::tcsetwinsize(
         &watch.slave,
         termios::Winsize {
@@ -585,8 +655,8 @@ fn paging_covers_sessions_before_an_expanded_group() {
 #[test]
 fn paging_back_visits_sessions_between_two_full_pages() {
     let report = r#"printf '[{"agent":"codex","period":"d","totalCost":5,"modelBreakdowns":[{"modelName":"first","cost":3},{"modelName":"second","cost":2}]},{"agent":"codex","period":"c","totalCost":1},{"agent":"codex","period":"b","totalCost":2},{"agent":"codex","period":"a","totalCost":7,"modelBreakdowns":[{"modelName":"third","cost":4},{"modelName":"last","cost":3}]}]'"#;
-    let mut watch = Watch::start(report, &[]);
-    watch.until("$7.00");
+    let mut watch = Watch::table(report, &[]);
+    watch.until_count("(untitled)", 4);
     termios::tcsetwinsize(
         &watch.slave,
         termios::Winsize {
@@ -616,7 +686,7 @@ fn paging_back_visits_sessions_between_two_full_pages() {
 #[test]
 fn pages_reach_models_beyond_the_viewport() {
     let script = r#"printf '[{"agent":"codex","period":"a","totalCost":6,"modelBreakdowns":[{"modelName":"first","cost":3},{"modelName":"second","cost":2},{"modelName":"last","cost":1}]}]'"#;
-    let mut watch = Watch::start(script, &[]);
+    let mut watch = Watch::table(script, &[]);
     assert!(watch.until("$6.00").contains("1 of 1 all"));
     termios::tcsetwinsize(
         &watch.slave,
