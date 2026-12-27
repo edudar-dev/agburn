@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- CLI: interactive `--watch` opens in Explorer. Press `3` for Table and `1` to return.
+
 - CLI: interactive `--watch` shows the visible line range and scroll boundaries.
 
 - CLI: interactive `--watch` marks the active sort column with a down arrow.

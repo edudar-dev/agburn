@@ -1,7 +1,7 @@
 use super::{CliOptions, INTERRUPTED, PricingError, collect_rows};
 use agburn::{
     aggregate::{Row, sort_by_updated},
-    render::{WatchOrder, watch_models, watch_sessions},
+    render::{WatchOrder, clip, watch_explorer, watch_models, watch_sessions},
 };
 use chrono::{DateTime, Local};
 use crossterm::{
@@ -61,7 +61,14 @@ impl Refresh {
     }
 }
 
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum Screen {
+    Explorer,
+    Table,
+}
+
 struct View {
+    screen: Screen,
     rows: Vec<Row>,
     by_model: bool,
     order: WatchOrder,
@@ -218,7 +225,17 @@ impl View {
                 self.move_cursor(key.code);
                 Action::Redraw
             }
-            KeyCode::Char('m') => {
+            KeyCode::Char('1' | '3') => {
+                self.screen = if key.code == KeyCode::Char('1') {
+                    Screen::Explorer
+                } else {
+                    Screen::Table
+                };
+                self.skipped_models = 0;
+                self.top = 0;
+                Action::Redraw
+            }
+            KeyCode::Char('m') if self.screen == Screen::Table => {
                 self.by_model = !self.by_model;
                 self.skipped_models = 0;
                 Action::Redraw
@@ -251,7 +268,8 @@ impl View {
         let notice = (!message.is_empty()).then_some(message.as_str());
         let available = height.saturating_sub(STATUS_LINES + usize::from(notice.is_some()));
         // On short terminals give the separator's line to the selected session.
-        let headers = if available <= HEADER_LINES + usize::from(self.by_model) {
+        let expanded = self.screen == Screen::Table && self.by_model;
+        let headers = if available <= HEADER_LINES + usize::from(expanded) {
             1
         } else {
             HEADER_LINES
@@ -271,7 +289,16 @@ impl View {
             "MODEL off"
         };
         let (table, starts) = match self.refreshed {
-            Some(last) if self.by_model => {
+            Some(last) if self.screen == Screen::Explorer => (
+                watch_explorer(
+                    &self.rows,
+                    *last.offset(),
+                    self.order,
+                    width.saturating_sub(2),
+                ),
+                (0..self.rows.len()).collect(),
+            ),
+            Some(last) if expanded => {
                 watch_models(&self.rows, opts.show_pct, Some(*last.offset()), self.order)
             }
             Some(last) => (
@@ -303,9 +330,30 @@ impl View {
             self.top = cursor;
         }
         let position = self.position();
-        let status = format!(
-            "{status}{position} | m {models} | s sort | ↑↓ PgUp/Dn | r refresh | q/Ctrl+C quit"
+        let (view, model) = match self.screen {
+            Screen::Explorer => ("Explorer", String::new()),
+            Screen::Table => ("Table", format!(" | m {models}")),
+        };
+        let mut banner = format!(
+            "{status} | {view}{position}{model} | 1 Explorer | 3 Table | s sort | ↑↓ PgUp/Dn | r refresh | q/Ctrl+C quit"
         );
+        if banner.width() > width {
+            let status = match (indicator, self.refreshed) {
+                (Some(cell), _) => format!("{REFRESH_LABEL}{cell}"),
+                (None, Some(last)) => last.format("%H:%M:%S").to_string(),
+                (None, None) => status.clone(),
+            };
+            let model = if self.screen == Screen::Table {
+                " m"
+            } else {
+                ""
+            };
+            banner =
+                format!("{status} {view}{position} | 1 Explorer 3 Table{model} s ↑↓ Pg r q quit");
+            if banner.width() > width {
+                banner = format!("{status} {view}{position} | 1/3{model} s ↑↓ r q quit");
+            }
+        }
         let body = lines
             .enumerate()
             .skip(self.top)
@@ -314,7 +362,7 @@ impl View {
                 let marker = if Some(index) == selected { "> " } else { "  " };
                 format!("{marker}{line}")
             });
-        std::iter::once(status.as_str())
+        std::iter::once(banner.as_str())
             .chain(notice)
             .map(str::to_owned)
             .chain(header.into_iter().take(headers).map(|line| {
@@ -348,26 +396,6 @@ fn draw_indicator(cell: char) -> io::Result<()> {
         execute!(io::stdout(), MoveTo(column, 0), Print(cell))?;
     }
     Ok(())
-}
-
-/// Stop at a character boundary before the terminal would wrap.
-fn clip(line: &str, columns: usize) -> &str {
-    if line.is_ascii() {
-        return &line[..line.len().min(columns)];
-    }
-    if line.width() <= columns {
-        return line;
-    }
-    // A variation selector can change the width of the preceding character.
-    let mut end = 0;
-    for (index, ch) in line.char_indices() {
-        let next = index + ch.len_utf8();
-        if line[..next].width() > columns {
-            break;
-        }
-        end = next;
-    }
-    &line[..end]
 }
 
 pub(super) fn run(opts: CliOptions) -> io::Result<()> {
@@ -422,6 +450,7 @@ impl Collection {
 
 fn watch(opts: CliOptions) -> io::Result<()> {
     let mut view = View {
+        screen: Screen::Explorer,
         rows: Vec::new(),
         by_model: opts.by_model,
         order: WatchOrder::Updated,
