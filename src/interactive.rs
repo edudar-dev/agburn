@@ -20,7 +20,7 @@ use std::{
     time::{Duration, Instant},
 };
 
-use unicode_width::UnicodeWidthChar;
+use unicode_width::UnicodeWidthStr;
 
 const HEADER_LINES: usize = 2;
 const STATUS_LINES: usize = 1;
@@ -184,15 +184,23 @@ impl View {
 }
 
 /// Stop at a character boundary before the terminal would wrap.
-fn clip(line: &str, mut columns: usize) -> &str {
-    for (index, ch) in line.char_indices() {
-        let width = ch.width().unwrap_or(0);
-        if width > columns {
-            return &line[..index];
-        }
-        columns -= width;
+fn clip(line: &str, columns: usize) -> &str {
+    if line.is_ascii() {
+        return &line[..line.len().min(columns)];
     }
-    line
+    if line.width() <= columns {
+        return line;
+    }
+    // A variation selector can change the width of the preceding character.
+    let mut end = 0;
+    for (index, ch) in line.char_indices() {
+        let next = index + ch.len_utf8();
+        if line[..next].width() > columns {
+            break;
+        }
+        end = next;
+    }
+    &line[..end]
 }
 
 pub(super) fn run(opts: CliOptions, launched: DateTime<Local>) -> io::Result<()> {
@@ -345,6 +353,12 @@ fn clipping_counts_wide_characters_and_preserves_combining_marks() {
     let width = 3;
     assert_eq!(clip("e\u{301}界x", width), "e\u{301}界");
     assert_eq!(clip("界", 1), "");
+}
+
+#[test]
+fn clipping_counts_emoji_presentation_at_the_boundary() {
+    let emoji_columns = 2;
+    assert_eq!(clip("❤️x", emoji_columns), "❤️");
 }
 
 #[test]
