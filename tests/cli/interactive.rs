@@ -392,6 +392,27 @@ fi"#;
 }
 
 #[test]
+fn down_shows_the_whole_selected_group_when_it_fits() {
+    let script = r#"printf '[{"agent":"codex","period":"b","totalCost":1},{"agent":"codex","period":"a","totalCost":5,"modelBreakdowns":[{"modelName":"first","cost":3},{"modelName":"last","cost":2}]}]'"#;
+    let mut watch = Watch::start(script, &["--by-model"]);
+    watch.until("last");
+    termios::tcsetwinsize(
+        &watch.slave,
+        termios::Winsize {
+            ws_row: 6,
+            ws_col: 110,
+            ws_xpixel: 0,
+            ws_ypixel: 0,
+        },
+    )
+    .unwrap();
+    watch.key(b"\x1b[B");
+    let frame = watch.until("last");
+    assert!(frame.contains("> codex") && frame.contains("first"));
+    watch.quit(b"q");
+}
+
+#[test]
 fn pages_reach_models_beyond_the_viewport() {
     let script = r#"printf '[{"agent":"codex","period":"a","totalCost":6,"modelBreakdowns":[{"modelName":"first","cost":3},{"modelName":"second","cost":2},{"modelName":"last","cost":1}]}]'"#;
     let mut watch = Watch::start(script, &[]);

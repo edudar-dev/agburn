@@ -242,7 +242,7 @@ impl View {
         self.top = self
             .top
             .min(self.body_len.saturating_sub(self.page))
-            .clamp((cursor + 1).saturating_sub(self.page.max(1)), cursor);
+            .clamp(end.saturating_sub(self.page).min(cursor), cursor);
         if self.skipped_models > 0 {
             self.top = cursor;
         }
