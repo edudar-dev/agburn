@@ -1,6 +1,6 @@
-use super::{CliOptions, INTERRUPTED, PricingError, collect_rows};
+use super::{CliOptions, INTERRUPTED, PricingError, collect_sessions};
 use agburn::{
-    aggregate::{Row, sort_by_updated},
+    aggregate::{Children, Row, WatchReport, sort_by_updated, watch_report},
     render::{render_pretty, watch_model_table},
 };
 use chrono::{DateTime, Local};
@@ -30,8 +30,8 @@ const FRAME_INTERVAL: Duration = Duration::from_millis(150);
 const REFRESH_LABEL: &str = "Refreshing ";
 const FRAMES: [char; 4] = ['|', '/', '-', '\\'];
 
-type Report = Result<(Vec<Row>, Vec<String>), PricingError>;
-type DisplayReport = Result<(Vec<Row>, Vec<String>), String>;
+type Report = Result<(WatchReport, Vec<String>), PricingError>;
+type DisplayReport = Result<(WatchReport, Vec<String>), String>;
 
 struct Refresh {
     cancelled: Arc<AtomicBool>,
@@ -44,8 +44,16 @@ impl Refresh {
         opts.by_model = true;
         let cancelled = Arc::new(AtomicBool::new(false));
         let request = cancelled.clone();
-        let worker =
-            thread::Builder::new().spawn(move || collect_rows(&opts, now, Some(&request)))?;
+        let worker = thread::Builder::new().spawn(move || {
+            let collected = collect_sessions(&opts, now, Some(&request))?;
+            let report = watch_report(
+                &collected.sessions,
+                &collected.metadata,
+                collected.cutoff,
+                collected.limit,
+            )?;
+            Ok((report, collected.warnings))
+        })?;
         Ok(Self { cancelled, worker })
     }
 
@@ -63,6 +71,7 @@ impl Refresh {
 
 struct View {
     rows: Vec<Row>,
+    children: Children,
     by_model: bool,
     by_cost: bool,
     top: usize,
@@ -195,8 +204,9 @@ impl View {
 
     fn update(&mut self, report: DisplayReport, now: DateTime<Local>) {
         match report {
-            Ok((rows, warnings)) => {
-                self.replace(rows);
+            Ok((report, warnings)) => {
+                self.replace(report.rows);
+                self.children = report.children;
                 self.refreshed = Some(now);
                 self.message = warnings.join(" | ");
             }
@@ -388,6 +398,7 @@ impl Collection {
 fn watch(opts: CliOptions) -> io::Result<()> {
     let mut view = View {
         rows: Vec::new(),
+        children: Children::new(),
         by_model: opts.by_model,
         by_cost: false,
         top: 0,
@@ -537,7 +548,7 @@ fn pending_refresh_animates_until_completion_without_queueing_another_run() {
             cancelled: Arc::new(AtomicBool::new(false)),
             worker: thread::spawn(move || {
                 receive.recv().unwrap();
-                Ok((Vec::new(), Vec::new()))
+                Ok((WatchReport::default(), Vec::new()))
             }),
         },
         now,
