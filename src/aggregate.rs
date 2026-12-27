@@ -24,6 +24,58 @@ pub struct Row {
 }
 
 impl Row {
+    fn new(key: SessionKey, metadata: &Metadata) -> Self {
+        Self {
+            title: metadata
+                .get(&key)
+                .and_then(|record| record.title.clone())
+                .unwrap_or_else(|| "(untitled)".into()),
+            key,
+            main_cost: 0.0,
+            child_cost: 0.0,
+            kids: 0,
+            input_tokens: 0,
+            cache_tokens: 0,
+            output_tokens: 0,
+            started: None,
+            updated: None,
+            share_pct: 0.0,
+            models: Vec::new(),
+        }
+    }
+
+    fn add_record(&mut self, session: &PricedSession, metadata: &Metadata) -> Result<(), String> {
+        self.input_tokens = add_tokens(self.input_tokens, session.input_tokens, "input")?;
+        self.cache_tokens = add_tokens(self.cache_tokens, session.cache_tokens, "cache")?;
+        self.output_tokens = add_tokens(self.output_tokens, session.output_tokens, "output")?;
+        for usage in &session.models {
+            add_usage(&mut self.models, usage)?;
+        }
+
+        let session_meta = metadata.get(&session.key);
+        let start = earliest(session.started, session_meta.and_then(|r| r.started));
+        let end = latest(
+            latest(session.updated, session_meta.and_then(|r| r.updated)),
+            start,
+        );
+        self.started = earliest(self.started, start);
+        self.updated = latest(self.updated, end);
+        Ok(())
+    }
+
+    fn finish_models(&mut self) -> Result<(), String> {
+        if let Some(remainder) = unattributed_usage(self) {
+            add_usage(&mut self.models, &remainder)?;
+        }
+        self.models.sort_by(|left, right| {
+            right
+                .cost
+                .total_cmp(&left.cost)
+                .then_with(|| left.model.cmp(&right.model))
+        });
+        Ok(())
+    }
+
     pub fn main_cost(&self) -> f64 {
         self.main_cost
     }
@@ -110,6 +162,45 @@ fn round_tenths(value: f64) -> f64 {
     (value * 10.0).round() / 10.0
 }
 
+/// Root key to contributing session keys. Each child row holds only its own usage
+/// in main_cost. The root report's share_pct applies only to the selected roots.
+pub type Children = HashMap<SessionKey, HashMap<SessionKey, Row>>;
+
+/// Selected roots and the individual contributions to each root's child subtotal.
+#[derive(Debug, Default)]
+pub struct WatchReport {
+    pub rows: Vec<Row>,
+    pub children: Children,
+}
+
+/// Apply the window and limit to roots only, keeping each selected root's descendants.
+pub fn watch_report(
+    sessions: &[PricedSession],
+    metadata: &Metadata,
+    cutoff: Option<Timestamp>,
+    limit: Option<usize>,
+) -> Result<WatchReport, String> {
+    let mut children = Children::new();
+    let rows = select(
+        fold(sessions, metadata, Some(&mut children))?,
+        cutoff,
+        limit,
+    );
+    let mut selected = Children::new();
+    for row in &rows {
+        if let Some(mut group) = children.remove(&row.key) {
+            for child in group.values_mut() {
+                child.finish_models()?;
+            }
+            selected.insert(row.key.clone(), group);
+        }
+    }
+    Ok(WatchReport {
+        rows,
+        children: selected,
+    })
+}
+
 /// Fold complete same-agent trees, adding up every priced record of a session: a resumed
 /// session is priced one record per file, each holding only that file's usage. A record
 /// equal to one already counted is skipped.
@@ -118,6 +209,14 @@ fn round_tenths(value: f64) -> f64 {
 /// Merge activity timestamps across each tree and sort by descending `updated` instant
 /// (missing timestamps last), then descending root ID, then Claude, Codex, Antigravity.
 pub fn build_rows(sessions: &[PricedSession], metadata: &Metadata) -> Result<Vec<Row>, String> {
+    fold(sessions, metadata, None)
+}
+
+fn fold(
+    sessions: &[PricedSession],
+    metadata: &Metadata,
+    mut children: Option<&mut Children>,
+) -> Result<Vec<Row>, String> {
     let mut counted: HashMap<&SessionKey, Vec<&PricedSession>> = HashMap::new();
     let mut roots = HashMap::new();
     for session in sessions {
@@ -131,59 +230,32 @@ pub fn build_rows(sessions: &[PricedSession], metadata: &Metadata) -> Result<Vec
             return Err(format!("non-finite cost for {:?}", session.key));
         }
         let root = metadata.root_of(&session.key);
-        let row = roots.entry(root.clone()).or_insert_with(|| Row {
-            title: metadata
-                .get(&root)
-                .and_then(|record| record.title.clone())
-                .unwrap_or_else(|| "(untitled)".into()),
-            key: root,
-            main_cost: 0.0,
-            child_cost: 0.0,
-            kids: 0,
-            input_tokens: 0,
-            cache_tokens: 0,
-            output_tokens: 0,
-            started: None,
-            updated: None,
-            share_pct: 0.0,
-            models: Vec::new(),
-        });
+        let row = roots
+            .entry(root.clone())
+            .or_insert_with(|| Row::new(root, metadata));
         if session.key == row.key {
             row.main_cost = add_cost(row.main_cost, session.cost)?;
         } else {
+            if let Some(groups) = children.as_deref_mut() {
+                let child = groups
+                    .entry(row.key.clone())
+                    .or_default()
+                    .entry(session.key.clone())
+                    .or_insert_with(|| Row::new(session.key.clone(), metadata));
+                child.main_cost = add_cost(child.main_cost, session.cost)?;
+                child.add_record(session, metadata)?;
+            }
             row.child_cost = add_cost(row.child_cost, session.cost)?;
             if is_first_record {
                 row.kids = row.kids.checked_add(1).ok_or("child count exceeds usize")?;
             }
         }
         add_cost(row.main_cost, row.child_cost)?;
-        row.input_tokens = add_tokens(row.input_tokens, session.input_tokens, "input")?;
-        row.cache_tokens = add_tokens(row.cache_tokens, session.cache_tokens, "cache")?;
-        row.output_tokens = add_tokens(row.output_tokens, session.output_tokens, "output")?;
-        for usage in &session.models {
-            add_usage(&mut row.models, usage)?;
-        }
-
-        let session_meta = metadata.get(&session.key);
-        let start = earliest(session.started, session_meta.and_then(|r| r.started));
-        let end = latest(
-            latest(session.updated, session_meta.and_then(|r| r.updated)),
-            start,
-        );
-        row.started = earliest(row.started, start);
-        row.updated = latest(row.updated, end);
+        row.add_record(session, metadata)?;
     }
     let mut rows: Vec<Row> = roots.into_values().collect();
     for row in &mut rows {
-        if let Some(remainder) = unattributed_usage(row) {
-            add_usage(&mut row.models, &remainder)?;
-        }
-        row.models.sort_by(|left, right| {
-            right
-                .cost
-                .total_cmp(&left.cost)
-                .then_with(|| left.model.cmp(&right.model))
-        });
+        row.finish_models()?;
     }
     sort_by_updated(&mut rows);
     Ok(rows)

@@ -1,5 +1,5 @@
 use Agent::{Antigravity, Claude, Codex};
-use agburn::aggregate::{UNATTRIBUTED_MODEL, build_rows, select};
+use agburn::aggregate::{UNATTRIBUTED_MODEL, build_rows, select, watch_report};
 use agburn::metadata::{Agent, Metadata, SessionKey, SessionMetadata};
 use agburn::pricing::session::{ModelUsage, PricedSession};
 use agburn::timestamps::parse_timestamp;
@@ -31,6 +31,97 @@ fn link(metadata: &mut Metadata, child: &SessionKey, parent: &str) {
             parent_id: Some(parent.into()),
             ..SessionMetadata::default()
         },
+    );
+}
+
+#[test]
+fn watch_children_reconcile_without_inheriting_descendant_usage() {
+    let mut metadata = Metadata::default();
+    let child = key(Claude, "child");
+    let leaf = key(Claude, "leaf");
+    let started = parse_timestamp("2026-11-30T09:00:00Z");
+    let updated = parse_timestamp("2026-11-30T10:00:00Z");
+    metadata.record(
+        child.clone(),
+        SessionMetadata {
+            title: Some("Worker".into()),
+            started,
+            parent_id: Some("missing".into()),
+            ..SessionMetadata::default()
+        },
+    );
+    link(&mut metadata, &leaf, "child");
+    let mut first = priced(Claude, "child", 1.0);
+    first.models.push(usage("model", first.cost));
+    let mut resumed = priced(Claude, "child", 2.0);
+    resumed.updated = updated;
+    resumed.models.push(usage("model", resumed.cost));
+    let mut free = priced(Claude, "leaf", 0.0);
+    free.models.push(ModelUsage {
+        is_unpriced: true,
+        ..usage("unknown", 0.0)
+    });
+    let sessions = [first.clone(), free, resumed, first];
+    let report = watch_report(&sessions, &metadata, updated, Some(1)).unwrap();
+    let ordinary = select(build_rows(&sessions, &metadata).unwrap(), updated, Some(1));
+    assert_eq!(report.rows, ordinary);
+    assert_eq!(report.rows.len(), 1);
+    let root = &report.rows[0];
+    assert_eq!(root.key, key(Claude, "missing"));
+    let children = &report.children[&root.key];
+    assert_eq!(children.len(), root.kids);
+    assert_eq!(
+        children.values().map(|row| row.total_cost()).sum::<f64>(),
+        root.child_cost()
+    );
+    let worker = &children[&child];
+    assert_eq!(worker.title, "Worker");
+    assert_eq!((worker.started, worker.updated), (started, updated));
+    assert_eq!(worker.kids, 0);
+    assert_eq!(worker.total_cost(), 3.0);
+    assert_eq!(
+        (
+            worker.input_tokens,
+            worker.cache_tokens,
+            worker.output_tokens
+        ),
+        (20, 40, 6)
+    );
+    assert_eq!(
+        worker.models(),
+        &[ModelUsage {
+            input_tokens: 20,
+            cache_tokens: 40,
+            output_tokens: 6,
+            ..usage("model", 3.0)
+        }]
+    );
+    assert_eq!(children[&leaf].title, "(untitled)");
+    assert_eq!(children[&leaf].updated, None);
+    assert_eq!(children[&leaf].total_cost(), 0.0);
+    assert_eq!(children[&leaf].models()[0].known_cost(), None);
+}
+
+#[test]
+fn watch_children_follow_selected_agent_qualified_roots() {
+    let mut metadata = Metadata::default();
+    for agent in [Claude, Codex] {
+        link(&mut metadata, &key(agent, "child"), "root");
+    }
+    let mut free = priced(Claude, "child", 0.0);
+    free.models.push(usage("free", 0.0));
+    let sessions = [free, priced(Codex, "child", 2.0)];
+    let report = watch_report(&sessions, &metadata, None, Some(1)).unwrap();
+    assert_eq!(report.children.len(), 1);
+    let root = &report.rows[0];
+    assert_eq!(root.key, key(Claude, "root"));
+    assert_eq!(root.child_cost(), 0.0);
+    let children = &report.children[&root.key];
+    assert_eq!(children.len(), root.kids);
+    assert_eq!(children[&key(Claude, "child")].total_cost(), 0.0);
+    assert_eq!(
+        children[&key(Claude, "child")].models()[0].known_cost(),
+        Some(0.0)
     );
 }
 
