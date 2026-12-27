@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- CLI: interactive `--watch` shows the visible line range and scroll boundaries.
+
 - CLI: interactive `--watch` marks the active sort column with a down arrow.
 
 - CLI: interactive `--watch` keeps the selected session visible across redraws and refreshes.

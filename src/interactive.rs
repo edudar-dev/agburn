@@ -83,6 +83,37 @@ enum Action {
 }
 
 impl View {
+    /// Describe the visible body lines, including a pinned session above skipped models.
+    fn position(&self) -> String {
+        let total = self.body_len;
+        if self.rows.is_empty() || self.page == 0 {
+            return String::new();
+        }
+        let first = self.top + 1;
+        let skipped = if self.page > 1 {
+            self.skipped_models
+        } else {
+            0
+        };
+        let last = (self.top + self.page + skipped).min(total);
+        let (mut visible, start) = if skipped > 0 {
+            let model = first + skipped + 1;
+            (format!("{first} + {model}"), model)
+        } else {
+            (first.to_string(), first)
+        };
+        if last > start {
+            visible.push_str(&format!("–{last}"));
+        }
+        let boundary = match (first == 1 && skipped == 0, last == total) {
+            (true, true) => " all",
+            (true, false) => " top",
+            (false, true) => " end",
+            (false, false) => "",
+        };
+        format!(" | {visible} of {total}{boundary}")
+    }
+
     /// Keep the full key across reorderings, falling back to the old list position.
     fn replace(&mut self, mut rows: Vec<Row>) {
         if self.order == WatchOrder::Total {
@@ -251,8 +282,6 @@ impl View {
             None => (String::new(), Vec::new()),
         };
         self.starts = starts;
-        let status =
-            format!("{status} | m {models} | s sort | ↑↓ PgUp/Dn | r refresh | q/Ctrl+C quit");
         let mut lines = table.lines();
         let header = lines.by_ref().take(HEADER_LINES).collect::<Vec<_>>();
         self.body_len = lines.clone().count();
@@ -273,6 +302,10 @@ impl View {
         if self.skipped_models > 0 {
             self.top = cursor;
         }
+        let position = self.position();
+        let status = format!(
+            "{status}{position} | m {models} | s sort | ↑↓ PgUp/Dn | r refresh | q/Ctrl+C quit"
+        );
         let body = lines
             .enumerate()
             .skip(self.top)
