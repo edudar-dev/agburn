@@ -1,7 +1,7 @@
 use super::{CliOptions, INTERRUPTED, PricingError, collect_rows};
 use agburn::{
     aggregate::{Row, sort_by_updated},
-    render::{model_table, render_pretty},
+    render::{render_pretty, watch_model_table},
 };
 use chrono::{DateTime, Local};
 use crossterm::{
@@ -220,7 +220,7 @@ impl View {
         };
         let (table, starts) = match self.refreshed {
             Some(last) if self.by_model => {
-                model_table(&self.rows, opts.show_pct, Some(*last.offset()))
+                watch_model_table(&self.rows, opts.show_pct, Some(*last.offset()))
             }
             Some(last) => (
                 render_pretty(&self.rows, opts.show_pct, Some(*last.offset())),

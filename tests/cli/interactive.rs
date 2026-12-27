@@ -140,6 +140,71 @@ const REPORT: &str = r#"[ "$1" = session ] || exit 9
 printf '[{"agent":"codex","period":"kept","totalCost":2,"modelBreakdowns":[{"modelName":"model-a","cost":2}]}]'"#;
 
 #[test]
+fn watch_model_pipes_align_across_toggles() {
+    let report = r#"printf '[{"agent":"codex","period":"one","totalCost":2,"modelBreakdowns":[{"modelName":"solo","cost":2}]},{"agent":"codex","period":"two","totalCost":5,"modelBreakdowns":[{"modelName":"long-model","cost":4},{"modelName":"short","cost":1}]}]'"#;
+    for args in [&["--by-model"][..], &["--by-model", "-p"]] {
+        let mut watch = Watch::start(report, args);
+        let initial = watch.until_count("(untitled)", 2);
+        watch.key(b"m");
+        let collapsed = watch.until_count("(untitled)", 2);
+        watch.key(b"m");
+        let expanded = watch.until_count("(untitled)", 2);
+        let header = |frame: &str| {
+            frame
+                .lines()
+                .rfind(|line| line.trim_start().starts_with("AGENT"))
+                .unwrap()
+                .to_owned()
+        };
+        let plain = header(&collapsed);
+        assert!(!plain.contains("MODEL"));
+        assert!(plain.contains(" | "));
+        assert!(!collapsed.contains("solo"));
+        for frame in [&initial, &expanded] {
+            let header = header(frame);
+            assert_eq!(header.contains("SHARE"), args.contains(&"-p"));
+            assert!(header.contains(" | MODEL"));
+            let model = header.find("MODEL").unwrap();
+            let total_end = header.find("TOTAL").unwrap() + "TOTAL".len();
+            let pipes = |line: &str| {
+                line.match_indices(" | ")
+                    .map(|(index, _)| index)
+                    .collect::<Vec<_>>()
+            };
+            assert_eq!(pipes(&header).len(), pipes(&plain).len() + 1);
+            for (name, cost) in [
+                ("solo", "$2.00"),
+                ("2 models", "$5.00"),
+                ("  long-model", "$4.00"),
+                ("  short", "$1.00"),
+            ] {
+                let row = frame.lines().find(|line| line.contains(name)).unwrap();
+                assert_eq!(pipes(row), pipes(&header));
+                assert!(row[model..].starts_with(name));
+                assert!(row[..total_end].ends_with(cost));
+            }
+        }
+        let width = 90;
+        termios::tcsetwinsize(
+            &watch.slave,
+            termios::Winsize {
+                ws_row: 24,
+                ws_col: width,
+                ws_xpixel: 0,
+                ws_ypixel: 0,
+            },
+        )
+        .unwrap();
+        watch.key(b"m");
+        watch.until("MODEL off");
+        watch.key(b"m");
+        let narrow = watch.until("$4.00");
+        assert_eq!(header(&narrow), header(&expanded)[..usize::from(width)]);
+        watch.quit(b"q");
+    }
+}
+
+#[test]
 fn toggle_uses_cached_unified_codex_rows() {
     let mut watch = Watch::start(&format!("echo run >> \"$HOME/runs\"\n{REPORT}"), &[]);
     watch.until("$2.00");

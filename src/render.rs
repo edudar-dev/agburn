@@ -307,14 +307,34 @@ pub fn render_pretty_by_model(
     show_pct: bool,
     display_offset: Option<FixedOffset>,
 ) -> String {
-    model_table(rows, show_pct, display_offset).0
+    render_models(rows, show_pct, display_offset, "  ").0
 }
 
-/// Return the model table and each session's starting line relative to the body.
-pub fn model_table(
+/// Keep watch's column dividers when displaying model breakdowns.
+pub fn render_watch_by_model(
     rows: &[Row],
     show_pct: bool,
     display_offset: Option<FixedOffset>,
+) -> String {
+    watch_model_table(rows, show_pct, display_offset).0
+}
+
+/// Return the watch table and each session's starting line relative to the body.
+pub fn watch_model_table(
+    rows: &[Row],
+    show_pct: bool,
+    display_offset: Option<FixedOffset>,
+) -> (String, Vec<usize>) {
+    render_models(rows, show_pct, display_offset, PIPE_SEPARATOR)
+}
+
+const PIPE_SEPARATOR: &str = " | ";
+
+fn render_models(
+    rows: &[Row],
+    show_pct: bool,
+    display_offset: Option<FixedOffset>,
+    separator: &'static str,
 ) -> (String, Vec<usize>) {
     let mut lines = Vec::new();
     let mut starts = Vec::with_capacity(rows.len());
@@ -340,7 +360,7 @@ pub fn model_table(
         }
         lines.push(session);
     }
-    let mut table = PrettyTable::new(show_pct);
+    let mut table = PrettyTable::new(show_pct, separator);
     for line in &lines {
         for (width, cell) in table.widths[..TITLE_COLUMN].iter_mut().zip(line) {
             if *width > 0 {
@@ -357,9 +377,8 @@ pub fn model_table(
 
 /// Render aggregated rows as a human-readable table with sanitized titles.
 pub fn render_pretty(rows: &[Row], show_pct: bool, display_offset: Option<FixedOffset>) -> String {
-    let mut table = PrettyTable::new(show_pct);
+    let mut table = PrettyTable::new(show_pct, PIPE_SEPARATOR);
     table.widths[MODEL_COLUMN] = 0;
-    table.separator = " | ";
     let mut out = table.start(rows.is_empty());
     for row in rows {
         table.write(&mut out, &session_cells(row, display_offset));
@@ -392,15 +411,12 @@ struct PrettyTable {
 }
 
 impl PrettyTable {
-    fn new(show_pct: bool) -> Self {
+    fn new(show_pct: bool, separator: &'static str) -> Self {
         let mut widths = PRETTY_HEADER.map(str::len);
         if !show_pct {
             widths[SHARE_COLUMN] = 0;
         }
-        Self {
-            widths,
-            separator: "  ",
-        }
+        Self { widths, separator }
     }
 
     fn start(&self, is_empty: bool) -> String {
