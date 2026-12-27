@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- Providers: scan Claude session files in parallel to shorten report startup, including
+  the first table in interactive `--watch`.
+
 - CLI: interactive pretty `--watch` supports model toggles, scrolling, sorting, refresh
   and quit keys.
 

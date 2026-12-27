@@ -151,6 +151,27 @@ fn collects_root_subagent_spans_and_title_precedence() {
 }
 
 #[test]
+fn duplicate_session_files_merge_spans_and_keep_last_discovered_title() {
+    let home = TempHome::new("claude_duplicate");
+    write_file(
+        &home.path().join(".claude/projects/proj/shared.jsonl"),
+        br#"{"type":"custom-title","title":"First","timestamp":"2026-11-30T11:00:00Z"}"#,
+    );
+    write_file(
+        &home
+            .path()
+            .join(".config/claude/projects/proj/shared.jsonl"),
+        br#"{"type":"custom-title","title":"Second","timestamp":"2026-11-30T10:00:00Z"}"#,
+    );
+    let mut meta = Metadata::default();
+    assert!(collect_claude(home.path(), None, &mut meta).is_empty());
+    let record = meta.get(&claude_key("shared")).unwrap();
+    assert_eq!(record.title.as_deref(), Some("Second"));
+    assert_eq!(record.started, parse_timestamp("2026-11-30T10:00:00Z"));
+    assert_eq!(record.updated, parse_timestamp("2026-11-30T11:00:00Z"));
+}
+
+#[test]
 fn collects_legacy_config_claude_root() {
     let home = TempHome::new("claude_legacy");
     let legacy = home.path().join(".config/claude/projects/legacy-proj");
