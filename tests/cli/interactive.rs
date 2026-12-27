@@ -54,6 +54,10 @@ fn terminal_pair() -> (File, File) {
 
 impl Watch {
     fn start(script: &str, args: &[&str]) -> Self {
+        Self::terminal(script, args, "1", "0;15")
+    }
+
+    fn terminal(script: &str, args: &[&str], no_color: &str, colors: &str) -> Self {
         let home = TempDir::new("interactive");
         let pricing = home.0.join("pricing");
         write_exec(&pricing, script);
@@ -69,6 +73,10 @@ impl Watch {
             });
         }
         let child = command
+            .env("NO_COLOR", no_color)
+            .env("COLORTERM", "truecolor")
+            .env("COLORFGBG", colors)
+            .env("TERM", "xterm-256color")
             .args(["--watch", "-a", "codex"])
             .args(args)
             .stdin(slave.try_clone().unwrap())
@@ -166,12 +174,34 @@ impl Drop for Watch {
 }
 
 #[test]
+fn watch_uses_terminal_theme_and_resets_before_leaving() {
+    for (colors, surface) in [("0;15", "255;255;255"), ("15;0", "27;20;18")] {
+        let mut watch = Watch::terminal(REPORT, &[], "", colors);
+        let frame = watch.until("Cache hit");
+        let banner = frame
+            .rsplit("\x1b[2J")
+            .next()
+            .unwrap()
+            .lines()
+            .next()
+            .unwrap();
+        assert!(banner.contains("agburn") && banner.contains("\x1b[38;2;"));
+        assert!(banner.contains(&format!("\x1b[48;2;{surface}m")));
+        watch.key(b"q");
+        let exit = watch.until("Stopped.");
+        assert!(exit.contains("\x1b[0m\x1b[?25h\x1b[?1049l"));
+        assert!(watch.child.wait().unwrap().success());
+    }
+}
+
+#[test]
 fn compact_hints_keep_views_and_quit_visible() {
     let mut watch = Watch::start(SESSIONS, &[]);
     watch.until("Cache hit");
     watch.resize(80, 24);
     watch.key(b"3");
     let frame = watch.until("$5.00");
+    assert!(!frame.contains("\x1b[38;") && !frame.contains("\x1b[48;"));
     for hint in ["1 Explorer", "3 Table", "q quit"] {
         assert!(frame.contains(hint), "{frame}");
     }

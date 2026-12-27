@@ -1,3 +1,4 @@
+mod style;
 use super::{CliOptions, INTERRUPTED, PricingError, collect_sessions};
 use agburn::{
     aggregate::{Children, Row, WatchReport, sort_by_updated, watch_report},
@@ -11,7 +12,7 @@ use crossterm::{
     cursor::{Hide, MoveTo, Show},
     event::{self, Event, KeyCode, KeyEvent, KeyEventKind, KeyModifiers},
     execute,
-    style::Print,
+    style::{Print, ResetColor},
     terminal::{self, Clear, ClearType, EnterAlternateScreen, LeaveAlternateScreen},
 };
 use std::{
@@ -23,6 +24,7 @@ use std::{
     thread::{self, JoinHandle},
     time::{Duration, Instant},
 };
+use style::Theme;
 
 use unicode_width::UnicodeWidthStr;
 
@@ -82,6 +84,7 @@ enum Screen {
 }
 
 struct View {
+    theme: Theme,
     screen: Screen,
     details: Option<usize>,
     detail_page: usize,
@@ -306,7 +309,7 @@ impl View {
         let message = self.message.replace(char::is_control, " ");
         let notice = (!message.is_empty()).then_some(message.as_str());
         let available = height.saturating_sub(STATUS_LINES + usize::from(notice.is_some()));
-        let status = match (indicator, self.refreshed) {
+        let mut status = match (indicator, self.refreshed) {
             (Some(cell), Some(last)) => {
                 format!("{REFRESH_LABEL}{cell} {}", last.format("%H:%M:%S %Z"))
             }
@@ -321,12 +324,16 @@ impl View {
             let details = watch_details(row, *last.offset(), width);
             *scroll = (*scroll).min(details.len().saturating_sub(available));
             self.detail_page = available;
-            let banner = format!("{status} | Details | Esc back | ↑↓ PgUp/Dn | q quit");
-            return std::iter::once(banner.as_str())
-                .chain(notice)
-                .chain(details.iter().skip(*scroll).map(String::as_str))
+            let banner = format!("{status} | agburn Details | Esc back | ↑↓ PgUp/Dn | q quit");
+            let banner = self.theme.banner(clip(&banner, width), &status);
+            return std::iter::once(banner)
+                .chain(
+                    notice
+                        .into_iter()
+                        .chain(details.iter().skip(*scroll).map(String::as_str))
+                        .map(|line| self.theme.row(clip(line, width), false)),
+                )
                 .take(height)
-                .map(|line| clip(line, width))
                 .collect::<Vec<_>>()
                 .join("\r\n");
         }
@@ -412,10 +419,10 @@ impl View {
             Screen::Table => ("Table", format!(" | m {models}")),
         };
         let mut banner = format!(
-            "{status} | {view}{position}{model} | 1 Explorer | 3 Table | Enter details | s sort | ↑↓ PgUp/Dn | r refresh | q/Ctrl+C quit"
+            "{status} | agburn {view}{position}{model} | 1 Explorer | 3 Table | Enter details | s sort | ↑↓ PgUp/Dn | r refresh | q/Ctrl+C quit"
         );
         if banner.width() > width {
-            let status = match (indicator, self.refreshed) {
+            status = match (indicator, self.refreshed) {
                 (Some(cell), Some(last)) => {
                     format!("{REFRESH_LABEL}{cell} {}", last.format("%H:%M:%S"))
                 }
@@ -429,10 +436,15 @@ impl View {
                 ""
             };
             banner = format!(
-                "{status} {view}{position} | 1 Explorer 3 Table{model} Enter s ↑↓ Pg r q quit"
+                "{status} agburn {view}{position} | 1 Explorer 3 Table{model} Enter s ↑↓ Pg r q quit"
             );
             if banner.width() > width {
-                banner = format!("{status} {view}{position} | 1/3{model} Enter s ↑↓ r q quit");
+                banner = format!(
+                    "{status} {view}{position} | 1 Explorer 3 Table{model} Enter s ↑↓ Pg r q quit"
+                );
+                if banner.width() > width {
+                    banner = format!("{status} {view}{position} | 1/3{model} Enter s ↑↓ r q quit");
+                }
             }
         }
         let body = lines
@@ -469,11 +481,18 @@ impl View {
         } else {
             list.extend(inspector.into_iter().take(below));
         }
-        std::iter::once(banner.as_str())
-            .chain(notice)
-            .chain(list.iter().map(String::as_str))
+        let banner = self.theme.banner(clip(&banner, width), &status);
+        std::iter::once(banner)
+            .chain(
+                notice
+                    .into_iter()
+                    .map(|line| self.theme.banner(clip(line, width), line)),
+            )
+            .chain(list.iter().enumerate().map(|(index, line)| {
+                let active = selected.is_some() && index == headers + cursor - self.top;
+                self.theme.row(clip(line, width), active)
+            }))
             .take(height)
-            .map(|line| clip(line, width))
             .collect::<Vec<_>>()
             .join("\r\n")
     }
@@ -481,18 +500,28 @@ impl View {
     fn draw(&mut self, opts: &CliOptions, indicator: Option<char>) -> io::Result<()> {
         let frame = self.frame(opts, indicator, terminal::size()?);
         let mut out = io::stdout().lock();
-        execute!(out, MoveTo(0, 0), Clear(ClearType::All))?;
+        execute!(
+            out,
+            Print(self.theme.background()),
+            MoveTo(0, 0),
+            Clear(ClearType::All)
+        )?;
         out.write_all(frame.as_bytes())?;
         out.flush()
     }
 }
 
 /// Update just the indicator, leaving the viewport and table untouched.
-fn draw_indicator(cell: char) -> io::Result<()> {
+fn draw_indicator(theme: Theme, cell: char) -> io::Result<()> {
     let column = REFRESH_LABEL.len() as u16;
     let (width, height) = terminal::size()?;
     if width > column && height > 0 {
-        execute!(io::stdout(), MoveTo(column, 0), Print(cell))?;
+        let cell = cell.to_string();
+        execute!(
+            io::stdout(),
+            MoveTo(column, 0),
+            Print(theme.banner(&cell, &cell))
+        )?;
     }
     Ok(())
 }
@@ -504,9 +533,10 @@ pub(super) fn run(opts: CliOptions) -> io::Result<()> {
 fn with_terminal(run: impl FnOnce() -> io::Result<()>) -> io::Result<()> {
     terminal::enable_raw_mode()?;
     let result = execute!(io::stdout(), EnterAlternateScreen, Hide).and_then(|()| run());
+    let reset = execute!(io::stdout(), ResetColor);
     let screen = execute!(io::stdout(), Show, LeaveAlternateScreen);
     let mode = terminal::disable_raw_mode();
-    result.and(screen).and(mode)
+    result.and(reset).and(screen).and(mode)
 }
 
 enum Collection {
@@ -549,6 +579,7 @@ impl Collection {
 
 fn watch(opts: CliOptions) -> io::Result<()> {
     let mut view = View {
+        theme: Theme::terminal(),
         screen: Screen::Explorer,
         details: None,
         detail_page: 0,
@@ -605,7 +636,7 @@ fn event_loop(
         } else if let Some(cell) = indicator
             && indicator != previous
         {
-            draw_indicator(cell)?;
+            draw_indicator(view.theme, cell)?;
         }
         previous = indicator;
         if event::poll(INPUT_POLL)? {
@@ -664,7 +695,7 @@ fn restores_terminal_after_event_error() {
         .output()
         .unwrap();
     assert!(result.status.success());
-    assert!(String::from_utf8_lossy(&result.stdout).contains("\x1b[?1049l"));
+    assert!(String::from_utf8_lossy(&result.stdout).contains("\x1b[0m\x1b[?25h\x1b[?1049l"));
     assert_eq!(
         termios::tcgetattr(&slave).unwrap().local_modes & raw_flags,
         before
