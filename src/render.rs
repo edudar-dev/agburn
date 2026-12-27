@@ -3,7 +3,7 @@ use crate::aggregate::{Row, UNATTRIBUTED_MODEL};
 use crate::metadata::Agent;
 use crate::timestamps::Timestamp;
 use chrono::{FixedOffset, SecondsFormat};
-pub use explorer::{clip, watch_details, watch_explorer};
+pub use explorer::{clip, watch_details, watch_explorer, watch_inspector};
 use serde_json::{Map, Value, json};
 use std::fmt::Write;
 use unicode_width::UnicodeWidthStr;

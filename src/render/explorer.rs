@@ -104,12 +104,17 @@ pub fn clip(line: &str, columns: usize) -> &str {
     &line[..end]
 }
 
-/// Return the selected session's details in terminal-width lines.
-pub fn watch_details(row: &Row, offset: FixedOffset, width: usize) -> Vec<String> {
+/// Keep the list page size stable when selection changes.
+pub fn watch_inspector(row: &Row, offset: FixedOffset, width: usize) -> Vec<String> {
+    detail_fields(row, offset)
+        .map(|field| clip(&field, width).to_owned())
+        .to_vec()
+}
+
+fn detail_fields(row: &Row, offset: FixedOffset) -> [String; 14] {
     let cells = session_cells(row, Some(offset));
     let id = super::sanitize_pretty_title(&row.key.id);
-    let mut lines = Vec::new();
-    let fields = [
+    [
         cells[TITLE_COLUMN].clone(),
         format!("{}  {id}", cells[AGENT]),
         String::new(),
@@ -127,8 +132,13 @@ pub fn watch_details(row: &Row, offset: FixedOffset, width: usize) -> Vec<String
         format!("Cache    {}", row.cache_tokens),
         format!("Output   {}", row.output_tokens),
         format!("Cache hit  {}", cells[super::CACHE_PCT_COLUMN]),
-    ];
-    for field in fields {
+    ]
+}
+
+/// Return the selected session's details in terminal-width lines.
+pub fn watch_details(row: &Row, offset: FixedOffset, width: usize) -> Vec<String> {
+    let mut lines = Vec::new();
+    for field in detail_fields(row, offset) {
         let mut rest = field.as_str();
         while rest.width() > width {
             let part = clip(rest, width);

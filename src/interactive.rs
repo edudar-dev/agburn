@@ -1,7 +1,10 @@
 use super::{CliOptions, INTERRUPTED, PricingError, collect_sessions};
 use agburn::{
     aggregate::{Children, Row, WatchReport, sort_by_updated, watch_report},
-    render::{WatchOrder, clip, watch_details, watch_explorer, watch_models, watch_sessions},
+    render::{
+        WatchOrder, clip, watch_details, watch_explorer, watch_inspector, watch_models,
+        watch_sessions,
+    },
 };
 use chrono::{DateTime, Local};
 use crossterm::{
@@ -224,7 +227,7 @@ impl View {
         }
         if let Some(scroll) = &mut self.details {
             match key.code {
-                KeyCode::Esc | KeyCode::Enter => self.details = None,
+                KeyCode::Left | KeyCode::Esc | KeyCode::Enter => self.details = None,
                 KeyCode::Up => *scroll = scroll.saturating_sub(1),
                 KeyCode::Down => *scroll += 1,
                 KeyCode::PageUp => *scroll = scroll.saturating_sub(self.detail_page),
@@ -334,7 +337,7 @@ impl View {
             width
         };
         let inspector = match selected {
-            Some((last, row)) if self.screen == Screen::Explorer => watch_details(
+            Some((last, row)) if self.screen == Screen::Explorer => watch_inspector(
                 row,
                 *last.offset(),
                 if side { INSPECTOR_WIDTH } else { width },

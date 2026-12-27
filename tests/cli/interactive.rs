@@ -260,7 +260,7 @@ fn full_details_wrap_wide_titles_and_return_to_the_same_session() {
     let title = format!("{} last word", "界".repeat(40));
     fs::write(
         metadata.join("session_index.jsonl"),
-        format!(r#"{{"id":"d","thread_name":"{title}"}}"#),
+        format!("{{\"id\":\"d\",\"thread_name\":\"{title}\"}}\n{{\"id\":\"b\",\"thread_name\":\"{title}\"}}"),
     )
     .unwrap();
     watch.resize(60, 24);
@@ -275,12 +275,26 @@ fn full_details_wrap_wide_titles_and_return_to_the_same_session() {
         details.contains("last word") && details.contains("codex") && details.contains("$2.00")
     );
     assert!(details.lines().all(|line| line.width() <= 60));
+    watch.key(b"\x1b[D");
+    assert!(watch.until("Cache hit").contains("> codex  界"));
+    watch.key(b"\r");
+    watch.until("Cache hit");
     watch.key(b"\x1b");
     let list = watch.until("Cache hit");
     assert!(
         list.lines()
             .any(|line| line.starts_with("> ") && line.contains("界") && line.contains("$2.00"))
     );
+    watch.resize(80, 19);
+    watch.key(b"\x1b[A");
+    watch.until("Cache hit");
+    watch.key(b"\x1b[B");
+    watch.until("Cache hit");
+    for (key, range) in [(b"\x1b[6~", "3–4 of 5"), (b"\x1b[5~", "1–2 of 5")] {
+        watch.key(key);
+        let page = watch.until("Cache hit");
+        assert!(page.contains(range), "{page}");
+    }
     watch.quit(b"q");
 }
 
