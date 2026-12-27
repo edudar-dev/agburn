@@ -403,7 +403,10 @@ impl View {
         );
         if banner.width() > width {
             let status = match (indicator, self.refreshed) {
-                (Some(cell), _) => format!("{REFRESH_LABEL}{cell}"),
+                (Some(cell), Some(last)) => {
+                    format!("{REFRESH_LABEL}{cell} {}", last.format("%H:%M:%S"))
+                }
+                (Some(cell), None) => format!("{REFRESH_LABEL}{cell}"),
                 (None, Some(last)) => last.format("%H:%M:%S").to_string(),
                 (None, None) => status.clone(),
             };

@@ -170,10 +170,26 @@ fn compact_hints_keep_views_and_quit_visible() {
     let mut watch = Watch::start(SESSIONS, &[]);
     watch.until("Cache hit");
     watch.resize(80, 24);
-    let frame = watch.select(b"3", "$1.00");
+    watch.key(b"3");
+    let frame = watch.until("$5.00");
     for hint in ["1 Explorer", "3 Table", "q quit"] {
         assert!(frame.contains(hint), "{frame}");
     }
+    let timestamp = frame
+        .rsplit("\x1b[2J")
+        .next()
+        .unwrap()
+        .split_whitespace()
+        .next()
+        .unwrap();
+    watch.key(b"r");
+    let pending = watch.until("$5.00");
+    let pending = pending.rsplit("\x1b[2J").next().unwrap();
+    assert!(
+        pending.contains("Refreshing") && pending.contains(timestamp),
+        "{pending}"
+    );
+    watch.until("$5.00");
     watch.quit(b"q");
 }
 
