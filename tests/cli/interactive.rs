@@ -348,7 +348,7 @@ fn sorting_only_reorders_selected_rows() {
 #[test]
 fn scroll_keeps_header_and_clamps_at_both_ends() {
     let mut watch = Watch::start(&format!("echo run >> \"$HOME/runs\"\n{SESSIONS}"), &[]);
-    watch.until("$5.00");
+    assert!(watch.until("$5.00").contains("1–5 of 5 all"));
     termios::tcsetwinsize(
         &watch.slave,
         termios::Winsize {
@@ -359,10 +359,12 @@ fn scroll_keeps_header_and_clamps_at_both_ends() {
         },
     )
     .unwrap();
-    watch.select(b"\x1b[B", "$2.00");
-    assert!(!watch.select(b"\x1b[6~", "$4.00").contains("$1.00"));
-    watch.select(b"\x1b[B", "$5.00");
-    watch.select(b"\x1b[B", "$5.00");
+    assert!(watch.select(b"\x1b[B", "$2.00").contains("1–2 of 5 top"));
+    let middle = watch.select(b"\x1b[6~", "$4.00");
+    assert!(middle.contains("3–4 of 5") && !middle.contains("$1.00"));
+    for _ in 0..2 {
+        assert!(watch.select(b"\x1b[B", "$5.00").contains("4–5 of 5 end"));
+    }
     watch.select(b"\x1b[A", "$4.00");
     watch.select(b"\x1b[5~", "$2.00");
     watch.select(b"\x1b[A", "$1.00");
@@ -437,15 +439,18 @@ fi"#,
         },
     )
     .unwrap();
-    watch.key(b"\x1b[6~");
-    watch.until("$4.00");
+    watch.select(b"\x1b[B", "$2.00");
+    watch.select(b"\x1b[6~", "$4.00");
+    watch.select(b"\x1b[B", "$5.00");
     watch.key(b"r");
     let frame = watch.until("$6.00");
     assert!(frame.contains("Refreshing"));
+    assert_eq!(frame.matches("4–5 of 5 end").count(), 2, "{frame}");
     assert!(frame.contains("$4.00"));
     assert!(!frame.contains("$1.00"));
     watch.key(b"r");
-    assert!(watch.until("$2.00").contains("> codex"));
+    let shorter = watch.until("$2.00");
+    assert!(shorter.contains("> codex") && shorter.contains("1 of 1 all"));
     watch.quit(b"q");
 }
 
@@ -612,7 +617,7 @@ fn paging_back_visits_sessions_between_two_full_pages() {
 fn pages_reach_models_beyond_the_viewport() {
     let script = r#"printf '[{"agent":"codex","period":"a","totalCost":6,"modelBreakdowns":[{"modelName":"first","cost":3},{"modelName":"second","cost":2},{"modelName":"last","cost":1}]}]'"#;
     let mut watch = Watch::start(script, &[]);
-    watch.until("$6.00");
+    assert!(watch.until("$6.00").contains("1 of 1 all"));
     termios::tcsetwinsize(
         &watch.slave,
         termios::Winsize {
@@ -624,10 +629,11 @@ fn pages_reach_models_beyond_the_viewport() {
     )
     .unwrap();
     watch.key(b"m");
-    assert!(watch.until("first").contains("> codex"));
-    for model in ["second", "last"] {
+    assert!(watch.until("first").contains("1–2 of 4 top"));
+    for (model, range) in [("second", "1 + 3 of 4"), ("last", "1 + 4 of 4 end")] {
         watch.key(b"\x1b[6~");
-        assert!(watch.until(model).contains("> codex"));
+        let frame = watch.until(model);
+        assert!(frame.contains("> codex") && frame.contains(range));
     }
     watch.key(b"\x1b[6~");
     assert!(watch.until("last").contains("> codex"));

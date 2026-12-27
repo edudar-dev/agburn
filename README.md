@@ -100,10 +100,12 @@ agburn -f csv > usage.csv   # also: json, jsonl
 With pretty output and both stdin and stdout connected to terminals, `--watch` accepts
 `m` to toggle model breakdowns, `r` to refresh now, and `q` or Ctrl+C to quit. The initial
 view follows `--by-model`. Up/Down selects a session and Page Up/Page Down moves by a
-screenful, paging through long model breakdowns. The `>` cursor follows the session across
-sorting, refresh and resize. The header stays fixed and long lines are clipped. Press `s`
-to switch between last updated and total cost, highest first. Sorting applies after the
-time window and limit. An animated indicator beside `Refreshing` shows collection in progress.
+screenful, paging through long model breakdowns. In the status line, `1 + 3–4 of 5` means
+line 1 stays visible while you page through model lines 3 and 4. The `>` cursor follows
+the session across sorting, refresh and resize. The header stays fixed and long lines are
+clipped. Press `s` to switch between last updated and total cost, highest first. Sorting
+applies after the time window and limit. An animated indicator beside `Refreshing` shows
+collection in progress.
 The first report shows a loading message until it succeeds or fails. Only a successful
 report with no selected sessions shows the empty message. Later refreshes and errors
 keep the last successful table visible.
