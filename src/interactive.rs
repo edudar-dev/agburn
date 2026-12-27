@@ -116,6 +116,9 @@ impl View {
             self.skipped_models = (self.skipped_models + step).min(max_skip);
             return;
         }
+        if key == KeyCode::PageDown && self.selected == last {
+            return;
+        }
         if key == KeyCode::PageUp && self.skipped_models > 0 {
             self.skipped_models = self.skipped_models.saturating_sub(step);
             return;

@@ -460,6 +460,8 @@ fn pages_reach_models_beyond_the_viewport() {
         watch.key(b"\x1b[6~");
         assert!(watch.until(model).contains("> codex"));
     }
+    watch.key(b"\x1b[6~");
+    assert!(watch.until("last").contains("> codex"));
     watch.key(b"\x1b[5~");
     assert!(watch.until("second").contains("> codex"));
     watch.quit(b"q");
