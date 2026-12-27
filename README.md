@@ -116,10 +116,10 @@ launch. Piped output and machine formats keep their streaming behavior.
 | IN / CACHE / OUT | Uncached input (incl. cache writes) / cache reads / output incl. reasoning |
 | CACHE% | Cache reads as a share of all input |
 
-In the pretty table, `--by-model` puts MODEL after DUR and separates columns with two
-spaces. A single priced model appears on the session line. For multiple models, the
-session shows their count and indented lines list usage across the session and its
-subagents, costliest first. With `-p`, only session lines show SHARE.
+In the pretty table, `--by-model` puts MODEL after DUR. Outside interactive watch, two
+spaces separate the columns. A single priced model appears on the session line. For
+multiple models, the session shows their count and indented lines list usage across the
+session and its subagents, costliest first. With `-p`, only session lines show SHARE.
 
 ```text
 AGENT        ID        STARTED      UPDATED         DUR  MODEL        TOTAL
