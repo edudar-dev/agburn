@@ -103,7 +103,10 @@ view follows `--by-model`. Up/Down selects a session and Page Up/Page Down moves
 screenful, paging through long model breakdowns. The `>` cursor follows the session across
 sorting, refresh and resize. The header stays fixed and long lines are clipped. Press `s` to switch
 between last updated and total cost, highest first. Sorting applies after the time window
-and limit. The table stays visible during collection and after errors.
+and limit. An animated indicator beside `Refreshing` shows collection in progress.
+The first report shows a loading message until it succeeds or fails. Only a successful
+report with no selected sessions shows the empty message. Later refreshes and errors
+keep the last successful table visible.
 A refresh already in progress ignores `r`. Interactive Codex uses unified pricing from
 launch. Piped output and machine formats keep their streaming behavior.
 

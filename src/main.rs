@@ -428,7 +428,7 @@ fn main() -> ExitCode {
                 && io::stdin().is_terminal()
                 && io::stdout().is_terminal()
             {
-                return match interactive::run(opts, launched) {
+                return match interactive::run(opts) {
                     Ok(()) => write_output("Stopped.\n"),
                     Err(error) => {
                         eprintln!("agburn: {error}");
