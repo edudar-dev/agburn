@@ -748,6 +748,60 @@ fn explorer_and_table_share_selection_sort_and_model_preference() {
 }
 
 #[test]
+fn explorer_keeps_header_and_report_columns_through_refresh() {
+    const WIDE: (u16, u16) = (120, 24);
+    const NARROW: (u16, u16) = (60, 24);
+    const COMPACT: (u16, u16) = (60, 8);
+    let script = format!("while test -f \"$HOME/pending\"; do :; done\n{SESSIONS}");
+    for (width, height) in [WIDE, NARROW, COMPACT] {
+        let mut watch = Watch::start(&script, &[]);
+        watch.until("q quit");
+        watch.resize(width, height);
+        watch.key(b"1");
+        let end = if height == WIDE.1 { "q quit" } else { "$5.00" };
+        let before = watch.until(end);
+        let pending = watch.home.0.join("pending");
+        fs::write(&pending, "").unwrap();
+        watch.key(b"r");
+        let during = watch.until(end);
+        fs::remove_file(pending).unwrap();
+        let after = watch.until(end);
+        watch.quit(b"q");
+
+        let mut columns = Vec::new();
+        let mut previous = String::new();
+        for (frame, busy) in [(&before, false), (&during, true), (&after, false)] {
+            let frame = frame.rsplit("\x1b[2J").next().unwrap();
+            let header = frame.lines().next().unwrap();
+            assert_eq!(header.contains("Refreshing"), busy, "{header}");
+            let clock = header
+                .split_whitespace()
+                .find(|word| word.contains(':'))
+                .unwrap();
+            if busy {
+                assert_eq!(clock, previous);
+            }
+            previous = clock.to_owned();
+            let row = frame.lines().find(|line| line.starts_with("> ")).unwrap();
+            let column = |line: &str, label: &str| line.split_once(label).unwrap().0.width();
+            let mut positions = vec![
+                column(header, "Explorer"),
+                column(header, clock),
+                column(row, "$1.00"),
+            ];
+            if height == WIDE.1 {
+                positions.extend([column(header, "Dashboard"), column(header, "Table")]);
+            } else {
+                positions.push(column(header, "of 5"));
+            }
+            columns.push(positions);
+        }
+        assert_eq!(columns[0], columns[1], "{width} columns");
+        assert_eq!(columns[0], columns[2], "{width} columns");
+    }
+}
+
+#[test]
 fn explorer_places_the_inspector_by_width_during_refresh() {
     let now = chrono::Utc::now().to_rfc3339();
     let report = SESSIONS.replace(
