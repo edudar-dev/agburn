@@ -396,7 +396,7 @@ impl<'a> Inspector<'a> {
         if models.len() > slots && slots > 0 {
             let hidden = models.len() - slots + 1;
             models.truncate(slots - 1);
-            models.push(vec![(format!("+{hidden} more  Enter details"), Muted)]);
+            models.push(vec![(format!("+{hidden} more  Enter Details"), Muted)]);
         }
         models.resize(slots, Vec::new());
         lines.extend(models);

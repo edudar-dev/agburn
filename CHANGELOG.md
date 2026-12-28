@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- CLI: use sentence case for shortcut labels across interactive watch views.
 - CLI: keep Explorer's tabs and report in place during manual and automatic refreshes.
 - CLI: group Explorer's inspector fields and show short IDs and times. Enter opens
   full details.

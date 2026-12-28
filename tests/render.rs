@@ -482,7 +482,7 @@ fn watch_model_breakdown_preserves_known_costs_and_scales_bars() {
         }
     }
     let preview = watch_inspector(&rows[0], offset, 46);
-    assert!(preview.iter().any(|line| line == "+2 more  Enter details"));
+    assert!(preview.iter().any(|line| line == "+2 more  Enter Details"));
     let lines = watch_details(&rows[0], offset, 46);
     assert!(
         lines
