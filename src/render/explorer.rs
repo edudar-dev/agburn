@@ -1,5 +1,6 @@
 use super::{
-    DURATION_COLUMN, Row, TITLE_COLUMN, TOTAL_COLUMN, UPDATED_COLUMN, WatchOrder, session_cells,
+    DURATION_COLUMN, Row, TITLE_COLUMN, TOTAL_COLUMN, UPDATED_COLUMN, WatchList, WatchOrder,
+    session_cells,
 };
 use chrono::FixedOffset;
 use unicode_width::UnicodeWidthStr;
@@ -19,6 +20,16 @@ pub fn watch_explorer(
     order: WatchOrder,
     width: usize,
 ) -> String {
+    explorer_list(rows, offset, order, width).text
+}
+
+/// Include the total column position for watch styling.
+pub fn explorer_list(
+    rows: &[Row],
+    offset: FixedOffset,
+    order: WatchOrder,
+    width: usize,
+) -> WatchList {
     let mut header = super::PRETTY_HEADER.map(|cell| cell.trim().to_owned());
     header[TITLE_COLUMN] = "SESSION".into();
     match order {
@@ -81,7 +92,14 @@ pub fn watch_explorer(
     if rows.is_empty() {
         out.push_str("(no sessions in window yet)\n");
     }
-    out
+    let start = width.saturating_sub(widths[TOTAL_COLUMN]);
+    WatchList {
+        text: out,
+        starts: (0..rows.len()).collect(),
+        agent_width: widths[AGENT],
+        total: start..width,
+        model: 0..0,
+    }
 }
 
 /// Stop at a character boundary before the terminal would wrap.
@@ -106,20 +124,49 @@ pub fn clip(line: &str, columns: usize) -> &str {
 
 /// Keep the list page size stable when selection changes.
 pub fn watch_inspector(row: &Row, offset: FixedOffset, width: usize) -> Vec<String> {
+    inspector_lines(row, offset, width, |line, _| line)
+}
+
+/// Decorate each field after clipping to the inspector width.
+pub fn inspector_lines(
+    row: &Row,
+    offset: FixedOffset,
+    width: usize,
+    paint: impl Fn(String, bool) -> String,
+) -> Vec<String> {
     detail_fields(row, offset)
-        .map(|field| {
-            if width > 0 && field.width() > width {
+        .into_iter()
+        .enumerate()
+        .map(|(index, field)| {
+            let text = if width > 0 && field.width() > width {
                 format!("{}…", clip(&field, width - 1))
             } else {
                 field
-            }
+            };
+            paint(text, agent_field(index))
         })
-        .to_vec()
+        .collect()
+}
+
+fn agent_field(index: usize) -> bool {
+    const IDENTITY: usize = 1;
+    const COSTS: std::ops::Range<usize> = 6..9;
+    index == IDENTITY || COSTS.contains(&index)
 }
 
 fn detail_fields(row: &Row, offset: FixedOffset) -> [String; 14] {
     let cells = session_cells(row, Some(offset));
     let id = super::sanitize_pretty_title(&row.key.id);
+    let money = cells[TOTAL_COLUMN]
+        .width()
+        .max(cells[MAIN].width())
+        .max(cells[CHILD].width());
+    let tokens = row
+        .input_tokens
+        .max(row.output_tokens)
+        .max(row.cache_tokens)
+        .to_string()
+        .len();
     [
         cells[TITLE_COLUMN].clone(),
         format!("{}  {id}", cells[AGENT]),
@@ -130,31 +177,41 @@ fn detail_fields(row: &Row, offset: FixedOffset) -> [String; 14] {
             cells[UPDATED_COLUMN], cells[DURATION_COLUMN]
         ),
         String::new(),
-        format!("Total    {}", cells[TOTAL_COLUMN]),
-        format!("Main     {}", cells[MAIN]),
-        format!("Child    {}  ({} children)", cells[CHILD], row.kids),
+        format!("Total    {:>money$}", cells[TOTAL_COLUMN]),
+        format!("Main     {:>money$}", cells[MAIN]),
+        format!("Child    {:>money$}  ({} children)", cells[CHILD], row.kids),
         String::new(),
-        format!("Input    {}", row.input_tokens),
-        format!("Cache    {}", row.cache_tokens),
-        format!("Output   {}", row.output_tokens),
+        format!("Input    {:>tokens$}", row.input_tokens),
+        format!("Cache    {:>tokens$}", row.cache_tokens),
+        format!("Output   {:>tokens$}", row.output_tokens),
         format!("Cache hit  {}", cells[super::CACHE_PCT_COLUMN]),
     ]
 }
 
 /// Return the selected session's details in terminal-width lines.
 pub fn watch_details(row: &Row, offset: FixedOffset, width: usize) -> Vec<String> {
+    detail_lines(row, offset, width, |line, _| line)
+}
+
+/// Preserve each field's emphasis when wrapping full details.
+pub fn detail_lines(
+    row: &Row,
+    offset: FixedOffset,
+    width: usize,
+    paint: impl Fn(String, bool) -> String,
+) -> Vec<String> {
     let mut lines = Vec::new();
-    for field in detail_fields(row, offset) {
+    for (index, field) in detail_fields(row, offset).into_iter().enumerate() {
         let mut rest = field.as_str();
         while rest.width() > width {
             let part = clip(rest, width);
             if part.is_empty() {
                 break;
             }
-            lines.push(part.to_owned());
+            lines.push(paint(part.to_owned(), agent_field(index)));
             rest = &rest[part.len()..];
         }
-        lines.push(rest.to_owned());
+        lines.push(paint(rest.to_owned(), agent_field(index)));
     }
     lines
 }

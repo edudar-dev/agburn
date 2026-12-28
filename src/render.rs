@@ -3,9 +3,12 @@ use crate::aggregate::{Row, UNATTRIBUTED_MODEL};
 use crate::metadata::Agent;
 use crate::timestamps::Timestamp;
 use chrono::{FixedOffset, SecondsFormat};
-pub use explorer::{clip, watch_details, watch_explorer, watch_inspector};
+pub use explorer::{
+    clip, detail_lines, explorer_list, inspector_lines, watch_details, watch_explorer,
+    watch_inspector,
+};
 use serde_json::{Map, Value, json};
-use std::fmt::Write;
+use std::{fmt::Write, ops::Range};
 use unicode_width::UnicodeWidthStr;
 
 const SECONDS_PER_MINUTE: u64 = 60;
@@ -309,7 +312,7 @@ pub fn render_pretty_by_model(
     show_pct: bool,
     display_offset: Option<FixedOffset>,
 ) -> String {
-    render_models(rows, show_pct, display_offset, "  ", None).0
+    render_models(rows, show_pct, display_offset, "  ", None).text
 }
 
 /// The descending order applied to interactive watch sessions.
@@ -319,6 +322,16 @@ pub enum WatchOrder {
     Total,
 }
 
+/// Interactive columns in terminal cells, before the cursor gutter.
+#[derive(Default)]
+pub struct WatchList {
+    pub text: String,
+    pub starts: Vec<usize>,
+    pub agent_width: usize,
+    pub total: Range<usize>,
+    pub model: Range<usize>,
+}
+
 /// Render the interactive model breakdown with the active sort column marked.
 pub fn watch_models(
     rows: &[Row],
@@ -326,7 +339,8 @@ pub fn watch_models(
     display_offset: Option<FixedOffset>,
     order: WatchOrder,
 ) -> (String, Vec<usize>) {
-    render_models(rows, show_pct, display_offset, PIPE_SEPARATOR, Some(order))
+    let table = render_models(rows, show_pct, display_offset, PIPE_SEPARATOR, Some(order));
+    (table.text, table.starts)
 }
 
 /// Render interactive session rows with the active sort column marked.
@@ -336,7 +350,7 @@ pub fn watch_sessions(
     display_offset: Option<FixedOffset>,
     order: WatchOrder,
 ) -> String {
-    render_sessions(rows, show_pct, display_offset, Some(order))
+    render_sessions(rows, show_pct, display_offset, Some(order)).text
 }
 
 /// Keep watch's column dividers when displaying model breakdowns.
@@ -354,18 +368,20 @@ pub fn watch_model_table(
     show_pct: bool,
     display_offset: Option<FixedOffset>,
 ) -> (String, Vec<usize>) {
-    render_models(rows, show_pct, display_offset, PIPE_SEPARATOR, None)
+    let table = render_models(rows, show_pct, display_offset, PIPE_SEPARATOR, None);
+    (table.text, table.starts)
 }
 
-const PIPE_SEPARATOR: &str = " | ";
+pub const PIPE_SEPARATOR: &str = " | ";
 
-fn render_models(
+/// Render model rows with their layout. Watch supplies an active sort order.
+pub fn render_models(
     rows: &[Row],
     show_pct: bool,
     display_offset: Option<FixedOffset>,
     separator: &'static str,
     order: Option<WatchOrder>,
-) -> (String, Vec<usize>) {
+) -> WatchList {
     let mut lines = Vec::new();
     let mut starts = Vec::with_capacity(rows.len());
     for row in rows {
@@ -392,37 +408,44 @@ fn render_models(
     }
     let mut table = PrettyTable::new(show_pct, separator);
     for line in &lines {
-        for (width, cell) in table.widths[..TITLE_COLUMN].iter_mut().zip(line) {
-            if *width > 0 {
-                *width = (*width).max(cell.width());
-            }
-        }
+        table.fit(line);
     }
     let mut out = table.start(rows.is_empty(), order);
     for line in lines {
-        table.write(&mut out, &line);
+        table.write(&mut out, &line, order);
     }
-    (out, starts)
+    table.layout(out, starts)
 }
 
 /// Render aggregated rows as a human-readable table with sanitized titles.
 pub fn render_pretty(rows: &[Row], show_pct: bool, display_offset: Option<FixedOffset>) -> String {
-    render_sessions(rows, show_pct, display_offset, None)
+    render_sessions(rows, show_pct, display_offset, None).text
 }
 
-fn render_sessions(
+/// Render session rows with their layout. Watch supplies an active sort order.
+pub fn render_sessions(
     rows: &[Row],
     show_pct: bool,
     display_offset: Option<FixedOffset>,
     order: Option<WatchOrder>,
-) -> String {
+) -> WatchList {
     let mut table = PrettyTable::new(show_pct, PIPE_SEPARATOR);
     table.widths[MODEL_COLUMN] = 0;
+    if order.is_some() {
+        for row in rows {
+            table.fit(&session_cells(row, display_offset));
+        }
+    }
     let mut out = table.start(rows.is_empty(), order);
     for row in rows {
-        table.write(&mut out, &session_cells(row, display_offset));
+        table.write(&mut out, &session_cells(row, display_offset), order);
     }
-    out
+    let starts = if order.is_some() {
+        (0..rows.len()).collect()
+    } else {
+        Vec::new()
+    };
+    table.layout(out, starts)
 }
 
 // Padding sets the default column widths. Model reports expand them to fit.
@@ -433,6 +456,7 @@ const PRETTY_HEADER: [&str; 16] = [
     "    OUT", "CACHE%", "CHAT NAME",
 ];
 const PRETTY_COLUMNS: usize = PRETTY_HEADER.len();
+const ID_COLUMN: usize = 1;
 const UPDATED_COLUMN: usize = 3;
 const DURATION_COLUMN: usize = 4;
 const MODEL_COLUMN: usize = 5;
@@ -459,6 +483,33 @@ impl PrettyTable {
         Self { widths, separator }
     }
 
+    fn fit(&mut self, line: &PrettyCells) {
+        for (width, cell) in self.widths[..TITLE_COLUMN].iter_mut().zip(line) {
+            if *width > 0 {
+                *width = (*width).max(cell.width());
+            }
+        }
+    }
+
+    fn column(&self, index: usize) -> Range<usize> {
+        let start = self.widths[..index]
+            .iter()
+            .filter(|&&width| width > 0)
+            .map(|width| width + self.separator.width())
+            .sum::<usize>();
+        start..start + self.widths[index]
+    }
+
+    fn layout(&self, text: String, starts: Vec<usize>) -> WatchList {
+        WatchList {
+            text,
+            starts,
+            agent_width: self.widths[0],
+            total: self.column(TOTAL_COLUMN),
+            model: self.column(MODEL_COLUMN),
+        }
+    }
+
     fn start(&self, is_empty: bool, order: Option<WatchOrder>) -> String {
         let mut out = String::new();
         let mut header = PRETTY_HEADER;
@@ -467,7 +518,7 @@ impl PrettyTable {
             Some(WatchOrder::Total) => header[TOTAL_COLUMN] = "↓ TOTAL",
             None => {}
         }
-        self.write(&mut out, &header);
+        self.write(&mut out, &header, order);
         out.push_str(&"-".repeat(out.trim_end_matches('\n').width() + PRETTY_SEPARATOR_EXTRA));
         out.push('\n');
         if is_empty {
@@ -476,7 +527,12 @@ impl PrettyTable {
         out
     }
 
-    fn write(&self, out: &mut String, cells: &[impl AsRef<str>; PRETTY_COLUMNS]) {
+    fn write(
+        &self,
+        out: &mut String,
+        cells: &[impl AsRef<str>; PRETTY_COLUMNS],
+        order: Option<WatchOrder>,
+    ) {
         for (index, (cell, width)) in cells.iter().zip(self.widths).enumerate() {
             if width == 0 {
                 continue;
@@ -487,7 +543,7 @@ impl PrettyTable {
             let value = cell.as_ref();
             if index == TITLE_COLUMN {
                 out.push_str(value);
-            } else if index == MODEL_COLUMN {
+            } else if index == MODEL_COLUMN || (index == ID_COLUMN && order.is_some()) {
                 // Rust's format widths count characters, not terminal columns.
                 let padding = width.saturating_sub(value.width());
                 let _ = write!(out, "{value}{:padding$}", "");
@@ -591,7 +647,8 @@ fn skip_esc_sequence(chars: &mut std::iter::Peekable<std::str::Chars<'_>>) {
     }
 }
 
-fn agent_name(agent: Agent) -> &'static str {
+/// Canonical label shared by interactive and streamed reports.
+pub fn agent_name(agent: Agent) -> &'static str {
     match agent {
         Agent::Claude => "claude",
         Agent::Codex => "codex",
