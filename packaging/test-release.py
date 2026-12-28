@@ -1,5 +1,7 @@
 """Synthetic registry preflight and workflow routing checks; no network or uploads."""
 import runpy
+import re
+import shutil
 import unittest
 import os
 import subprocess
@@ -16,6 +18,31 @@ workflow = yaml.safe_load(Path(".github/workflows/release.yml").read_text())
 
 
 class ReleaseTests(unittest.TestCase):
+    def test_explorer_image_resolves_in_release_archives(self):
+        steps = workflow["jobs"]["build"]["steps"]
+        stage = next(step["run"] for step in steps if step.get("name") == "Stage release files")
+        image = Path("docs/watch-explorer.svg")
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            for source in map(Path, ["README.md", "LICENSE", "THIRD_PARTY_NOTICES.md", image]):
+                (root / source).parent.mkdir(parents=True, exist_ok=True)
+                shutil.copy(source, root / source)
+            binary = root / "target/test/release/agburn"
+            binary.parent.mkdir(parents=True)
+            binary.touch()
+            script = stage.replace("${{ matrix.rust_target }}", "test")
+            script = script.replace("${{ matrix.target }}", "test").replace("${{ matrix.exe_ext }}", "")
+            subprocess.run(["bash", "-c", script], cwd=root, check=True)
+            for kind in ("gztar", "zip"):
+                with self.subTest(kind=kind):
+                    archive = shutil.make_archive(str(root / kind), kind, root / "dist/test")
+                    extracted = root / f"extracted-{kind}"
+                    shutil.unpack_archive(archive, extracted)
+                    readme = extracted / "README.md"
+                    links = re.findall(r"!\[[^\]]*\]\(([^)]+)\)", readme.read_text())
+                    self.assertIn(image.as_posix(), links)
+                    self.assertEqual((readme.parent / image).read_bytes(), image.read_bytes())
+
     def test_release_guards(self):
         release = dict(tag_name="v0.2.0", draft=False, prerelease=False)
         validate("v0.2.0", release, "all", False, "latest", "0.2.0", 'version "0.2.0"')
