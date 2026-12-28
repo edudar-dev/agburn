@@ -133,6 +133,8 @@ narrower terminals it appears below the list when height permits.
 The inspector shows a short session ID and local times. Press Enter for the full ID,
 dates and duration.
 
+Explorer keeps the tabs in place during refresh and shows the last successful
+refresh time when the header has room.
 Sorting applies after the time window and limit. A failed refresh keeps the last
 successful report visible. Interactive Codex uses unified pricing from launch.
 Piped output and machine formats keep their streaming behavior.

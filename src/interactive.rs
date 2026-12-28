@@ -138,6 +138,17 @@ enum Action {
     Ignore,
 }
 
+/// Reserve the same Explorer columns for the wordmark, spinner, tabs and clock.
+fn explorer_banner(state: &str, tabs: &str, clock: &str, width: usize) -> String {
+    // The approved layout gives the wordmark and animation the same 13-cell slot.
+    const STATE_COLUMNS: usize = 13;
+    let left = format!("{state:STATE_COLUMNS$}  {tabs}");
+    if !clock.is_empty() && left.width() + clock.width() + 2 <= width {
+        return aligned(&left, clock.trim_start(), width);
+    }
+    left
+}
+
 fn aligned(left: &str, right: &str, width: usize) -> String {
     let left = clip(left, width.saturating_sub(right.width() + 1));
     let gap = width.saturating_sub(left.width() + right.width());
@@ -650,31 +661,29 @@ impl View {
         let mut header = Vec::new();
         if explorer {
             let tab = self.theme.explorer_tab();
-            let tabs = format!("agburn  {tab}  2 Dashboard  3 Table");
-            let time = match self.refreshed {
-                Some(last) if indicator.is_none() => format!("● {}", last.format("%H:%M:%S")),
-                Some(last) => format!(
-                    "{REFRESH_LABEL}{} Last {}",
-                    indicator.unwrap_or(' '),
-                    last.format("%H:%M:%S")
-                ),
-                None => status.clone(),
+            let state = match indicator {
+                Some(cell) => format!("{REFRESH_LABEL}{cell}"),
+                None => "agburn".to_owned(),
             };
-            let mut left = if indicator.is_none() && width >= tabs.len() + time.width() + 2 {
-                aligned(&tabs, &time, width)
+            let clock = self.refreshed.map_or_else(String::new, |last| {
+                // Reserve the full "Last" label even when idle.
+                let label = if indicator.is_some() { "Last" } else { "●" };
+                format!("{label:>4} {}", last.format("%H:%M:%S"))
+            });
+            let tabs = if full {
+                format!("{tab}  2 Dashboard  3 Table")
             } else {
-                format!("{time}  {tabs}")
+                format!("Explorer{position}{action}")
             };
-            if left.width() > width {
-                left = format!("{time}  {tab}");
+            banner = explorer_banner(&state, &tabs, &clock, width);
+            if full && banner.width() > width {
+                banner = explorer_banner(&state, tab, &clock, width);
             }
-            if !full {
-                left = format!("{time} Explorer{position}{action}");
-            }
+            status = state;
             if self.refreshed.is_none() && indicator.is_none() {
-                left = format!("Failed  r retry  q quit  {tab}");
+                status = "Failed".to_owned();
+                banner = format!("Failed  r retry  q quit  {tab}");
             }
-            banner = left;
             if full && self.refreshed.is_some() {
                 let scope = self.summary.scope(&opts.window);
                 let range = position.trim_start_matches(" | ");
