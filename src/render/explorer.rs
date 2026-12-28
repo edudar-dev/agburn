@@ -298,7 +298,7 @@ fn preview_models(mut models: Vec<String>, slots: usize) -> Vec<String> {
         models.truncate(slots - 1);
         models.push(format!("+{hidden} more  Enter details"));
     }
-    models.resize(slots, String::new());
+
     models
 }
 
@@ -394,10 +394,12 @@ fn model_fields(row: &Row, width: usize, layout: Layout) -> Vec<String> {
         } else {
             String::new()
         };
-        lines.push(format!(
-            "{name}{}{blocks}{share}  {cost:>money$}",
-            " ".repeat(padding)
-        ));
+        let figures = if matches!(layout, Layout::Preview(_)) {
+            format!("  {cost:>money$}{share}")
+        } else {
+            format!("{share}  {cost:>money$}")
+        };
+        lines.push(format!("{name}{}{blocks}{figures}", " ".repeat(padding)));
     }
     lines
 }
@@ -437,17 +439,22 @@ fn detail_fields(inspector: &Inspector<'_>, layout: Layout) -> Vec<(String, bool
     let mut fields = vec![
         (cells[TITLE_COLUMN].clone(), false),
         (format!("{}  {id}", cells[AGENT]), true),
-        (format!("Started  {}", cells[STARTED]), false),
-        (
-            format!(
-                "Updated  {}  ({})",
-                cells[UPDATED_COLUMN], cells[DURATION_COLUMN]
-            ),
-            false,
-        ),
-        (String::new(), false),
-        (format!("Total    {:>money$}", cells[TOTAL_COLUMN]), true),
     ];
+    let time_width = match layout {
+        Layout::Preview(_) => width.saturating_sub("Started  ".len()),
+        Layout::Full => 0,
+    };
+    let updated = format!("{}  ({})", cells[UPDATED_COLUMN], cells[DURATION_COLUMN]);
+    let times = [
+        (format!("Started  {:>time_width$}", cells[STARTED]), false),
+        (format!("Updated  {updated:>time_width$}"), false),
+    ];
+    if matches!(layout, Layout::Full) {
+        fields.extend(times.clone());
+    }
+    if parent.is_some() || matches!(layout, Layout::Full) {
+        fields.push((format!("Total    {:>money$}", cells[TOTAL_COLUMN]), true));
+    }
     if let Some(parent) = parent {
         fields.push((
             format!("Share of CHILD  {}", child_share(row, parent)),
@@ -458,7 +465,13 @@ fn detail_fields(inspector: &Inspector<'_>, layout: Layout) -> Vec<(String, bool
         fields.push((format!("Main     {:>money$}", cells[MAIN]), true));
         fields.push((format!("Child    {:>money$}", cells[CHILD]), true));
         if row.kids > 0 {
-            fields.push((format!("Subagents  {} →", row.kids), true));
+            let cue = format!("{} →", row.kids);
+            let size = if matches!(layout, Layout::Preview(_)) {
+                width.saturating_sub("Subagents  ".len())
+            } else {
+                0
+            };
+            fields.push((format!("Subagents  {cue:>size$}"), true));
         } else {
             fields.push((String::new(), false));
         }
@@ -473,13 +486,18 @@ fn detail_fields(inspector: &Inspector<'_>, layout: Layout) -> Vec<(String, bool
             size = tokens.saturating_sub(2)
         ),
     ];
+    if matches!(layout, Layout::Preview(_)) {
+        fields.extend(usage[..3].iter().cloned().map(|line| (line, false)));
+        fields.extend(times);
+        fields.push((usage[3].clone(), false));
+    }
     let models = model_fields(row, width, layout);
     if row.models().len() > 1 {
         fields.push(("Model breakdown".into(), false));
     }
     match layout {
         Layout::Preview(height) => {
-            let slots = height.saturating_sub(fields.len() + usage.len());
+            let slots = height.saturating_sub(fields.len());
             let slots = slots.max(1);
             fields.extend(
                 preview_models(models, slots)
@@ -491,9 +509,9 @@ fn detail_fields(inspector: &Inspector<'_>, layout: Layout) -> Vec<(String, bool
             fields.push((String::new(), false));
             fields.extend(models.into_iter().map(|line| (line, true)));
             fields.push((String::new(), false));
+            fields.extend(usage.map(|line| (line, false)));
         }
     }
-    fields.extend(usage.map(|line| (line, false)));
     if let Layout::Preview(height) = layout {
         fields.truncate(height);
     }

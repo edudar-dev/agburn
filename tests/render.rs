@@ -459,9 +459,9 @@ fn watch_model_breakdown_preserves_known_costs_and_scales_bars() {
         let small = entry("small");
         let other = entry("(unattributed)");
         assert!(large < small && small < other);
-        assert!(lines[large].ends_with("≥$4.00"));
-        assert!(lines[small].ends_with("$2.00"));
-        assert!(lines[other].ends_with("$1.00"));
+        assert!(lines[large].contains("≥$4.00"));
+        assert!(lines[small].contains("$2.00"));
+        assert!(lines[other].contains("$1.00"));
         let filled = |index: usize| lines[index].matches('█').count();
         assert!(filled(other) > 0);
         assert_eq!(filled(large), filled(small) * 2);
@@ -495,16 +495,18 @@ fn watch_model_breakdown_fits_narrow_unicode_and_zero_costs() {
     )
     .unwrap();
     let offset = FixedOffset::east_opt(0).unwrap();
-    for render in [watch_inspector, watch_details] {
-        let lines = render(&rows[0], offset, 18);
+    for (lines, expected) in [
+        (watch_inspector(&rows[0], offset, 18), 4),
+        (watch_details(&rows[0], offset, 18), 5),
+    ] {
         assert!(
             lines
                 .iter()
                 .all(|line| line.width() <= 18 && !line.contains('█'))
         );
         assert_eq!(
-            lines.iter().filter(|line| line.ends_with("$0.00")).count(),
-            5
+            lines.iter().filter(|line| line.contains("$0.00")).count(),
+            expected
         );
     }
     assert!(

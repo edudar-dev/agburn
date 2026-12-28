@@ -176,7 +176,13 @@ const INK_CHROMA: u8 = 60;
 const BAR_CHROMA: u8 = 32;
 
 fn rgb(name: &str, base: u8, chroma: u8) -> String {
-    let angle = hue(name);
+    // Map the prototype's perceptual blue to the terminal's RGB hue wheel.
+    let angle = match hue(name) {
+        236 => 205,
+        353 => 340,
+        67 => 36,
+        angle => angle,
+    };
     let high = base + chroma;
     let step = ((angle % 60) * u32::from(chroma) / 60) as u8;
     let rise = base + step;

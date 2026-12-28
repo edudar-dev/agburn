@@ -424,9 +424,9 @@ echo '[{"agent":"codex","period":"root","totalCost":4},
     assert!(details.contains("gamma") && details.contains("leaf"));
     assert!(details.contains("Input") && details.contains("12") && details.contains("10m"));
     watch.key(b"\r");
-    watch.until("Cache hit");
+    watch.until("q quit");
     watch.key(b"\x1b[B");
-    let worker = watch.until("Cache hit");
+    let worker = watch.until("q quit");
     assert!(worker.contains("alpha") && worker.contains("beta") && !worker.contains("gamma"));
     watch.resize(80, 5);
     let back = watch.select(b"\x1b[D", "$10.00");
@@ -484,16 +484,19 @@ echo '[{"agent":"codex","period":"parent","totalCost":0.555},{"agent":"codex","p
     for key in [b"".as_slice(), b"\r"] {
         watch.key(key);
         let frame = watch.until("Cache hit");
-        assert!(
-            frame.contains("Subagents") && frame.contains("1 →"),
-            "{frame}"
-        );
-        let details = frame.rsplit_once("Started").unwrap().1;
-        let ends = ["$1.00", "$0.555", "$0.445"].map(|cost| {
+        assert!(frame.contains("Subagents") && frame.contains("1 →"));
+        let details = frame.rsplit_once("codex  ").unwrap().1;
+        let costs = if key.is_empty() {
+            &["$0.555", "$0.445"][..]
+        } else {
+            &["$1.00", "$0.555", "$0.445"][..]
+        };
+        let ends = costs.iter().map(|&cost| {
             let line = details.lines().find(|line| line.contains(cost)).unwrap();
             line[..line.find(cost).unwrap()].width() + cost.len()
         });
-        assert_eq!(ends, [ends[0]; 3]);
+        let ends = ends.collect::<Vec<_>>();
+        assert!(ends.iter().all(|&end| end == ends[0]));
     }
     watch.key(b"2");
     let dashboard = watch.until("TOTAL");
@@ -564,11 +567,13 @@ echo '[{"agent":"codex","period":"first","lastActivity":"2025-01-02T00:00:00Z","
 {"modelName":"beta","cost":1},{"modelName":"alpha","cost":2}]},
 {"agent":"codex","period":"second","totalCost":1,"modelBreakdowns":[{"modelName":"gamma","cost":1}]}]'"#;
     let mut watch = Watch::start(script, &[]);
-    let frame = watch.until("Cache hit");
+    let frame = watch.until("q quit");
     assert!(frame.contains("alpha") && frame.contains("beta"), "{frame}");
     assert!(frame.contains("67%") && frame.contains("33%"), "{frame}");
+    assert!(frame.find("Cache hit") < frame.find("Model breakdown"));
+    assert!(frame.find("Main") < frame.find("Input"));
     watch.key(b"\x1b[B");
-    let frame = watch.until("Cache hit");
+    let frame = watch.until("q quit");
     assert!(frame.contains("Model  gamma") && !frame.contains("alpha"));
     watch.key(b"\r");
     assert!(watch.until("Cache hit").contains("Model  gamma"));
@@ -628,10 +633,7 @@ fn explorer_places_the_inspector_by_width_during_refresh() {
         watch.key(b"1");
         let frame = watch.until("Cache hit");
         let frame = frame.rsplit("\x1b[2J").next().unwrap();
-        assert!(
-            frame.contains("5 sessions") && frame.contains("$15.00"),
-            "{frame}"
-        );
+        assert!(frame.contains("5 sessions") && frame.contains("$15.00"));
         assert!(frame.contains("1–") && frame.contains("of 5"));
         if width >= 80 {
             assert!(frame.contains("updated within 5m"));
@@ -693,7 +695,7 @@ fn full_details_wrap_wide_titles_and_return_to_the_same_session() {
         list.lines()
             .any(|line| line.starts_with("> ") && line.contains("界") && line.contains("$2.00"))
     );
-    watch.resize(80, 21);
+    watch.resize(80, 19);
     watch.key(b"\x1b[A");
     watch.until("Cache hit");
     watch.key(b"\x1b[B");
@@ -1245,6 +1247,7 @@ fn explorer_footer_follows_the_inspector() {
     let frame = frame.rsplit("\x1b[2J").next().unwrap();
     assert!(frame.lines().next().unwrap().contains("[1 Explorer]"));
     assert!(frame.lines().last().unwrap().contains("Enter details"));
+    assert!(frame.lines().nth(1).unwrap().starts_with("$15.00"));
     assert!(frame.contains("Cache hit"));
     watch.quit(b"q");
 }

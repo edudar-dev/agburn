@@ -646,7 +646,6 @@ impl View {
         }
         let mut header = Vec::new();
         if explorer {
-            let amount = self.summary.amount();
             let tab = self.theme.explorer_tab();
             let tabs = format!("agburn  {tab}  2 Dashboard  3 Table");
             let time = match self.refreshed {
@@ -658,16 +657,15 @@ impl View {
                 ),
                 None => status.clone(),
             };
-            let mut left =
-                if indicator.is_none() && width >= tabs.len() + time.width() + amount.len() + 4 {
-                    aligned(&tabs, &time, width.saturating_sub(amount.len() + 2))
-                } else {
-                    format!("{time}  {tabs}")
-                };
-            if left.width() + amount.len() + 2 > width {
+            let mut left = if indicator.is_none() && width >= tabs.len() + time.width() + 2 {
+                aligned(&tabs, &time, width)
+            } else {
+                format!("{time}  {tabs}")
+            };
+            if left.width() > width {
                 left = format!("{time}  {tab}  2 Dashboard  3 Table");
             }
-            if left.width() + amount.len() + 2 > width {
+            if left.width() > width {
                 left = format!("{time}  {tab}");
             }
             if !full {
@@ -675,13 +673,13 @@ impl View {
                 left.push_str(&position);
                 left.push_str(action);
             }
-            banner = if full && self.refreshed.is_some() && parent.is_none() {
-                aligned(&left, &amount, width)
-            } else {
-                left
-            };
+            banner = left;
             if full && self.refreshed.is_some() {
-                let scope = self.summary.scope(&opts.window);
+                let scope = format!(
+                    "{}  {}",
+                    self.summary.amount(),
+                    self.summary.scope(&opts.window)
+                );
                 let range = position.trim_start_matches(" | ");
                 let legend = if width >= 80 {
                     "  ● updated within 5m"
