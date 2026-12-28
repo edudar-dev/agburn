@@ -1,4 +1,4 @@
-use agburn::render::{WatchList, clip};
+use agburn::render::{Emphasis, WatchList, clip};
 use std::{env, fmt::Write};
 
 #[derive(Clone, Copy)]
@@ -11,6 +11,8 @@ struct Palette {
     text: &'static str,
     accent: &'static str,
     selection: &'static str,
+    muted: &'static str,
+    track: &'static str,
     ink: u8,
     bar: u8,
 }
@@ -22,6 +24,8 @@ const LIGHT: Palette = Palette {
     text: "35;23;20",
     accent: "139;55;34",
     selection: "255;231;223",
+    muted: "92;78;74",
+    track: "207;197;194",
     ink: 28,
     bar: 202,
 };
@@ -31,6 +35,8 @@ const DARK: Palette = Palette {
     text: "240;229;226",
     accent: "248;145;119",
     selection: "54;32;26",
+    muted: "169;158;155",
+    track: "65;56;53",
     ink: 188,
     bar: 45,
 };
@@ -73,7 +79,7 @@ impl Theme {
         format!("{}{spaces}\x1b[0m", self.background())
     }
 
-    /// Keep each side of the divider on its pane's background.
+    /// Preserve the divider's cell spacing and let the two surfaces mark the boundary.
     pub(super) fn divider(self) -> String {
         let Some(palette) = self.0 else {
             return super::DIVIDER.to_owned();
@@ -81,7 +87,7 @@ impl Theme {
         format!(
             "{}\x1b[38;2;{}m │\x1b[48;2;{}m ",
             self.background(),
-            palette.text,
+            palette.background,
             palette.surface
         )
     }
@@ -165,6 +171,38 @@ impl Theme {
         }
         let _ = write!(out, "{tail}\x1b[38;2;{text}m{rest}\x1b[0m");
         out
+    }
+
+    pub(super) fn inspector(self, name: &'static str) -> impl Fn(&str, Emphasis) -> String {
+        let ink = self.0.map(|palette| rgb(name, palette.ink, INK_CHROMA));
+        move |text, style| {
+            let Some(palette) = self.0 else {
+                return text.to_owned();
+            };
+            let color = match style {
+                Emphasis::Muted => palette.muted,
+                Emphasis::Track => palette.track,
+                Emphasis::Agent => ink.as_deref().unwrap_or(palette.text),
+                Emphasis::Accent | Emphasis::Action => palette.accent,
+                Emphasis::Text | Emphasis::Bold => palette.text,
+            };
+            let track;
+            let text = if matches!(style, Emphasis::Track) {
+                track = text.replace('░', "█");
+                &track
+            } else {
+                text
+            };
+            let weight = if matches!(style, Emphasis::Bold | Emphasis::Action) {
+                "1;"
+            } else {
+                ""
+            };
+            format!(
+                "\x1b[48;2;{}m\x1b[{weight}38;2;{color}m{text}\x1b[0m",
+                palette.surface
+            )
+        }
     }
 
     pub(super) fn details(self, name: &'static str) -> impl Fn(String, bool) -> String {

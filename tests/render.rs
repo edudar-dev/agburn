@@ -464,7 +464,16 @@ fn watch_model_breakdown_preserves_known_costs_and_scales_bars() {
         assert!(lines[other].contains("$1.00"));
         let filled = |index: usize| lines[index].matches('█').count();
         assert!(filled(other) > 0);
-        assert_eq!(filled(large), filled(small) * 2);
+        let tracked = lines[large].matches('░').count();
+        if tracked > 0 {
+            let width = filled(large) + tracked;
+            for (index, cost) in [(large, 4), (small, 2), (other, 1)] {
+                assert_eq!(filled(index), (width * cost + 3) / 7);
+                assert_eq!(filled(index) + lines[index].matches('░').count(), width);
+            }
+        } else {
+            assert_eq!(filled(large), filled(small) * 2);
+        }
     }
     let preview = watch_inspector(&rows[0], offset, 46);
     assert!(preview.iter().any(|line| line == "+2 more  Enter details"));

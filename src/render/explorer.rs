@@ -279,7 +279,7 @@ impl<'a> Inspector<'a> {
     }
 
     pub fn preview(&self, height: usize, paint: impl Fn(String, bool) -> String) -> Vec<String> {
-        self.fields(height)
+        self.fields(height, MAX_MODELS)
             .into_iter()
             .map(|parts| {
                 let agent = parts
@@ -290,7 +290,29 @@ impl<'a> Inspector<'a> {
             .collect()
     }
 
-    fn fields(&self, height: usize) -> Vec<Line> {
+    /// Paint each span after fitting the preview to the available terminal cells.
+    pub fn styled_preview(
+        &self,
+        height: usize,
+        placement: Placement,
+        paint: impl Fn(&str, Emphasis) -> String,
+    ) -> Vec<String> {
+        let needed = match placement {
+            Placement::Beside => self.row.models().len().clamp(1, MAX_MODELS),
+            Placement::Below => MAX_MODELS,
+        };
+        self.fields(height, needed)
+            .into_iter()
+            .map(|parts| {
+                parts
+                    .into_iter()
+                    .map(|(text, role)| paint(&text, role))
+                    .collect()
+            })
+            .collect()
+    }
+
+    fn fields(&self, height: usize, needed: usize) -> Vec<Line> {
         use Emphasis::*;
         let row = self.row;
         let cells = session_cells(row, Some(self.offset));
@@ -302,6 +324,13 @@ impl<'a> Inspector<'a> {
             )
         };
         let amount = |v| format!("${:.3}", super::round_cost(v));
+        let tokens = |count| {
+            let value = super::fmt_tokens(count);
+            match value.strip_suffix(".0k") {
+                Some(whole) => format!("{whole}k"),
+                None => value,
+            }
+        };
         let costs = if let Some(parent) = self.parent {
             [
                 ("Total", amount(row.total_cost()), Bold),
@@ -316,9 +345,9 @@ impl<'a> Inspector<'a> {
             ]
         };
         let usage = [
-            ("Input", super::fmt_tokens(row.input_tokens), Text),
-            ("Cache", super::fmt_tokens(row.cache_tokens), Text),
-            ("Output", super::fmt_tokens(row.output_tokens), Text),
+            ("Input", tokens(row.input_tokens), Text),
+            ("Cache", tokens(row.cache_tokens), Text),
+            ("Output", tokens(row.output_tokens), Text),
         ];
         let times = [
             ("Started", time(row.started), Text),
@@ -329,9 +358,8 @@ impl<'a> Inspector<'a> {
         let groups = [costs, usage, times];
         const GROUP_GAPS: usize = 4;
         const IDENTITY: usize = 2;
-        let required =
-            IDENTITY + groups.iter().map(|group| group.len()).sum::<usize>() + 1 + MAX_MODELS;
-        let spacious = height >= required + GROUP_GAPS;
+        let fixed = IDENTITY + groups.iter().map(|group| group.len()).sum::<usize>() + 1;
+        let spacious = height >= fixed + needed + GROUP_GAPS;
         let margin = usize::from(spacious && self.width >= MIN_PANEL);
         let width = self.width - margin * 2;
         let mut lines = vec![
@@ -368,10 +396,10 @@ impl<'a> Inspector<'a> {
         if models.len() > slots && slots > 0 {
             let hidden = models.len() - slots + 1;
             models.truncate(slots - 1);
-            models.push(format!("+{hidden} more  Enter details"));
+            models.push(vec![(format!("+{hidden} more  Enter details"), Muted)]);
         }
-        models.resize(slots, String::new());
-        lines.extend(models.into_iter().map(|line| vec![(line, Agent)]));
+        models.resize(slots, Vec::new());
+        lines.extend(models);
         lines.truncate(height);
         lines
             .into_iter()
@@ -384,6 +412,12 @@ const MAX_MODELS: usize = 4;
 const MIN_PANEL: usize = 32;
 type Line = Vec<(String, Emphasis)>;
 
+/// A stacked inspector reserves a stable page size across selections.
+pub enum Placement {
+    Beside,
+    Below,
+}
+
 #[derive(Clone, Copy)]
 pub enum Emphasis {
     Text,
@@ -392,6 +426,7 @@ pub enum Emphasis {
     Agent,
     Action,
     Accent,
+    Track,
 }
 
 fn pair(label: &str, value: String, left: Emphasis, right: Emphasis, width: usize) -> Line {
@@ -442,10 +477,11 @@ enum Layout {
 }
 
 /// Use the aggregate's ordering and retain the distinction between free and unknown.
-fn model_fields(row: &Row, width: usize, layout: Layout) -> Vec<String> {
+fn model_fields(row: &Row, width: usize, layout: Layout) -> Vec<Line> {
+    use Emphasis::*;
     let models = row.models();
     match models {
-        [] => return vec!["Model  -".into()],
+        [] => return vec![vec![("Model  -".into(), Text)]],
         [usage] => {
             let mut name = super::sanitize_pretty_title(&usage.model);
             let suffix = match usage.known_cost() {
@@ -457,7 +493,7 @@ fn model_fields(row: &Row, width: usize, layout: Layout) -> Vec<String> {
             if matches!(layout, Layout::Preview) {
                 name = shorten(name, width.saturating_sub(label.len() + suffix.width()));
             }
-            return vec![format!("{label}{name}{suffix}")];
+            return vec![vec![(format!("{label}{name}{suffix}"), Agent)]];
         }
         _ => {}
     }
@@ -468,18 +504,38 @@ fn model_fields(row: &Row, width: usize, layout: Layout) -> Vec<String> {
                 return "-".to_owned();
             };
             let prefix = if usage.is_unpriced { "≥" } else { "" };
-            format!("{prefix}{}", super::fmt_usd(cost))
+            let amount = match layout {
+                Layout::Preview => format!("${:.3}", super::round_cost(cost)),
+                Layout::Full => super::fmt_usd(cost),
+            };
+            format!("{prefix}{amount}")
         })
         .collect();
     let money = costs.iter().map(|cost| cost.width()).max().unwrap_or(0);
-    let peak = models[0].cost;
+    let peak = match layout {
+        Layout::Preview => row.total_cost(),
+        Layout::Full => models[0].cost,
+    };
     const BAR_WIDTH: usize = 12;
     const MIN_NAME: usize = 8;
-    const SHARE: usize = "100%".len() + GAP;
-    let space = width.saturating_sub(money + GAP);
-    let show_share = space >= MIN_NAME + SHARE;
-    let space = space - if show_share { SHARE } else { 0 };
-    let bar = if space >= MIN_NAME + GAP + BAR_WIDTH {
+    const MONEY_WIDTH: usize = 9;
+    let money = if matches!(layout, Layout::Preview) && width >= MIN_PANEL {
+        money.max(MONEY_WIDTH)
+    } else {
+        money
+    };
+    let gap = if matches!(layout, Layout::Preview) {
+        1
+    } else {
+        GAP
+    };
+    let space = width.saturating_sub(money + gap);
+    let share_width = "100%".len() + gap;
+    let show_share = space >= MIN_NAME + share_width;
+    let space = space - if show_share { share_width } else { 0 };
+    let bar = if matches!(layout, Layout::Preview) && space >= MIN_TITLE + gap + MIN_NAME {
+        (space - MIN_TITLE - gap).min(BAR_WIDTH)
+    } else if space >= MIN_NAME + gap + BAR_WIDTH {
         const PREFERRED_NAME: usize = 13;
         space
             .saturating_sub(PREFERRED_NAME + GAP)
@@ -487,14 +543,14 @@ fn model_fields(row: &Row, width: usize, layout: Layout) -> Vec<String> {
     } else {
         0
     };
-    let name_width = space.saturating_sub(if bar > 0 { bar + GAP } else { 0 });
+    let name_width = space.saturating_sub(if bar > 0 { bar + gap } else { 0 });
     let mut lines = Vec::new();
     for (usage, cost) in models.iter().zip(costs) {
         let mut name = super::sanitize_pretty_title(&usage.model);
         if matches!(layout, Layout::Preview) {
             name = shorten(name, name_width);
         } else if name.width() > name_width {
-            lines.push(name);
+            lines.push(vec![(name, Agent)]);
             name = String::new();
         }
         let filled = if peak > 0.0 {
@@ -503,11 +559,6 @@ fn model_fields(row: &Row, width: usize, layout: Layout) -> Vec<String> {
             0
         };
         let padding = name_width.saturating_sub(name.width());
-        let blocks = if bar > 0 {
-            format!("  {:<bar$}", "█".repeat(filled))
-        } else {
-            String::new()
-        };
         let share = if show_share {
             const PERCENT: f64 = 100.0;
             let label = if row.total_cost() > 0.0 && usage.known_cost().is_some() {
@@ -515,16 +566,27 @@ fn model_fields(row: &Row, width: usize, layout: Layout) -> Vec<String> {
             } else {
                 "-".to_owned()
             };
-            format!("{label:>SHARE$}")
+            format!("{label:>share_width$}")
         } else {
             String::new()
         };
-        let figures = if matches!(layout, Layout::Preview) {
-            format!("  {cost:>money$}{share}")
-        } else {
-            format!("{share}  {cost:>money$}")
-        };
-        lines.push(format!("{name}{}{blocks}{figures}", " ".repeat(padding)));
+        let mut parts = vec![(format!("{name}{}", " ".repeat(padding)), Agent)];
+        if bar > 0 {
+            parts.push((" ".repeat(gap), Text));
+            parts.push(("█".repeat(filled.min(bar)), Agent));
+            let remainder = if matches!(layout, Layout::Preview) {
+                "░"
+            } else {
+                " "
+            };
+            parts.push((remainder.repeat(bar.saturating_sub(filled)), Track));
+        }
+        let cost = format!("{}{cost:>money$}", " ".repeat(gap));
+        match layout {
+            Layout::Preview => parts.extend([(cost, Agent), (share, Muted)]),
+            Layout::Full => parts.extend([(share, Agent), (cost, Agent)]),
+        }
+        lines.push(parts);
     }
     lines
 }
@@ -573,7 +635,7 @@ fn detail_fields(inspector: &Inspector<'_>) -> Vec<(String, bool)> {
     fields.extend(
         model_fields(row, width, Layout::Full)
             .into_iter()
-            .map(|line| (line, true)),
+            .map(|line| (line.into_iter().map(|(text, _)| text).collect(), true)),
     );
     fields.push((String::new(), false));
     let tokens =

@@ -5,8 +5,8 @@ use agburn::{
     aggregate::{Children, Row, WatchReport, sort_by_updated, watch_report},
     metadata::SessionKey,
     render::{
-        Inspector, PIPE_SEPARATOR, WatchList, WatchOrder, agent_name, child_header, clip,
-        render_models, render_sessions, report_list,
+        Inspector, PIPE_SEPARATOR, Placement, WatchList, WatchOrder, agent_name, child_header,
+        clip, render_models, render_sessions, report_list,
     },
 };
 use chrono::{DateTime, Local};
@@ -456,14 +456,19 @@ impl View {
                 },
                 parent,
             }
-            .preview(
+            .styled_preview(
                 if side {
                     available
                 } else {
                     const MIN_PAGE: usize = 2;
                     available.saturating_sub(1 + MIN_PAGE)
                 },
-                self.theme.details(agent_name(row.key.agent)),
+                if side {
+                    Placement::Beside
+                } else {
+                    Placement::Below
+                },
+                self.theme.inspector(agent_name(row.key.agent)),
             ),
             _ => Vec::new(),
         };
