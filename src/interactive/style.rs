@@ -64,6 +64,28 @@ impl Theme {
         })
     }
 
+    /// Paint unused list cells with the same background as unselected sessions.
+    pub(super) fn empty_list_row(self, width: usize) -> String {
+        let spaces = " ".repeat(width);
+        if self.0.is_none() {
+            return spaces;
+        }
+        format!("{}{spaces}\x1b[0m", self.background())
+    }
+
+    /// Keep each side of the divider on its pane's background.
+    pub(super) fn divider(self) -> String {
+        let Some(palette) = self.0 else {
+            return super::DIVIDER.to_owned();
+        };
+        format!(
+            "{}\x1b[38;2;{}m │\x1b[48;2;{}m ",
+            self.background(),
+            palette.text,
+            palette.surface
+        )
+    }
+
     /// Keep the spinner's position independent of the wordmark.
     pub(super) fn banner(self, line: &str, status: &str) -> String {
         let Some(palette) = self.0 else {

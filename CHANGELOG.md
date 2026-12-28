@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- CLI: fill Explorer's panes through the divider padding and empty rows in both themes.
+
 - CLI: Explorer shows report spend, recent activity, contextual shortcuts and a
   proportional inspector in interactive watch.
 
