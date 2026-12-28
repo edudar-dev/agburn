@@ -2,7 +2,7 @@
 
 See which coding sessions cost the most and what their subagents spent.
 
-![agburn Explorer showing a $12 Codex session with $8 in main work, $4 across two children and a two-model breakdown](docs/watch-explorer.svg)
+![agburn Explorer showing a $12 Codex session with $8 in main work, $4 across two children and a two-model breakdown](docs/watch-explorer.png)
 
 **Interactive watch is unreleased.** This example uses synthetic data. Try it from a
 [source checkout](#install) with Rust, a C compiler and Bun.
@@ -124,6 +124,12 @@ in Explorer. Follow the example above to trace a $20 report.
 | `m` | Toggle model breakdowns in Table. Start expanded with `--by-model`. |
 | `r` | Refresh now unless a refresh is underway |
 | `q` / Ctrl+C | Quit |
+
+Explorer shows the combined cost of the selected root sessions. The colored strip
+shows how that cost divides among agents. A dot beside an update time means the
+session had activity within five minutes of the last successful refresh. The session
+may have ended. At 120 columns and wider the inspector sits beside the list. On
+narrower terminals it appears below the list when height permits.
 
 Sorting applies after the time window and limit. A failed refresh keeps the last
 successful report visible. Interactive Codex uses unified pricing from launch.

@@ -127,7 +127,7 @@ jobs:
           cp "target/${{ matrix.rust_target }}/release/agburn${{ matrix.exe_ext }}" "$stage_dir/"
           cp LICENSE README.md THIRD_PARTY_NOTICES.md "$stage_dir/"
           mkdir -p "$stage_dir/docs"
-          cp docs/watch-explorer.svg "$stage_dir/docs/"
+          cp docs/watch-explorer.png "$stage_dir/docs/"
 
       - name: Smoke test staged binaries
         shell: bash

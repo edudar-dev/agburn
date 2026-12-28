@@ -21,7 +21,7 @@ class ReleaseTests(unittest.TestCase):
     def test_explorer_image_resolves_in_release_archives(self):
         steps = workflow["jobs"]["build"]["steps"]
         stage = next(step["run"] for step in steps if step.get("name") == "Stage release files")
-        image = Path("docs/watch-explorer.svg")
+        image = Path("docs/watch-explorer.png")
         with tempfile.TemporaryDirectory() as directory:
             root = Path(directory)
             for source in map(Path, ["README.md", "LICENSE", "THIRD_PARTY_NOTICES.md", image]):

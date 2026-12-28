@@ -447,7 +447,7 @@ impl View {
         } else {
             width
         };
-        let inspector = match selected {
+        let mut inspector = match selected {
             Some((last, row)) if self.screen == Screen::Explorer => Inspector {
                 row,
                 offset: *last.offset(),
@@ -463,13 +463,17 @@ impl View {
                     available
                 } else {
                     const MIN_PAGE: usize = 2;
-                    available.saturating_sub(HEADER_LINES + MIN_PAGE)
+                    available.saturating_sub(1 + MIN_PAGE)
                 },
                 self.theme.details(agent_name(row.key.agent)),
             ),
             _ => Vec::new(),
         };
-        let below = if !side && available > inspector.len() + usize::from(explorer) {
+        if side {
+            let pane = width - list_width - DIVIDER.width();
+            inspector.resize(available, self.theme.banner(&" ".repeat(pane), ""));
+        }
+        let below = if full && !side && available > inspector.len() + 1 {
             inspector.len()
         } else {
             0
@@ -483,9 +487,9 @@ impl View {
         let available = available - below - summary.len();
         // On short terminals give the separator's line to the selected session.
         let expanded = self.screen == Screen::Table && self.by_model;
-        let headers = if explorer && full && available >= HEADER_LINES {
-            1
-        } else if self.screen == Screen::Dashboard && self.refreshed.is_some() {
+        let headers = if (explorer && full)
+            || (self.screen == Screen::Dashboard && self.refreshed.is_some())
+        {
             usize::from(available >= HEADER_LINES)
         } else if available < HEADER_LINES {
             0
@@ -643,7 +647,8 @@ impl View {
         let mut header = Vec::new();
         if explorer {
             let amount = self.summary.amount();
-            let tabs = "agburn  1 Explorer  2 Dashboard  3 Table";
+            let tab = self.theme.explorer_tab();
+            let tabs = format!("agburn  {tab}  2 Dashboard  3 Table");
             let time = match self.refreshed {
                 Some(last) if indicator.is_none() => format!("● {}", last.format("%H:%M:%S")),
                 Some(last) => format!(
@@ -653,12 +658,17 @@ impl View {
                 ),
                 None => status.clone(),
             };
-            let mut left = format!("{time}  {tabs}");
+            let mut left =
+                if indicator.is_none() && width >= tabs.len() + time.width() + amount.len() + 4 {
+                    aligned(&tabs, &time, width.saturating_sub(amount.len() + 2))
+                } else {
+                    format!("{time}  {tabs}")
+                };
             if left.width() + amount.len() + 2 > width {
-                left = format!("{time}  1 Explorer  2 Dashboard  3 Table");
+                left = format!("{time}  {tab}  2 Dashboard  3 Table");
             }
             if left.width() + amount.len() + 2 > width {
-                left = format!("{time}  1 Explorer");
+                left = format!("{time}  {tab}");
             }
             if !full {
                 left = format!("{time} Explorer");
@@ -687,7 +697,7 @@ impl View {
                 header.push(self.theme.banner(&line, ""));
                 header.push(self.summary.strip(self.theme, width));
             }
-            if footer {
+            if footer && self.refreshed.is_some() {
                 let navigation = if parent.is_some() {
                     "← Back"
                 } else if action.is_empty() {
@@ -698,8 +708,9 @@ impl View {
                 let keys = format!(
                     "↑ Prev  ↓ Next  Enter details  {navigation}  s Sort  r Refresh  q quit"
                 );
+                let compact = format!("↑↓  Enter details  {navigation}  s Sort  r Refresh  q quit");
                 let keys = if keys.width() > width {
-                    "↑↓  Enter details  ←/→  s Sort  r Refresh  q quit"
+                    &compact
                 } else {
                     &keys
                 };

@@ -504,7 +504,7 @@ fn watch_model_breakdown_fits_narrow_unicode_and_zero_costs() {
         );
         assert_eq!(
             lines.iter().filter(|line| line.ends_with("$0.00")).count(),
-            4
+            5
         );
     }
     assert!(

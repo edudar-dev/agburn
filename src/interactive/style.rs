@@ -77,6 +77,14 @@ impl Theme {
         )
     }
 
+    pub(super) fn explorer_tab(self) -> &'static str {
+        if self.0.is_some() {
+            "1 Explorer"
+        } else {
+            "[1 Explorer]"
+        }
+    }
+
     pub(super) fn tabs(self, line: &str, status: &str) -> String {
         let Some(palette) = self.0 else {
             return line.to_owned();

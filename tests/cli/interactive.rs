@@ -484,6 +484,10 @@ echo '[{"agent":"codex","period":"parent","totalCost":0.555},{"agent":"codex","p
     for key in [b"".as_slice(), b"\r"] {
         watch.key(key);
         let frame = watch.until("Cache hit");
+        assert!(
+            frame.contains("Subagents") && frame.contains("1 →"),
+            "{frame}"
+        );
         let details = frame.rsplit_once("Started").unwrap().1;
         let ends = ["$1.00", "$0.555", "$0.445"].map(|cost| {
             let line = details.lines().find(|line| line.contains(cost)).unwrap();
@@ -562,6 +566,7 @@ echo '[{"agent":"codex","period":"first","lastActivity":"2025-01-02T00:00:00Z","
     let mut watch = Watch::start(script, &[]);
     let frame = watch.until("Cache hit");
     assert!(frame.contains("alpha") && frame.contains("beta"), "{frame}");
+    assert!(frame.contains("67%") && frame.contains("33%"), "{frame}");
     watch.key(b"\x1b[B");
     let frame = watch.until("Cache hit");
     assert!(frame.contains("Model  gamma") && !frame.contains("alpha"));
@@ -1236,11 +1241,9 @@ while [ -e "$HOME/pricing" ]; do :; done"#,
 #[test]
 fn explorer_footer_follows_the_inspector() {
     let mut watch = Watch::start(SESSIONS, &[]);
-    watch.until("Cache hit");
-    watch.key(b"1");
     let frame = watch.until("q quit");
     let frame = frame.rsplit("\x1b[2J").next().unwrap();
-    assert!(frame.lines().next().unwrap().contains("1 Explorer"));
+    assert!(frame.lines().next().unwrap().contains("[1 Explorer]"));
     assert!(frame.lines().last().unwrap().contains("Enter details"));
     assert!(frame.contains("Cache hit"));
     watch.quit(b"q");

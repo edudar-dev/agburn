@@ -236,7 +236,7 @@ pub fn clip(line: &str, columns: usize) -> &str {
 
 /// Keep the list page size stable when selection changes.
 pub fn watch_inspector(row: &Row, offset: FixedOffset, width: usize) -> Vec<String> {
-    inspector_lines(row, offset, width, |line, _| line)
+    inspector_lines(row, offset, width, |line, _| line.trim_end().to_owned())
 }
 
 /// Decorate each field after clipping to the inspector width.
@@ -281,7 +281,11 @@ impl<'a> Inspector<'a> {
     pub fn preview(&self, height: usize, paint: impl Fn(String, bool) -> String) -> Vec<String> {
         detail_fields(self, Layout::Preview(height))
             .into_iter()
-            .map(|(field, agent)| paint(shorten(field, self.width), agent))
+            .map(|(field, agent)| {
+                let field = shorten(field, self.width);
+                let padding = self.width.saturating_sub(field.width());
+                paint(format!("{field}{}", " ".repeat(padding)), agent)
+            })
             .collect()
     }
 }
@@ -346,9 +350,15 @@ fn model_fields(row: &Row, width: usize, layout: Layout) -> Vec<String> {
     let peak = models[0].cost;
     const BAR_WIDTH: usize = 12;
     const MIN_NAME: usize = 8;
+    const SHARE: usize = "100%".len() + GAP;
     let space = width.saturating_sub(money + GAP);
+    let show_share = space >= MIN_NAME + SHARE;
+    let space = space - if show_share { SHARE } else { 0 };
     let bar = if space >= MIN_NAME + GAP + BAR_WIDTH {
-        BAR_WIDTH
+        const PREFERRED_NAME: usize = 13;
+        space
+            .saturating_sub(PREFERRED_NAME + GAP)
+            .clamp(MIN_NAME, BAR_WIDTH)
     } else {
         0
     };
@@ -373,8 +383,19 @@ fn model_fields(row: &Row, width: usize, layout: Layout) -> Vec<String> {
         } else {
             String::new()
         };
+        let share = if show_share {
+            const PERCENT: f64 = 100.0;
+            let label = if row.total_cost() > 0.0 && usage.known_cost().is_some() {
+                format!("{:.0}%", usage.cost / row.total_cost() * PERCENT)
+            } else {
+                "-".to_owned()
+            };
+            format!("{label:>SHARE$}")
+        } else {
+            String::new()
+        };
         lines.push(format!(
-            "{name}{}{blocks}  {cost:>money$}",
+            "{name}{}{blocks}{share}  {cost:>money$}",
             " ".repeat(padding)
         ));
     }
@@ -390,20 +411,32 @@ fn detail_fields(inspector: &Inspector<'_>, layout: Layout) -> Vec<(String, bool
     } = *inspector;
     let cells = session_cells(row, Some(offset));
     let id = super::sanitize_pretty_title(&row.key.id);
+    let id = if matches!(layout, Layout::Preview(_)) {
+        format!("#{id}")
+    } else {
+        id
+    };
     let money = cells[TOTAL_COLUMN]
         .width()
         .max(cells[MAIN].width())
         .max(cells[CHILD].width());
-    let tokens = row
-        .input_tokens
-        .max(row.output_tokens)
-        .max(row.cache_tokens)
-        .to_string()
-        .len();
+    let money = match layout {
+        Layout::Preview(_) => width.saturating_sub("Total    ".len()).max(money),
+        Layout::Full => money,
+    };
+    let values =
+        [row.input_tokens, row.cache_tokens, row.output_tokens].map(|value| match layout {
+            Layout::Preview(_) => super::fmt_tokens(value),
+            Layout::Full => value.to_string(),
+        });
+    let tokens = values.iter().map(String::len).max().unwrap_or(0);
+    let tokens = match layout {
+        Layout::Preview(_) => width.saturating_sub("Input    ".len()).max(tokens),
+        Layout::Full => tokens,
+    };
     let mut fields = vec![
         (cells[TITLE_COLUMN].clone(), false),
         (format!("{}  {id}", cells[AGENT]), true),
-        (String::new(), false),
         (format!("Started  {}", cells[STARTED]), false),
         (
             format!(
@@ -423,21 +456,31 @@ fn detail_fields(inspector: &Inspector<'_>, layout: Layout) -> Vec<(String, bool
         fields.push((String::new(), false));
     } else {
         fields.push((format!("Main     {:>money$}", cells[MAIN]), true));
-        fields.push((
-            format!("Child    {:>money$}  ({} children)", cells[CHILD], row.kids),
-            true,
-        ));
+        fields.push((format!("Child    {:>money$}", cells[CHILD]), true));
+        if row.kids > 0 {
+            fields.push((format!("Subagents  {} →", row.kids), true));
+        } else {
+            fields.push((String::new(), false));
+        }
     }
     let usage = [
-        format!("Input    {:>tokens$}", row.input_tokens),
-        format!("Cache    {:>tokens$}", row.cache_tokens),
-        format!("Output   {:>tokens$}", row.output_tokens),
-        format!("Cache hit  {}", cells[super::CACHE_PCT_COLUMN]),
+        format!("Input    {:>tokens$}", values[0]),
+        format!("Cache    {:>tokens$}", values[1]),
+        format!("Output   {:>tokens$}", values[2]),
+        format!(
+            "Cache hit  {:>size$}",
+            cells[super::CACHE_PCT_COLUMN],
+            size = tokens.saturating_sub(2)
+        ),
     ];
     let models = model_fields(row, width, layout);
+    if row.models().len() > 1 {
+        fields.push(("Model breakdown".into(), false));
+    }
     match layout {
         Layout::Preview(height) => {
             let slots = height.saturating_sub(fields.len() + usage.len());
+            let slots = slots.max(1);
             fields.extend(
                 preview_models(models, slots)
                     .into_iter()
@@ -451,6 +494,9 @@ fn detail_fields(inspector: &Inspector<'_>, layout: Layout) -> Vec<(String, bool
         }
     }
     fields.extend(usage.map(|line| (line, false)));
+    if let Layout::Preview(height) = layout {
+        fields.truncate(height);
+    }
     fields
 }
 
