@@ -200,7 +200,8 @@ fi"#;
     watch.key(b"r");
     watch.until("Refreshing");
     watch.key(b"2");
-    let dashboard = watch.until_count("(untitled)", 2);
+    // The pending child frame can also contain two untitled rows.
+    let dashboard = watch.until("$1.00");
     assert!(dashboard.contains("Refreshing") && dashboard.contains("2 sessions"));
     assert!(dashboard.contains("$6.00") && dashboard.contains("TOTAL ↓"));
     assert!(
