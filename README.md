@@ -1,18 +1,21 @@
 # agburn
 
-See where your AI coding-agent spend goes, one row per session.
+See which coding sessions cost the most and what their subagents spent.
+
+![agburn Explorer showing a $12 Codex session with $8 in main work, $4 across two children and a two-model breakdown](docs/watch-explorer.svg)
+
+**Interactive watch is unreleased.** This example uses synthetic data. Try it from a
+[source checkout](#install) with Rust, a C compiler and Bun.
+
+```bash
+AGBURN_CCUSAGE="bunx ccusage@latest" cargo run --locked -- --watch
+```
 
 `agburn` joins cost and token data from [ccusage](https://github.com/ryoppippi/ccusage)
 with session titles and activity times read from each agent's local files. Subagent
 and child sessions are folded into their parent.
 
 Supported agents: **Claude Code**, **Codex CLI**, **Antigravity** (IDE and CLI).
-
-```
-AGENT       | ID       | STARTED     | UPDATED     |    DUR |   TOTAL |    MAIN |   CHILD | KIDS |      IN |    CACHE |     OUT | CACHE% | CHAT NAME
-claude      | 3f9c2a1b | 11-30 09:12 | 11-30 11:40 |  2h28m |  $14.20 |  $11.05 |   $3.15 |   +4 |  210.4k |   18.32M |   96.1k |    99% | Refactor billing export
-codex       | 8d71e0c4 | 11-29 16:03 | 11-29 16:41 |    38m |   $2.87 |   $2.87 |   $0.00 |    0 |   88.0k |    1.21M |   12.5k |    93% | Fix flaky integration test
-```
 
 ## Install
 
@@ -97,27 +100,34 @@ agburn --today --by-model   # split each session's burn by model
 agburn -f csv > usage.csv   # also: json, jsonl
 ```
 
-With pretty output and both stdin and stdout connected to terminals, `--watch` opens
-in Explorer. Press `Enter` for full session details and `Esc` to return. Use Page Up and
-Page Down in details to see all models when the inspector runs out of room. Press `2` for
-Dashboard to see spend by agent across all sessions in the report. Press `3` for Table and
-`1` to return to Explorer. In Table, `--by-model`
-starts with model breakdowns visible and `m` toggles them. Press `r` to refresh now and
-`q` or Ctrl+C to quit. Up/Down selects a session and Page Up/Page Down moves by a
-screenful, paging through long model breakdowns. In the status line, `1 + 3–4 of 5` means
-line 1 stays visible while you page through model lines 3 and 4. The `>` cursor follows
-the session across views, sorting, refresh and resize. The header stays fixed and long lines are
-clipped. Press `s` to switch between last updated and total cost, highest first. Sorting
-applies after the time window and limit. An animated indicator beside `Refreshing` shows
-collection in progress.
-The first report shows a loading message until it succeeds or fails. Only a successful
-report with no selected sessions shows the empty message. Later refreshes and errors
-keep the last successful report visible.
-A refresh already in progress ignores `r`. Interactive Codex uses unified pricing from
-launch. Piped output and machine formats keep their streaming behavior.
+### Investigate a session
 
-In Explorer, press Right on a session with children to see each child's share of CHILD.
-Press Left or Esc to return to the parent.
+With pretty output and both stdin and stdout connected to terminals, `--watch` opens
+in Explorer. Follow the example above to trace a $20 report.
+
+1. Press **2** for Dashboard. Codex accounts for $14 (70%) across two sessions.
+2. Press **1** and select **Refactor billing export**. Explorer shows $12 for the
+   whole session, including $8 for the parent and $4 for its two children. Across
+   the tree, gpt-5.4 accounts for $8 and gpt-5.4-mini for $4.
+3. Press **Right** to see where the $4 went. **Audit rounding** cost $3 (75%) and
+   **Check fixtures** cost $1 (25%). Press **Left** to return.
+4. Press **3** for Table to compare the main and child costs across all three sessions.
+
+| Keys | Action |
+| --- | --- |
+| `1` / `2` / `3` | Explorer / Dashboard / Table |
+| ↑ / ↓ | Select a session |
+| Right / Left | Open children in Explorer / return to the parent |
+| Enter / Esc | Open full details / go back |
+| Page Up / Page Down | Page through sessions, details or model lines |
+| `s` | Sort the selected report by last update or total cost, highest first |
+| `m` | Toggle model breakdowns in Table. Start expanded with `--by-model`. |
+| `r` | Refresh now unless a refresh is underway |
+| `q` / Ctrl+C | Quit |
+
+Sorting applies after the time window and limit. A failed refresh keeps the last
+successful report visible. Interactive Codex uses unified pricing from launch.
+Piped output and machine formats keep their streaming behavior.
 
 Interactive watch uses color when `COLORTERM` is `truecolor` or `24bit`. It defaults to
 dark and uses light colors when the last `COLORFGBG` field is 7 or 9–15. Set `NO_COLOR=1`

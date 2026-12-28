@@ -36,6 +36,30 @@ function loggedText() {
   return logged.mock.calls.map((call) => call.arguments.join(" ")).join("\n");
 }
 
+test("both home routes show the watch preview before the published installers", async () => {
+  const fetch = mock.method(globalThis, "fetch", () => {
+    throw new Error("unexpected network request");
+  });
+  for (const path of ["/", "/index.html"]) {
+    const response = await worker.fetch(new Request("https://agburn.edudar.dev" + path));
+    assert.equal(response.status, 200);
+    const page = await response.text();
+    assert.doesNotMatch(page, /<script|<link|<img|url\(|OpenCode|Gemini CLI/i);
+    const preview = page.split("curl -fsSL")[0];
+    assert.match(preview, /Unreleased/);
+    assert.match(preview, /cargo run --locked -- --watch/);
+    for (const view of ["Explorer", "Dashboard", "Table"]) {
+      assert.match(preview, new RegExp('type="radio" name="view" value="' + view + '"'));
+    }
+    assert.match(preview, /Refactor billing export/);
+    assert.match(preview, /gpt-5\.4-mini/);
+    assert.match(preview, /Audit rounding/);
+    assert.match(preview, /Check fixtures/);
+    assert.match(preview, /70\.0%/);
+  }
+  assert.equal(fetch.mock.callCount(), 0);
+});
+
 test("serves the installer of the looked-up release", async () => {
   const tagged = REPO_URL + "/releases/download/v9.9.9/install.sh";
   const { response } = await requestInstaller({
