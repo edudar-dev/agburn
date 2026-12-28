@@ -619,8 +619,13 @@ fn explorer_and_table_share_selection_sort_and_model_preference() {
 
 #[test]
 fn explorer_places_the_inspector_by_width_during_refresh() {
+    let now = chrono::Utc::now().to_rfc3339();
+    let report = SESSIONS.replace(
+        "\"period\":\"e\"",
+        &format!(r#""period":"e","lastActivity":"{now}""#),
+    );
     let script = format!(
-        "if test -f \"$HOME/pending\"; then while test -f \"$HOME/pending\"; do :; done; fi\n{SESSIONS}"
+        "if test -f \"$HOME/pending\"; then while test -f \"$HOME/pending\"; do :; done; fi\n{report}"
     );
     let mut watch = Watch::start(&script, &[]);
     watch.until("Cache hit");
@@ -638,22 +643,14 @@ fn explorer_places_the_inspector_by_width_during_refresh() {
         if width >= 80 {
             assert!(frame.contains("updated within 5m"));
         }
-        if width >= 120 {
-            let split = frame
-                .lines()
-                .find(|line| line.starts_with("> "))
-                .unwrap()
-                .split_once('│')
-                .unwrap()
-                .0
-                .width();
-            assert!((65..=72).contains(&(split * 100 / usize::from(width))));
-        }
         assert!(frame.contains("Refreshing"), "{frame}");
         assert!(frame.lines().all(|line| line.width() <= usize::from(width)));
         let cursor = frame.lines().find(|line| line.starts_with("> ")).unwrap();
-        assert!(cursor.contains("$1.00") && cursor.contains("(untitled)"));
+        assert!(cursor.contains("$1.00") && cursor.contains("(untitled)") && cursor.contains("●"));
         assert_eq!(cursor.contains("│"), width >= 120);
+        if let Some((left, _)) = cursor.split_once('│') {
+            assert!((65..=72).contains(&(left.width() * 100 / usize::from(width))));
+        }
         assert!(frame.contains("Started") && frame.contains("Child") && frame.contains("Output"));
     }
     fs::remove_file(pending).unwrap();
@@ -695,7 +692,7 @@ fn full_details_wrap_wide_titles_and_return_to_the_same_session() {
         list.lines()
             .any(|line| line.starts_with("> ") && line.contains("界") && line.contains("$2.00"))
     );
-    watch.resize(80, 19);
+    watch.resize(80, 23);
     watch.key(b"\x1b[A");
     watch.until("Cache hit");
     watch.key(b"\x1b[B");
@@ -849,6 +846,7 @@ fi"#;
     let failed = watch.until(": failed");
     assert!(failed.contains("Error:"));
     assert!(failed.contains("Loading"));
+    assert!(failed.contains("r retry") && failed.contains("q quit"));
     assert!(!failed.contains("no sessions"));
     watch.key(b"r");
     let retry = watch.until("no sessions in window yet");
@@ -1241,13 +1239,20 @@ while [ -e "$HOME/pricing" ]; do :; done"#,
 }
 
 #[test]
-fn explorer_footer_follows_the_inspector() {
-    let mut watch = Watch::start(SESSIONS, &[]);
-    let frame = watch.until("q quit");
-    let frame = frame.rsplit("\x1b[2J").next().unwrap();
+fn stacked_paging_keeps_every_session_visible_across_model_counts() {
+    let report = r#"printf '[{"agent":"codex","period":"z","totalCost":1},{"agent":"codex","period":"y","totalCost":2},{"agent":"codex","period":"x","totalCost":3},{"agent":"codex","period":"w","totalCost":4,"modelBreakdowns":[{"modelName":"first","cost":2},{"modelName":"last","cost":2}]},{"agent":"codex","period":"v","totalCost":5},{"agent":"codex","period":"u","totalCost":6},{"agent":"codex","period":"t","totalCost":7},{"agent":"codex","period":"r","totalCost":9},{"agent":"codex","period":"s","totalCost":8}]'"#;
+    let mut watch = Watch::start(report, &[]);
+    let initial = watch.until("q quit");
+    let frame = initial.rsplit("\x1b[2J").next().unwrap();
     assert!(frame.lines().next().unwrap().contains("[1 Explorer]"));
     assert!(frame.lines().last().unwrap().contains("Enter details"));
-    assert!(frame.lines().nth(1).unwrap().starts_with("$15.00"));
-    assert!(frame.contains("Cache hit"));
+    assert!(frame.lines().nth(1).unwrap().starts_with("$45.00"));
+    watch.resize(80, 24);
+    watch.key(b"1");
+    let first = watch.until("q quit");
+    watch.key(b"\x1b[6~");
+    let next = watch.until("q quit");
+    assert!(first.contains("1–3 of 9") && next.contains("4–6 of 9"));
+    assert!(next.contains("first") && next.contains("last"));
     watch.quit(b"q");
 }

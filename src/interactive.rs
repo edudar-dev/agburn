@@ -438,9 +438,7 @@ impl View {
         let explorer = self.screen == Screen::Explorer;
         const FULL_HEADER_HEIGHT: usize = 9;
         let full = explorer && available >= FULL_HEADER_HEIGHT;
-        let footer = full;
-        let extra = if full { 2 } else { 0 };
-        let available = available.saturating_sub(extra + usize::from(footer));
+        let available = available.saturating_sub(if full { 3 } else { 0 });
         let side = self.screen == Screen::Explorer && selected.is_some() && width >= SIDE_BY_SIDE;
         let list_width = if side {
             (width - DIVIDER.width()) * LIST_PERCENT / PERCENT
@@ -663,39 +661,28 @@ impl View {
                 format!("{time}  {tabs}")
             };
             if left.width() > width {
-                left = format!("{time}  {tab}  2 Dashboard  3 Table");
-            }
-            if left.width() > width {
                 left = format!("{time}  {tab}");
             }
             if !full {
-                left = format!("{time} Explorer");
-                left.push_str(&position);
-                left.push_str(action);
+                left = format!("{time} Explorer{position}{action}");
+            }
+            if self.refreshed.is_none() && indicator.is_none() {
+                left = format!("Failed  r retry  q quit  {tab}");
             }
             banner = left;
             if full && self.refreshed.is_some() {
-                let scope = format!(
-                    "{}  {}",
-                    self.summary.amount(),
-                    self.summary.scope(&opts.window)
-                );
+                let scope = self.summary.scope(&opts.window);
                 let range = position.trim_start_matches(" | ");
-                let legend = if width >= 80 {
-                    "  ● updated within 5m"
-                } else {
-                    ""
-                };
-                let label = if scope.width() + legend.width() + range.width() + 2 <= width {
-                    format!("{scope}{legend}")
-                } else {
-                    scope
-                };
+                let legend = "  ● updated within 5m";
+                let label =
+                    if width >= 80 && scope.width() + legend.width() + range.width() + 2 <= width {
+                        format!("{scope}{legend}")
+                    } else {
+                        scope
+                    };
                 let line = aligned(&label, range, width);
                 header.push(self.theme.banner(&line, ""));
                 header.push(self.summary.strip(self.theme, width));
-            }
-            if footer && self.refreshed.is_some() {
                 let navigation = if parent.is_some() {
                     "← Back"
                 } else if action.is_empty() {

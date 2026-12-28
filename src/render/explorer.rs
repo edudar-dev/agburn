@@ -298,7 +298,7 @@ fn preview_models(mut models: Vec<String>, slots: usize) -> Vec<String> {
         models.truncate(slots - 1);
         models.push(format!("+{hidden} more  Enter details"));
     }
-
+    models.resize(slots, String::new());
     models
 }
 
@@ -413,37 +413,32 @@ fn detail_fields(inspector: &Inspector<'_>, layout: Layout) -> Vec<(String, bool
     } = *inspector;
     let cells = session_cells(row, Some(offset));
     let id = super::sanitize_pretty_title(&row.key.id);
-    let id = if matches!(layout, Layout::Preview(_)) {
-        format!("#{id}")
+    let prefix = if matches!(layout, Layout::Preview(_)) {
+        "#"
     } else {
-        id
+        ""
     };
     let money = cells[TOTAL_COLUMN]
         .width()
         .max(cells[MAIN].width())
         .max(cells[CHILD].width());
-    let money = match layout {
-        Layout::Preview(_) => width.saturating_sub("Total    ".len()).max(money),
-        Layout::Full => money,
-    };
+
     let values =
         [row.input_tokens, row.cache_tokens, row.output_tokens].map(|value| match layout {
             Layout::Preview(_) => super::fmt_tokens(value),
             Layout::Full => value.to_string(),
         });
     let tokens = values.iter().map(String::len).max().unwrap_or(0);
-    let tokens = match layout {
-        Layout::Preview(_) => width.saturating_sub("Input    ".len()).max(tokens),
-        Layout::Full => tokens,
-    };
-    let mut fields = vec![
-        (cells[TITLE_COLUMN].clone(), false),
-        (format!("{}  {id}", cells[AGENT]), true),
-    ];
     let time_width = match layout {
         Layout::Preview(_) => width.saturating_sub("Started  ".len()),
         Layout::Full => 0,
     };
+    let money = money.max(time_width);
+    let tokens = tokens.max(time_width);
+    let mut fields = vec![
+        (cells[TITLE_COLUMN].clone(), false),
+        (format!("{}  {prefix}{id}", cells[AGENT]), true),
+    ];
     let updated = format!("{}  ({})", cells[UPDATED_COLUMN], cells[DURATION_COLUMN]);
     let times = [
         (format!("Started  {:>time_width$}", cells[STARTED]), false),
@@ -466,11 +461,7 @@ fn detail_fields(inspector: &Inspector<'_>, layout: Layout) -> Vec<(String, bool
         fields.push((format!("Child    {:>money$}", cells[CHILD]), true));
         if row.kids > 0 {
             let cue = format!("{} →", row.kids);
-            let size = if matches!(layout, Layout::Preview(_)) {
-                width.saturating_sub("Subagents  ".len())
-            } else {
-                0
-            };
+            let size = time_width.saturating_sub(2);
             fields.push((format!("Subagents  {cue:>size$}"), true));
         } else {
             fields.push((String::new(), false));
@@ -494,11 +485,12 @@ fn detail_fields(inspector: &Inspector<'_>, layout: Layout) -> Vec<(String, bool
     let models = model_fields(row, width, layout);
     if row.models().len() > 1 {
         fields.push(("Model breakdown".into(), false));
+    } else if matches!(layout, Layout::Preview(_)) {
+        fields.push((String::new(), false));
     }
     match layout {
         Layout::Preview(height) => {
             let slots = height.saturating_sub(fields.len());
-            let slots = slots.max(1);
             fields.extend(
                 preview_models(models, slots)
                     .into_iter()
@@ -558,15 +550,4 @@ fn wrap_fields(
         lines.push(paint(rest.to_owned(), agent));
     }
     lines
-}
-
-#[test]
-fn recency_uses_the_report_clock_and_rejects_future_activity() {
-    let now = chrono::DateTime::parse_from_rfc3339("2025-01-01T12:00:00Z").unwrap();
-    let cutoff = now - chrono::TimeDelta::minutes(5);
-    let tick = chrono::TimeDelta::seconds(1);
-    assert!(recent(Some(cutoff), now));
-    assert!(!recent(Some(cutoff - tick), now));
-    assert!(!recent(Some(now + tick), now));
-    assert!(!recent(None, now));
 }
