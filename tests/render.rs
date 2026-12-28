@@ -426,10 +426,16 @@ fn watch_model_labels_distinguish_missing_single_and_unpriced_usage() {
         (row_with_model(0.0, true), "Model  model-a  -"),
         (row_with_model(1.5, true), "Model  model-a  (partial)"),
     ] {
-        for render in [watch_inspector, watch_details] {
-            let lines = render(&row, offset, 46);
-            assert!(lines.iter().any(|line| line == label), "{lines:?}");
-        }
+        const WIDTH: usize = 46;
+        let lines = watch_details(&row, offset, WIDTH);
+        assert!(lines.iter().any(|line| line == label), "{lines:?}");
+        let model = label.strip_prefix("Model  ").unwrap();
+        let lines = watch_inspector(&row, offset, WIDTH);
+        let preview = lines
+            .iter()
+            .find(|line| line.starts_with("Model "))
+            .unwrap();
+        assert_eq!(preview, &format!("Model{model:>size$}", size = WIDTH - 7));
     }
 }
 

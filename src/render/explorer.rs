@@ -481,7 +481,7 @@ fn model_fields(row: &Row, width: usize, layout: Layout) -> Vec<Line> {
     use Emphasis::*;
     let models = row.models();
     match models {
-        [] => return vec![vec![("Model  -".into(), Text)]],
+        [] => return vec![single_model("-".into(), width, layout)],
         [usage] => {
             let mut name = super::sanitize_pretty_title(&usage.model);
             let suffix = match usage.known_cost() {
@@ -489,11 +489,10 @@ fn model_fields(row: &Row, width: usize, layout: Layout) -> Vec<Line> {
                 Some(_) if usage.is_unpriced => "  (partial)",
                 Some(_) => "",
             };
-            let label = "Model  ";
             if matches!(layout, Layout::Preview) {
-                name = shorten(name, width.saturating_sub(label.len() + suffix.width()));
+                name = shorten(name, width.saturating_sub("Model  ".len() + suffix.width()));
             }
-            return vec![vec![(format!("{label}{name}{suffix}"), Agent)]];
+            return vec![single_model(format!("{name}{suffix}"), width, layout)];
         }
         _ => {}
     }
@@ -534,7 +533,14 @@ fn model_fields(row: &Row, width: usize, layout: Layout) -> Vec<Line> {
     let show_share = space >= MIN_NAME + share_width;
     let space = space - if show_share { share_width } else { 0 };
     let bar = if matches!(layout, Layout::Preview) && space >= MIN_TITLE + gap + MIN_NAME {
-        (space - MIN_TITLE - gap).min(BAR_WIDTH)
+        let names = models
+            .iter()
+            .take(MAX_MODELS)
+            .map(|usage| super::sanitize_pretty_title(&usage.model).width())
+            .max()
+            .unwrap_or(0)
+            .clamp(MIN_TITLE, space - gap - MIN_NAME);
+        space - gap - names
     } else if space >= MIN_NAME + gap + BAR_WIDTH {
         const PREFERRED_NAME: usize = 13;
         space
@@ -589,6 +595,13 @@ fn model_fields(row: &Row, width: usize, layout: Layout) -> Vec<Line> {
         lines.push(parts);
     }
     lines
+}
+
+fn single_model(value: String, width: usize, layout: Layout) -> Line {
+    match layout {
+        Layout::Preview => pair("Model", value, Emphasis::Muted, Emphasis::Text, width),
+        Layout::Full => vec![(format!("Model  {value}"), Emphasis::Agent)],
+    }
 }
 
 fn detail_fields(inspector: &Inspector<'_>) -> Vec<(String, bool)> {

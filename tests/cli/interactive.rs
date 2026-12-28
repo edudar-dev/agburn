@@ -686,7 +686,7 @@ fn explorer_selection_changes_model_usage_without_collecting_again() {
 echo '[{"agent":"codex","period":"first","lastActivity":"2025-01-02T00:00:00Z","totalCost":3,"modelBreakdowns":[
 {"modelName":"beta","cost":1},{"modelName":"alpha","cost":2}]},
 {"agent":"codex","period":"second","totalCost":1,"modelBreakdowns":[{"modelName":"gamma","cost":1}]}]'"#;
-    let mut watch = Watch::start(script, &[]);
+    let mut watch = Watch::terminal(script, &[], "", "15;0");
     let frame = watch.until("q quit");
     assert!(frame.contains("alpha") && frame.contains("beta"), "{frame}");
     assert!(frame.contains("67%") && frame.contains("33%"), "{frame}");
@@ -694,7 +694,17 @@ echo '[{"agent":"codex","period":"first","lastActivity":"2025-01-02T00:00:00Z","
     assert!(frame.find("Main") < frame.find("Input"));
     watch.key(b"\x1b[B");
     let frame = watch.until("q quit");
-    assert!(frame.contains("Model  gamma") && !frame.contains("alpha"));
+    let single = frame.lines().find(|line| line.contains("gamma")).unwrap();
+    assert!(single.contains("169;158;155mModel") && single.contains("240;229;226mgamma"));
+    assert!(!frame.contains("alpha"));
+    watch.resize(80, 24);
+    watch.key(b"\x1b[A");
+    let stacked = watch.until("q quit");
+    let bar = stacked.lines().find(|line| line.contains("alpha")).unwrap();
+    let track = bar.matches('█').count();
+    assert!(track > 40, "{bar}");
+    watch.key(b"\x1b[B");
+    watch.until("q quit");
     watch.key(b"\r");
     assert!(watch.until("Cache hit").contains("Model  gamma"));
     assert_eq!(
