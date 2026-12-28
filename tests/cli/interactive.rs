@@ -174,6 +174,81 @@ impl Drop for Watch {
 }
 
 #[test]
+fn switching_from_a_child_during_refresh_keeps_the_parent_across_views() {
+    let script = r#"mkdir -p "$HOME/.codex/sessions"
+echo '{"type":"session_meta","payload":{"id":"worker","source":{"subagent":{"thread_spawn":{"parent_thread_id":"root"}}}}}' > "$HOME/.codex/sessions/rollout-worker.jsonl"
+echo run >> "$HOME/calls"
+if test -f "$HOME/failed"; then
+  echo '[{"agent":"codex","period":"root","totalCost":2},
+  {"agent":"codex","period":"worker","totalCost":3,"modelBreakdowns":[{"modelName":"new-model","cost":3}]},
+  {"agent":"codex","period":"other","totalCost":8}]'
+elif test -f "$HOME/first"; then
+  while test -f "$HOME/pending"; do :; done
+  touch "$HOME/failed"
+  echo failed >&2
+  exit 1
+else
+  touch "$HOME/first" "$HOME/pending"
+  echo '[{"agent":"codex","period":"root","totalCost":2},
+  {"agent":"codex","period":"worker","totalCost":3,"modelBreakdowns":[{"modelName":"old-model","cost":3}]},
+  {"agent":"codex","period":"other","totalCost":1}]'
+fi"#;
+    let mut watch = Watch::start(script, &["--by-model"]);
+    watch.until("Cache hit");
+    watch.select(b"s", "$5.00");
+    watch.select(b"\x1b[C", "$3.00");
+    watch.key(b"r");
+    watch.until("Refreshing");
+    watch.key(b"2");
+    let dashboard = watch.until_count("(untitled)", 2);
+    assert!(dashboard.contains("Refreshing") && dashboard.contains("2 sessions"));
+    assert!(dashboard.contains("$6.00") && dashboard.contains("TOTAL ↓"));
+    assert!(
+        dashboard
+            .lines()
+            .any(|line| line.starts_with("> ") && line.contains("$5.00"))
+    );
+    fs::remove_file(watch.home.0.join("pending")).unwrap();
+    watch.until(": failed");
+    watch.key(b"3");
+    let failed = watch.until("old-model");
+    assert!(failed.contains("Error:") && failed.contains("$5.00"));
+    watch.key(b"2");
+    watch.until_count("(untitled)", 2);
+    watch.key(b"r");
+    let refreshed = watch.until("$13.00");
+    let refreshed = refreshed.rsplit("\x1b[2J").next().unwrap();
+    assert!(!refreshed.contains("Refreshing") && !refreshed.contains("Error:"));
+    watch.key(b"3");
+    let table = watch.until("new-model");
+    assert!(table.contains("↓ TOTAL") && !table.contains("old-model"));
+    assert!(table.find("$8.00").unwrap() < table.find("> codex").unwrap());
+    assert!(
+        table
+            .lines()
+            .any(|line| line.starts_with("> ") && line.contains("$5.00"))
+    );
+    watch.key(b"1");
+    let explorer = watch.until("Cache hit");
+    assert!(
+        explorer
+            .lines()
+            .any(|line| line.starts_with("> ") && line.contains("$5.00"))
+    );
+    watch.key(b"\x1b[C");
+    let child = watch.until("Cache hit");
+    assert!(
+        child.contains("new-model") && child.contains("CHILD $3.00"),
+        "{child}"
+    );
+    assert_eq!(
+        fs::read_to_string(watch.home.0.join("calls")).unwrap(),
+        "run\nrun\nrun\n"
+    );
+    watch.quit(b"q");
+}
+
+#[test]
 fn dashboard_groups_selected_roots_across_views_and_keeps_them_on_failure() {
     let script = r#"if test -f "$HOME/once"; then echo failed >&2; exit 1; fi
 touch "$HOME/once"
