@@ -460,17 +460,28 @@ esac"#;
         watch.until("Cache hit");
         watch.key(b"\x1b[C");
         let free = watch.until("Cache hit");
-        assert!(free.contains("Share of CHILD  -") && free.contains("abcdefgh-b"));
+        assert!(
+            free.lines()
+                .any(|line| line.contains("Share of CHILD") && line.trim_end().ends_with('-'))
+                && free.contains("#abcdefgh")
+        );
         for id in ["abcdefgh-b", "abcdefgh-c"] {
             watch.key(b"r");
             let frames = watch.until_count("Cache hit", 2);
             let frame = frames.rsplit("\x1b[2J").next().unwrap();
-            assert!(frame.contains(id) && frame.contains("Share of CHILD"));
+            assert!(frame.contains("#abcdefgh") && frame.contains("Share of CHILD"));
+            watch.key(b"\r");
+            assert!(watch.until("Cache hit").contains(id));
+            watch.key(b"\r");
+            watch.until("q quit");
         }
         watch.key(b"r");
         let frames = watch.until_count("Cache hit", 2);
         let replacement = frames.rsplit("\x1b[2J").next().unwrap();
-        assert!(replacement.contains(parent) && !replacement.contains("Share of CHILD"));
+        assert!(
+            replacement.contains(&parent[..parent.len().min(8)])
+                && !replacement.contains("Share of CHILD")
+        );
         watch.quit(b"q");
     }
 }
@@ -527,6 +538,52 @@ fn watch_uses_terminal_theme_and_resets_before_leaving() {
         assert!(banner.contains("agburn") && banner.contains("\x1b[38;2;"));
         assert!(banner.contains(&format!("\x1b[48;2;{surface}m")));
         assert!(frame.contains("> \x1b[") && frame.contains("codex"));
+        watch.quit(b"q");
+    }
+}
+
+#[test]
+fn explorer_groups_the_preview_and_keeps_full_identity_in_details() {
+    const REPORT: &str = r#"mkdir -p "$HOME/.codex/sessions"
+echo '{"type":"session_meta","payload":{"id":"child","source":{"subagent":{"thread_spawn":{"parent_thread_id":"c7a129be-parent"}}}}}' > "$HOME/.codex/sessions/rollout-child.jsonl"
+echo '[{"agent":"codex","period":"c7a129be-parent","firstActivity":"2025-01-02T13:10:00Z","lastActivity":"2025-01-02T16:43:00Z","totalCost":3,"inputTokens":100,"cacheReadTokens":900,"modelBreakdowns":[{"modelName":"alpha","cost":3}]},{"agent":"codex","period":"child","totalCost":1,"modelBreakdowns":[{"modelName":"beta","cost":1}]}]'"#;
+    const WIDTH: u16 = 120;
+    const HEIGHT: u16 = 26;
+    for colors in ["0;15", "15;0"] {
+        let mut watch = Watch::terminal(REPORT, &[], "", colors);
+        watch.until("q quit");
+        watch.resize(WIDTH, HEIGHT);
+        watch.key(b"1");
+        let frame = watch.until("q quit");
+        let lines: Vec<_> = frame
+            .rsplit("\x1b[2J")
+            .next()
+            .unwrap()
+            .lines()
+            .filter_map(|line| line.split_once('│').map(|(_, panel)| panel))
+            .collect();
+        let identity = lines
+            .iter()
+            .position(|line| line.contains("#c7a129be"))
+            .unwrap();
+        let panel = &lines[identity..];
+        assert!(!panel[0].contains("parent"));
+        for blank in [1, 5, 9, 13] {
+            assert!(panel[blank].contains("    "), "{panel:?}");
+        }
+        assert!(panel[2].contains("Main") && panel[2].contains("$3.000"));
+        assert!(panel[4].contains("Subagents"));
+        assert!(panel[10].contains("Started") && !panel[10].contains("01-02"));
+        assert!(panel[12].contains("Cache hit"));
+        assert!(panel[14].contains("Model breakdown"));
+        assert!(panel[15].contains("75%") && panel[16].contains("25%"));
+        watch.key(b"\r");
+        let details = watch.until("Cache hit");
+        assert!(details.contains("c7a129be-parent") && details.contains("01-02"));
+        watch.key(b"\r");
+        watch.until("q quit");
+        watch.key(b"\x1b[C");
+        assert!(watch.until("q quit").contains("Share of CHILD"));
         watch.quit(b"q");
     }
 }
@@ -832,7 +889,10 @@ fn watch_model_pipes_align_across_toggles() {
                 ("  long-model", "$4.00"),
                 ("  short", "$1.00"),
             ] {
-                let row = frame.lines().find(|line| line.contains(name)).unwrap();
+                let row = frame
+                    .lines()
+                    .find(|line| line.contains(name) && line.contains('|'))
+                    .unwrap();
                 assert_eq!(pipe_columns(row), pipe_columns(&header));
                 assert!(row[model..].starts_with(name));
                 assert!(row[..total_end].ends_with(cost));
