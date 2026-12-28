@@ -116,10 +116,13 @@ keep the last successful report visible.
 A refresh already in progress ignores `r`. Interactive Codex uses unified pricing from
 launch. Piped output and machine formats keep their streaming behavior.
 
+In Explorer, press Right on a session with children to see each child's share of CHILD.
+Press Left or Esc to return to the parent.
+
 Interactive watch uses color when `COLORTERM` is `truecolor` or `24bit`. It defaults to
 dark and uses light colors when the last `COLORFGBG` field is 7 or 9–15. Set `NO_COLOR=1`
 for plain text. Agent colors stay the same as the list changes. The bar behind TOTAL
-compares each cost with the largest session total in the report.
+compares each cost with the largest session total in the current list.
 
 | Column | Meaning |
 | --- | --- |

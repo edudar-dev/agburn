@@ -30,17 +30,71 @@ pub fn explorer_list(
     order: WatchOrder,
     width: usize,
 ) -> WatchList {
+    compact_list(rows, offset, order, width, None)
+}
+
+fn child_share(row: &Row, parent: &Row) -> String {
+    const PERCENT: f64 = 100.0;
+    let subtotal = parent.child_cost();
+    if subtotal == 0.0 {
+        return "-".into();
+    }
+    let share = row.total_cost() / subtotal * PERCENT;
+    format!("{share:.1}%")
+}
+
+/// Fit the parent title after the amounts so a long title cannot hide the subtotal.
+pub fn child_header(parent: &Row, width: usize) -> String {
+    let noun = if parent.kids == 1 {
+        "child"
+    } else {
+        "children"
+    };
+    let amounts = format!(
+        "  {} {noun}  CHILD {}  TOTAL {}  ",
+        parent.kids,
+        super::fmt_usd(parent.child_cost()),
+        super::fmt_usd(parent.total_cost())
+    );
+    let title = super::sanitize_pretty_title(&parent.title);
+    let title = shorten(title, width.saturating_sub(amounts.width()));
+    let text = format!("{amounts}{title}");
+    clip(&text, width).to_owned()
+}
+
+/// In the child list, replace KIDS with each contribution's share of CHILD.
+pub fn compact_list(
+    rows: &[Row],
+    offset: FixedOffset,
+    order: WatchOrder,
+    width: usize,
+    parent: Option<&Row>,
+) -> WatchList {
     let mut header = super::PRETTY_HEADER.map(|cell| cell.trim().to_owned());
     header[TITLE_COLUMN] = "SESSION".into();
     match order {
         WatchOrder::Updated => header[UPDATED_COLUMN] = "UPDATED ↓".into(),
         WatchOrder::Total => header[TOTAL_COLUMN] = "TOTAL ↓".into(),
     }
+    if parent.is_some() {
+        header[KIDS] = "SHARE".into();
+    }
     let mut lines = vec![header];
-    lines.extend(rows.iter().map(|row| session_cells(row, Some(offset))));
+    lines.extend(rows.iter().map(|row| {
+        let mut cells = session_cells(row, Some(offset));
+        if let Some(parent) = parent {
+            cells[KIDS] = child_share(row, parent);
+        }
+        cells
+    }));
     let mut widths = [0; super::PRETTY_COLUMNS];
     let mut remaining = width;
-    for column in [TOTAL_COLUMN, AGENT, UPDATED_COLUMN, DURATION_COLUMN, KIDS] {
+    let columns = if parent.is_some() {
+        [TOTAL_COLUMN, KIDS, AGENT, UPDATED_COLUMN, DURATION_COLUMN]
+    } else {
+        [TOTAL_COLUMN, AGENT, UPDATED_COLUMN, DURATION_COLUMN, KIDS]
+    };
+    for column in columns {
         let needed = lines
             .iter()
             .map(|line| line[column].width())
@@ -145,10 +199,33 @@ pub fn inspector_preview(
     height: usize,
     paint: impl Fn(String, bool) -> String,
 ) -> Vec<String> {
-    detail_fields(row, offset, width, Layout::Preview(height))
-        .into_iter()
-        .map(|(field, agent)| paint(shorten(field, width), agent))
-        .collect()
+    Inspector::root(row, offset, width).preview(height, paint)
+}
+
+/// The same session fields drive both the adaptive preview and full details.
+pub struct Inspector<'a> {
+    pub row: &'a Row,
+    pub offset: FixedOffset,
+    pub width: usize,
+    pub parent: Option<&'a Row>,
+}
+
+impl<'a> Inspector<'a> {
+    fn root(row: &'a Row, offset: FixedOffset, width: usize) -> Self {
+        Self {
+            row,
+            offset,
+            width,
+            parent: None,
+        }
+    }
+
+    pub fn preview(&self, height: usize, paint: impl Fn(String, bool) -> String) -> Vec<String> {
+        detail_fields(self, Layout::Preview(height))
+            .into_iter()
+            .map(|(field, agent)| paint(shorten(field, self.width), agent))
+            .collect()
+    }
 }
 
 fn preview_models(mut models: Vec<String>, slots: usize) -> Vec<String> {
@@ -246,12 +323,13 @@ fn model_fields(row: &Row, width: usize, layout: Layout) -> Vec<String> {
     lines
 }
 
-fn detail_fields(
-    row: &Row,
-    offset: FixedOffset,
-    width: usize,
-    layout: Layout,
-) -> Vec<(String, bool)> {
+fn detail_fields(inspector: &Inspector<'_>, layout: Layout) -> Vec<(String, bool)> {
+    let Inspector {
+        row,
+        offset,
+        width,
+        parent,
+    } = *inspector;
     let cells = session_cells(row, Some(offset));
     let id = super::sanitize_pretty_title(&row.key.id);
     let money = cells[TOTAL_COLUMN]
@@ -278,12 +356,20 @@ fn detail_fields(
         ),
         (String::new(), false),
         (format!("Total    {:>money$}", cells[TOTAL_COLUMN]), true),
-        (format!("Main     {:>money$}", cells[MAIN]), true),
-        (
+    ];
+    if let Some(parent) = parent {
+        fields.push((
+            format!("Share of CHILD  {}", child_share(row, parent)),
+            true,
+        ));
+        fields.push((String::new(), false));
+    } else {
+        fields.push((format!("Main     {:>money$}", cells[MAIN]), true));
+        fields.push((
             format!("Child    {:>money$}  ({} children)", cells[CHILD], row.kids),
             true,
-        ),
-    ];
+        ));
+    }
     let usage = [
         format!("Input    {:>tokens$}", row.input_tokens),
         format!("Cache    {:>tokens$}", row.cache_tokens),
@@ -322,8 +408,22 @@ pub fn detail_lines(
     width: usize,
     paint: impl Fn(String, bool) -> String,
 ) -> Vec<String> {
+    Inspector::root(row, offset, width).full(paint)
+}
+
+impl Inspector<'_> {
+    pub fn full(&self, paint: impl Fn(String, bool) -> String) -> Vec<String> {
+        wrap_fields(detail_fields(self, Layout::Full), self.width, paint)
+    }
+}
+
+fn wrap_fields(
+    fields: Vec<(String, bool)>,
+    width: usize,
+    paint: impl Fn(String, bool) -> String,
+) -> Vec<String> {
     let mut lines = Vec::new();
-    for (field, agent) in detail_fields(row, offset, width, Layout::Full) {
+    for (field, agent) in fields {
         let mut rest = field.as_str();
         while rest.width() > width {
             let part = clip(rest, width);

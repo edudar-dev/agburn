@@ -307,6 +307,99 @@ fn dashboard_shows_empty_window_only_after_success() {
 }
 
 #[test]
+fn subagents_page_through_individual_models_and_restore_the_parent_viewport() {
+    let script = r#"echo run >> "$HOME/calls"
+mkdir -p "$HOME/.codex/sessions"
+echo '{"id":"root","thread_name":"Review changes"}' > "$HOME/.codex/session_index.jsonl"
+for id in worker leaf a; do
+  parent=root
+  if test "$id" = leaf; then parent=worker; fi
+  echo '{"type":"session_meta","payload":{"id":"'"$id"'","source":{"subagent":{"thread_spawn":{"parent_thread_id":"'"$parent"'"}}}}}' > "$HOME/.codex/sessions/rollout-$id.jsonl"
+done
+echo '[{"agent":"codex","period":"root","totalCost":4},
+{"agent":"codex","period":"worker","totalCost":2,"modelBreakdowns":[{"modelName":"alpha","cost":2}]},
+{"agent":"codex","period":"worker","totalCost":1,"modelBreakdowns":[{"modelName":"beta","cost":1}]},
+{"agent":"codex","period":"leaf","totalCost":2,"inputTokens":12,"firstActivity":"2025-01-01T00:00:00Z","lastActivity":"2025-01-01T00:10:00Z","modelBreakdowns":[{"modelName":"gamma","cost":2}]},
+{"agent":"codex","period":"a","totalCost":1},
+{"agent":"codex","period":"z","totalCost":11,"lastActivity":"2025-01-04T00:00:00Z"},
+{"agent":"codex","period":"y","totalCost":12},
+{"agent":"codex","period":"x","totalCost":13}]'"#;
+    let mut watch = Watch::start(script, &["-n", "4"]);
+    assert!(!watch.until("Cache hit").contains("→"));
+    watch.resize(80, 5);
+    watch.select(b"s", "$11.00");
+    let root = watch.select(b"\x1b[B", "$10.00");
+    assert!(root.contains("3–4 of 4 end") && root.contains("→"));
+    let child = watch.select(b"\x1b[C", "$2.00");
+    for field in [
+        "Review changes",
+        "3 children",
+        "CHILD $6.00",
+        "TOTAL $10.00",
+        "33.3%",
+    ] {
+        assert!(child.contains(field), "{child}");
+    }
+    assert!(watch.select(b"\x1b[6~", "$3.00").contains("50.0%"));
+    watch.select(b"\x1b[5~", "$2.00");
+    watch.resize(120, 24);
+    watch.key(b"\r");
+    let details = watch.until("Cache hit");
+    assert!(details.contains("gamma") && details.contains("leaf"));
+    assert!(details.contains("Input") && details.contains("12") && details.contains("10m"));
+    watch.key(b"\r");
+    watch.until("Cache hit");
+    watch.key(b"\x1b[B");
+    let worker = watch.until("Cache hit");
+    assert!(worker.contains("alpha") && worker.contains("beta") && !worker.contains("gamma"));
+    watch.resize(80, 5);
+    let back = watch.select(b"\x1b[D", "$10.00");
+    assert!(back.contains("3–4 of 4 end") && back.contains("TOTAL ↓"));
+    watch.select(b"\x1b[C", "$2.00");
+    watch.select(b"\x1b", "$10.00");
+    watch.select(b"\x1b[C", "$2.00");
+    watch.select(b"2", "$10.00");
+    let calls = fs::read_to_string(watch.home.0.join("calls")).unwrap();
+    assert_eq!(calls, "run\n");
+    watch.quit(b"q");
+}
+
+#[test]
+fn subagents_keep_full_keys_and_fall_back_when_children_or_parent_disappear() {
+    let script = r#"mkdir -p "$HOME/.codex/sessions"
+for id in abcdefgh-a abcdefgh-b abcdefgh-c; do
+  echo '{"type":"session_meta","payload":{"id":"'"$id"'","source":{"subagent":{"thread_spawn":{"parent_thread_id":"root"}}}}}' > "$HOME/.codex/sessions/rollout-$id.jsonl"
+done
+echo run >> "$HOME/calls"
+case $(wc -l < "$HOME/calls" | tr -d ' ') in
+1) echo '[{"agent":"codex","period":"abcdefgh-b","totalCost":0,"inputTokens":9},
+{"agent":"codex","period":"abcdefgh-a","totalCost":0}]';;
+2) echo '[{"agent":"codex","period":"abcdefgh-c","totalCost":5},
+{"agent":"codex","period":"abcdefgh-b","totalCost":3}]';;
+3) echo '[{"agent":"codex","period":"abcdefgh-c","totalCost":6}]';;
+*) echo '[{"agent":"codex","period":"replacement","totalCost":7}]';;
+esac"#;
+    for parent in ["root", "replacement"] {
+        let mut watch = Watch::start(&script.replace("replacement", parent), &[]);
+        watch.until("Cache hit");
+        watch.key(b"\x1b[C");
+        let free = watch.until("Cache hit");
+        assert!(free.contains("Share of CHILD  -") && free.contains("abcdefgh-b"));
+        for id in ["abcdefgh-b", "abcdefgh-c"] {
+            watch.key(b"r");
+            let frames = watch.until_count("Cache hit", 2);
+            let frame = frames.rsplit("\x1b[2J").next().unwrap();
+            assert!(frame.contains(id) && frame.contains("Share of CHILD"));
+        }
+        watch.key(b"r");
+        let frames = watch.until_count("Cache hit", 2);
+        let replacement = frames.rsplit("\x1b[2J").next().unwrap();
+        assert!(replacement.contains(parent) && !replacement.contains("Share of CHILD"));
+        watch.quit(b"q");
+    }
+}
+
+#[test]
 fn detail_costs_align_across_mixed_precision() {
     let script = r#"mkdir -p "$HOME/.codex/sessions"
 echo '{"type":"session_meta","payload":{"id":"child","source":{"subagent":{"thread_spawn":{"parent_thread_id":"parent"}}}}}' > "$HOME/.codex/sessions/rollout-child.jsonl"

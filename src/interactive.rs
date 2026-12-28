@@ -3,9 +3,10 @@ mod style;
 use super::{CliOptions, INTERRUPTED, PricingError, collect_sessions};
 use agburn::{
     aggregate::{Children, Row, WatchReport, sort_by_updated, watch_report},
+    metadata::SessionKey,
     render::{
-        PIPE_SEPARATOR, WatchList, WatchOrder, agent_name, clip, detail_lines, explorer_list,
-        inspector_preview, render_models, render_sessions,
+        Inspector, PIPE_SEPARATOR, WatchList, WatchOrder, agent_name, child_header, clip,
+        compact_list, render_models, render_sessions,
     },
 };
 use chrono::{DateTime, Local};
@@ -88,6 +89,26 @@ enum Screen {
     Table,
 }
 
+struct Roots {
+    rows: Vec<Row>,
+    selected: usize,
+    top: usize,
+    order: WatchOrder,
+}
+
+fn sort_for_display(rows: &mut [Row], order: WatchOrder) {
+    if order == WatchOrder::Total {
+        rows.sort_by(|a, b| b.total_cost().total_cmp(&a.total_cost()));
+    }
+}
+
+/// Follow a full session key, falling back to its nearest surviving position.
+fn selection(old: &[Row], selected: usize, rows: &[Row]) -> usize {
+    old.get(selected)
+        .and_then(|row| rows.iter().position(|next| next.key == row.key))
+        .unwrap_or_else(|| selected.min(rows.len().saturating_sub(1)))
+}
+
 struct View {
     theme: Theme,
     screen: Screen,
@@ -96,6 +117,7 @@ struct View {
     rows: Vec<Row>,
     summary: Summary,
     children: Children,
+    roots: Option<Roots>,
     by_model: bool,
     order: WatchOrder,
     top: usize,
@@ -116,6 +138,41 @@ enum Action {
 }
 
 impl View {
+    fn contributions(&self, root: &SessionKey) -> Option<Vec<Row>> {
+        let mut rows: Vec<_> = self.children.get(root)?.values().cloned().collect();
+        sort_by_updated(&mut rows);
+        Some(rows)
+    }
+
+    /// Open the selected root's individual contributions from the cached report.
+    fn open_children(&mut self) {
+        let Some(row) = self.rows.get(self.selected) else {
+            return;
+        };
+        let Some(rows) = self.contributions(&row.key) else {
+            return;
+        };
+        self.roots = Some(Roots {
+            rows: std::mem::replace(&mut self.rows, rows),
+            selected: self.selected,
+            top: self.top,
+            order: self.order,
+        });
+        self.selected = 0;
+        self.top = 0;
+        self.order = WatchOrder::Updated;
+    }
+
+    fn return_to_roots(&mut self) {
+        if let Some(roots) = self.roots.take() {
+            self.rows = roots.rows;
+            self.selected = roots.selected;
+            self.top = roots.top;
+            self.order = roots.order;
+            self.details = None;
+        }
+    }
+
     /// Describe the visible body lines, including a pinned session above skipped models.
     fn position(&self) -> String {
         let total = self.body_len;
@@ -147,17 +204,9 @@ impl View {
         format!(" | {visible} of {total}{boundary}")
     }
 
-    /// Keep the full key across reorderings, falling back to the old list position.
     fn replace(&mut self, mut rows: Vec<Row>) {
-        if self.order == WatchOrder::Total {
-            rows.sort_by(|a, b| b.total_cost().total_cmp(&a.total_cost()));
-        }
-        if let Some(old) = self.rows.get(self.selected)
-            && let Some(index) = rows.iter().position(|row| row.key == old.key)
-        {
-            self.selected = index;
-        }
-        self.selected = self.selected.min(rows.len().saturating_sub(1));
+        sort_for_display(&mut rows, self.order);
+        self.selected = selection(&self.rows, self.selected, &rows);
         self.skipped_models = 0;
         self.rows = rows;
         if self.rows.is_empty() {
@@ -249,6 +298,14 @@ impl View {
             }
         }
         match key.code {
+            KeyCode::Right if self.screen == Screen::Explorer && self.roots.is_none() => {
+                self.open_children();
+                Action::Redraw
+            }
+            KeyCode::Esc | KeyCode::Left if self.roots.is_some() => {
+                self.return_to_roots();
+                Action::Redraw
+            }
             KeyCode::Enter if !self.rows.is_empty() => {
                 self.details = Some(0);
                 Action::Redraw
@@ -273,6 +330,7 @@ impl View {
                 Action::Redraw
             }
             KeyCode::Char(key @ '1'..='3') => {
+                self.return_to_roots();
                 self.screen = match key {
                     '1' => Screen::Explorer,
                     '2' => Screen::Dashboard,
@@ -291,12 +349,29 @@ impl View {
         }
     }
 
+    /// Reconcile the saved parent before selecting a child from the new report.
+    fn replace_report(&mut self, mut report: WatchReport) {
+        self.children = report.children;
+        let Some(roots) = &mut self.roots else {
+            self.replace(report.rows);
+            return;
+        };
+        let parent = roots.rows[roots.selected].key.clone();
+        sort_for_display(&mut report.rows, roots.order);
+        roots.selected = selection(&roots.rows, roots.selected, &report.rows);
+        roots.rows = report.rows;
+        if let Some(rows) = self.contributions(&parent) {
+            self.replace(rows);
+        } else {
+            self.return_to_roots();
+        }
+    }
+
     fn update(&mut self, report: DisplayReport, now: DateTime<Local>) {
         match report {
             Ok((report, summary, warnings)) => {
                 self.summary = summary;
-                self.replace(report.rows);
-                self.children = report.children;
+                self.replace_report(report);
                 self.refreshed = Some(now);
                 self.message = warnings.join(" | ");
             }
@@ -326,21 +401,28 @@ impl View {
             (None, None) => "Failed".to_owned(),
         };
         let selected = self.refreshed.zip(self.rows.get(self.selected));
+        let parent = self.roots.as_ref().map(|roots| &roots.rows[roots.selected]);
+        let parent_header = parent
+            .filter(|_| available > 1)
+            .map(|root| self.theme.banner(&child_header(root, width), ""));
+        let available = available - usize::from(parent_header.is_some());
         if let Some(scroll) = &mut self.details
             && let Some((last, row)) = selected
         {
-            let details = detail_lines(
+            let details = Inspector {
                 row,
-                *last.offset(),
+                offset: *last.offset(),
                 width,
-                self.theme.details(agent_name(row.key.agent)),
-            );
+                parent,
+            }
+            .full(self.theme.details(agent_name(row.key.agent)));
             *scroll = (*scroll).min(details.len().saturating_sub(available));
             self.detail_page = available;
             let banner = format!("{status} | agburn Details | Esc back | ↑↓ PgUp/Dn | q quit");
             let banner = self.theme.banner(clip(&banner, width), &status);
             return std::iter::once(banner)
                 .chain(notice)
+                .chain(parent_header)
                 .chain(details.into_iter().skip(*scroll))
                 .take(height)
                 .collect::<Vec<_>>()
@@ -353,10 +435,13 @@ impl View {
             width
         };
         let inspector = match selected {
-            Some((last, row)) if self.screen == Screen::Explorer => inspector_preview(
+            Some((last, row)) if self.screen == Screen::Explorer => Inspector {
                 row,
-                *last.offset(),
-                if side { INSPECTOR_WIDTH } else { width },
+                offset: *last.offset(),
+                width: if side { INSPECTOR_WIDTH } else { width },
+                parent,
+            }
+            .preview(
                 if side {
                     available
                 } else {
@@ -397,11 +482,12 @@ impl View {
             "MODEL off"
         };
         let mut table = match self.refreshed {
-            Some(last) if self.screen != Screen::Table => explorer_list(
+            Some(last) if self.screen != Screen::Table => compact_list(
                 &self.rows,
                 *last.offset(),
                 self.order,
                 list_width.saturating_sub(2),
+                parent,
             ),
             Some(last) => {
                 let offset = Some(*last.offset());
@@ -440,13 +526,22 @@ impl View {
             self.top = cursor;
         }
         let position = self.position();
+        let action = if parent.is_some() {
+            " | ←/Esc back"
+        } else if self.screen == Screen::Explorer
+            && self.rows.get(self.selected).is_some_and(|row| row.kids > 0)
+        {
+            " | → children"
+        } else {
+            ""
+        };
         let (view, model) = match self.screen {
             Screen::Explorer => ("Explorer", String::new()),
             Screen::Dashboard => ("Dashboard", String::new()),
             Screen::Table => ("Table", format!(" | m {models}")),
         };
         let mut banner = format!(
-            "{status} | agburn {view}{position}{model} | 1 Explorer | 2 Dashboard | 3 Table | Enter details | s sort | ↑↓ PgUp/Dn | r refresh | q/Ctrl+C quit"
+            "{status} | agburn {view}{position}{model}{action} | 1 Explorer | 2 Dashboard | 3 Table | Enter details | s sort | ↑↓ PgUp/Dn | r refresh | q/Ctrl+C quit"
         );
         if banner.width() > width {
             if self.refreshed.is_some() {
@@ -458,7 +553,7 @@ impl View {
                 ""
             };
             let hints = format!(
-                "{view}{position} | 1 Explorer 2 Dashboard 3 Table{model} Enter s ↑↓ Pg r q quit"
+                "{view}{position}{action} | 1 Explorer 2 Dashboard 3 Table{model} Enter s ↑↓ Pg r q quit"
             );
             banner = format!("{status} agburn {hints}");
             if banner.width() > width {
@@ -466,11 +561,12 @@ impl View {
             }
             if banner.width() > width {
                 banner = format!(
-                    "{status} {view}{position} | 1 Explorer 2 Dashboard 3 Table{model} q quit"
+                    "{status} {view}{position}{action} | 1 Explorer 2 Dashboard 3 Table{model} q quit"
                 );
             }
             if banner.width() > width {
-                banner = format!("{status} {view}{position} | 1/2/3{model} Enter s ↑↓ r q quit");
+                banner =
+                    format!("{status} {view}{position}{action} | 1/2/3{model} Enter s ↑↓ r q quit");
             }
         }
         let maximum = self.rows.iter().map(Row::total_cost).fold(0.0, f64::max);
@@ -531,6 +627,7 @@ impl View {
         let banner = self.theme.banner(clip(&banner, width), &status);
         std::iter::once(banner)
             .chain(notice)
+            .chain(parent_header)
             .chain(summary)
             .chain(list)
             .take(height)
@@ -620,6 +717,7 @@ fn watch(opts: CliOptions) -> io::Result<()> {
         rows: Vec::new(),
         summary: Summary::default(),
         children: Children::new(),
+        roots: None,
         by_model: opts.by_model,
         order: WatchOrder::Updated,
         top: 0,

@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- CLI: press Right in Explorer to inspect subagents and Left or Esc to return to the parent.
 - CLI: press `2` in interactive watch to see total spend and each agent's share in Dashboard.
 
 - CLI: Explorer and full details show model usage automatically in interactive watch.
