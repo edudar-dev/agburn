@@ -103,25 +103,27 @@ impl Watch {
     }
 
     fn until_count(&mut self, expected: &str, count: usize) -> String {
-        let mut output = String::new();
+        let mut output = Vec::new();
         let deadline = deadline();
-        while output.matches(expected).count() < count {
+        while String::from_utf8_lossy(&output).matches(expected).count() < count {
             assert!(
                 std::time::Instant::now() < deadline,
-                "waiting for {expected}: {output}"
+                "waiting for {expected}: {}",
+                String::from_utf8_lossy(&output)
             );
             let mut fds = [event::PollFd::new(&self.master, event::PollFlags::IN)];
             assert_ne!(
                 event::poll(&mut fds, Some(&WAIT)).unwrap(),
                 0,
-                "waiting for {expected}: {output}"
+                "waiting for {expected}: {}",
+                String::from_utf8_lossy(&output)
             );
             let mut bytes = [0; 4096];
             let count = self.master.read(&mut bytes).unwrap();
             assert!(count > 0);
-            output.push_str(&String::from_utf8_lossy(&bytes[..count]));
+            output.extend_from_slice(&bytes[..count]);
         }
-        output
+        String::from_utf8_lossy(&output).into_owned()
     }
 
     fn resize(&self, width: u16, height: u16) {
@@ -460,17 +462,28 @@ esac"#;
         watch.until("Cache hit");
         watch.key(b"\x1b[C");
         let free = watch.until("Cache hit");
-        assert!(free.contains("Share of CHILD  -") && free.contains("abcdefgh-b"));
+        assert!(
+            free.lines()
+                .any(|line| line.contains("Share of CHILD") && line.trim_end().ends_with('-'))
+                && free.contains("#abcdefgh")
+        );
         for id in ["abcdefgh-b", "abcdefgh-c"] {
             watch.key(b"r");
             let frames = watch.until_count("Cache hit", 2);
             let frame = frames.rsplit("\x1b[2J").next().unwrap();
-            assert!(frame.contains(id) && frame.contains("Share of CHILD"));
+            assert!(frame.contains("#abcdefgh") && frame.contains("Share of CHILD"));
+            watch.key(b"\r");
+            assert!(watch.until("Cache hit").contains(id));
+            watch.key(b"\r");
+            watch.until("q quit");
         }
         watch.key(b"r");
         let frames = watch.until_count("Cache hit", 2);
         let replacement = frames.rsplit("\x1b[2J").next().unwrap();
-        assert!(replacement.contains(parent) && !replacement.contains("Share of CHILD"));
+        assert!(
+            replacement.contains(&parent[..parent.len().min(8)])
+                && !replacement.contains("Share of CHILD")
+        );
         watch.quit(b"q");
     }
 }
@@ -527,6 +540,56 @@ fn watch_uses_terminal_theme_and_resets_before_leaving() {
         assert!(banner.contains("agburn") && banner.contains("\x1b[38;2;"));
         assert!(banner.contains(&format!("\x1b[48;2;{surface}m")));
         assert!(frame.contains("> \x1b[") && frame.contains("codex"));
+        watch.quit(b"q");
+    }
+}
+
+#[test]
+fn explorer_groups_the_preview_and_keeps_full_identity_in_details() {
+    const REPORT: &str = r#"mkdir -p "$HOME/.codex/sessions"
+echo '{"type":"session_meta","payload":{"id":"child","source":{"subagent":{"thread_spawn":{"parent_thread_id":"c7a129be-parent"}}}}}' > "$HOME/.codex/sessions/rollout-child.jsonl"
+echo '[{"agent":"codex","period":"c7a129be-parent","firstActivity":"2025-01-02T13:10:00Z","lastActivity":"2025-01-02T16:43:00Z","totalCost":3,"inputTokens":100,"cacheReadTokens":900,"modelBreakdowns":[{"modelName":"alpha","cost":3,"inputTokens":100,"cacheReadTokens":900}]},{"agent":"codex","period":"child","totalCost":1,"modelBreakdowns":[{"modelName":"beta","cost":1}]}]'"#;
+    const WIDTH: u16 = 120;
+    const HEIGHT: u16 = 26;
+    for (colors, accent, track) in [
+        ("0;15", "139;55;34", "207;197;194"),
+        ("15;0", "248;145;119", "65;56;53"),
+    ] {
+        let mut watch = Watch::terminal(REPORT, &[], "", colors);
+        watch.until("q quit");
+        watch.resize(WIDTH, HEIGHT);
+        watch.key(b"1");
+        let frame = watch.until("q quit");
+        let lines: Vec<_> = frame
+            .rsplit("\x1b[2J")
+            .next()
+            .unwrap()
+            .lines()
+            .filter_map(|line| line.split_once('│').map(|(_, panel)| panel))
+            .collect();
+        let identity = lines
+            .iter()
+            .position(|line| line.contains("#c7a129be"))
+            .unwrap();
+        let panel = &lines[identity..];
+        assert!(!panel[0].contains("parent"));
+        for blank in [1, 5, 9, 13] {
+            assert!(panel[blank].contains("    "), "{panel:?}");
+        }
+        assert!(panel[2].contains("Main") && panel[2].contains("$3.000"));
+        assert!(panel[4].contains("Subagents") && panel[4].contains(accent));
+        assert!(panel[10].contains("Started") && !panel[10].contains("01-02"));
+        assert!(panel[12].contains("Cache hit") && panel[12].contains(accent));
+        assert!(panel[14].contains("Model breakdown"));
+        assert!(panel[15].contains("75%") && panel[16].contains("25%"));
+        assert!(panel[16].contains(&format!("{track}m██████")));
+        watch.key(b"\r");
+        let details = watch.until("Cache hit");
+        assert!(details.contains("c7a129be-parent") && details.contains("01-02"));
+        watch.key(b"\r");
+        watch.until("q quit");
+        watch.key(b"\x1b[C");
+        assert!(watch.until("q quit").contains("Share of CHILD"));
         watch.quit(b"q");
     }
 }
@@ -623,7 +686,7 @@ fn explorer_selection_changes_model_usage_without_collecting_again() {
 echo '[{"agent":"codex","period":"first","lastActivity":"2025-01-02T00:00:00Z","totalCost":3,"modelBreakdowns":[
 {"modelName":"beta","cost":1},{"modelName":"alpha","cost":2}]},
 {"agent":"codex","period":"second","totalCost":1,"modelBreakdowns":[{"modelName":"gamma","cost":1}]}]'"#;
-    let mut watch = Watch::start(script, &[]);
+    let mut watch = Watch::terminal(script, &[], "", "15;0");
     let frame = watch.until("q quit");
     assert!(frame.contains("alpha") && frame.contains("beta"), "{frame}");
     assert!(frame.contains("67%") && frame.contains("33%"), "{frame}");
@@ -631,7 +694,17 @@ echo '[{"agent":"codex","period":"first","lastActivity":"2025-01-02T00:00:00Z","
     assert!(frame.find("Main") < frame.find("Input"));
     watch.key(b"\x1b[B");
     let frame = watch.until("q quit");
-    assert!(frame.contains("Model  gamma") && !frame.contains("alpha"));
+    let single = frame.lines().find(|line| line.contains("gamma")).unwrap();
+    assert!(single.contains("169;158;155mModel") && single.contains("240;229;226mgamma"));
+    assert!(!frame.contains("alpha"));
+    watch.resize(80, 24);
+    watch.key(b"\x1b[A");
+    let stacked = watch.until("q quit");
+    let bar = stacked.lines().find(|line| line.contains("alpha")).unwrap();
+    let track = bar.matches('█').count();
+    assert!(track > 40, "{bar}");
+    watch.key(b"\x1b[B");
+    watch.until("q quit");
     watch.key(b"\r");
     assert!(watch.until("Cache hit").contains("Model  gamma"));
     assert_eq!(
@@ -832,7 +905,10 @@ fn watch_model_pipes_align_across_toggles() {
                 ("  long-model", "$4.00"),
                 ("  short", "$1.00"),
             ] {
-                let row = frame.lines().find(|line| line.contains(name)).unwrap();
+                let row = frame
+                    .lines()
+                    .find(|line| line.contains(name) && line.contains('|'))
+                    .unwrap();
                 assert_eq!(pipe_columns(row), pipe_columns(&header));
                 assert!(row[model..].starts_with(name));
                 assert!(row[..total_end].ends_with(cost));

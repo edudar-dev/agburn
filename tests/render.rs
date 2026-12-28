@@ -426,10 +426,16 @@ fn watch_model_labels_distinguish_missing_single_and_unpriced_usage() {
         (row_with_model(0.0, true), "Model  model-a  -"),
         (row_with_model(1.5, true), "Model  model-a  (partial)"),
     ] {
-        for render in [watch_inspector, watch_details] {
-            let lines = render(&row, offset, 46);
-            assert!(lines.iter().any(|line| line == label), "{lines:?}");
-        }
+        const WIDTH: usize = 46;
+        let lines = watch_details(&row, offset, WIDTH);
+        assert!(lines.iter().any(|line| line == label), "{lines:?}");
+        let model = label.strip_prefix("Model  ").unwrap();
+        let lines = watch_inspector(&row, offset, WIDTH);
+        let preview = lines
+            .iter()
+            .find(|line| line.starts_with("Model "))
+            .unwrap();
+        assert_eq!(preview, &format!("Model{model:>size$}", size = WIDTH - 7));
     }
 }
 
@@ -464,7 +470,16 @@ fn watch_model_breakdown_preserves_known_costs_and_scales_bars() {
         assert!(lines[other].contains("$1.00"));
         let filled = |index: usize| lines[index].matches('█').count();
         assert!(filled(other) > 0);
-        assert_eq!(filled(large), filled(small) * 2);
+        let tracked = lines[large].matches('░').count();
+        if tracked > 0 {
+            let width = filled(large) + tracked;
+            for (index, cost) in [(large, 4), (small, 2), (other, 1)] {
+                assert_eq!(filled(index), (width * cost + 3) / 7);
+                assert_eq!(filled(index) + lines[index].matches('░').count(), width);
+            }
+        } else {
+            assert_eq!(filled(large), filled(small) * 2);
+        }
     }
     let preview = watch_inspector(&rows[0], offset, 46);
     assert!(preview.iter().any(|line| line == "+2 more  Enter details"));
