@@ -77,6 +77,32 @@ impl Theme {
         )
     }
 
+    pub(super) fn explorer_tab(self) -> &'static str {
+        if self.0.is_some() {
+            "1 Explorer"
+        } else {
+            "[1 Explorer]"
+        }
+    }
+
+    pub(super) fn tabs(self, line: &str, status: &str) -> String {
+        let Some(palette) = self.0 else {
+            return line.to_owned();
+        };
+        let Some((before, after)) = line.split_once("1 Explorer") else {
+            return self.banner(line, status);
+        };
+        let active = format!(
+            "\x1b[1;48;2;{}m\x1b[38;2;{}m1 Explorer\x1b[0m",
+            palette.accent, palette.background
+        );
+        format!(
+            "{}{active}{}",
+            self.banner(before, status),
+            self.banner(after, "")
+        )
+    }
+
     /// Paint the already clipped body using the same columns as the table.
     pub(super) fn session(self, line: &str, list: &WatchList, name: &str, share: f64) -> String {
         let Some(palette) = self.0 else {
@@ -150,7 +176,13 @@ const INK_CHROMA: u8 = 60;
 const BAR_CHROMA: u8 = 32;
 
 fn rgb(name: &str, base: u8, chroma: u8) -> String {
-    let angle = hue(name);
+    // Map the prototype's perceptual blue to the terminal's RGB hue wheel.
+    let angle = match hue(name) {
+        236 => 205,
+        353 => 340,
+        67 => 36,
+        angle => angle,
+    };
     let high = base + chroma;
     let step = ((angle % 60) * u32::from(chroma) / 60) as u8;
     let rise = base + step;

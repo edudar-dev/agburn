@@ -52,6 +52,16 @@ fn scope_tracks_the_cutoff_of_each_report() {
     }
 }
 
+#[test]
+fn strip_handles_negative_costs_without_exceeding_the_terminal() {
+    let summary = Summary {
+        total: 1.0,
+        agents: BTreeMap::from([("claude", 2.0), ("codex", -1.0)]),
+        ..Summary::default()
+    };
+    assert!(summary.strip(Theme::terminal(), 120).is_empty());
+}
+
 impl Summary {
     pub(super) fn new(
         rows: &[Row],
@@ -75,13 +85,42 @@ impl Summary {
         })
     }
 
-    fn headline(&self) -> String {
+    pub(super) fn scope(&self, window: &agburn::window::WindowMode) -> String {
+        let scope = match window {
+            agburn::window::WindowMode::Today => "today".to_owned(),
+            agburn::window::WindowMode::Now(_) => "since launch".to_owned(),
+            agburn::window::WindowMode::Since(date) => format!("since {}", date.date_naive()),
+            agburn::window::WindowMode::None => "all time".to_owned(),
+        };
+        format!("{}  {} · {scope}", fmt_usd(self.total), self.sessions())
+    }
+
+    pub(super) fn strip(&self, theme: Theme, width: usize) -> String {
+        if self.total <= 0.0 || self.agents.values().any(|&cost| cost < 0.0) {
+            return String::new();
+        }
+        let mut strip = String::new();
+        let mut end = 0.0_f64;
+        for (&name, &cost) in &self.agents {
+            let next = end + cost / self.total * width as f64;
+            let cells = (next.round() as usize).saturating_sub(end.round() as usize);
+            strip.push_str(&theme.details(name)("━".repeat(cells), true));
+            end = next;
+        }
+        strip
+    }
+
+    fn sessions(&self) -> String {
         let noun = if self.count == 1 {
             "session"
         } else {
             "sessions"
         };
-        let mut text = format!("  {} {noun}   {}   ", self.count, fmt_usd(self.total));
+        format!("{} {noun}", self.count)
+    }
+
+    fn headline(&self) -> String {
+        let mut text = format!("  {}   {}   ", self.sessions(), fmt_usd(self.total));
         match self.cutoff {
             Some(cutoff) => text.push_str(&format!("since {}", cutoff.format("%Y-%m-%d %H:%M:%S"))),
             None => text.push_str("all time"),

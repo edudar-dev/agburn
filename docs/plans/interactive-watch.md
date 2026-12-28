@@ -1,6 +1,6 @@
 # Interactive watch design
 
-Status: proposed for review. [Parent #44](https://github.com/edudar-dev/agburn/issues/44)
+Status: the approved Explorer design below supersedes the original sketch. [Parent #44](https://github.com/edudar-dev/agburn/issues/44)
 tracks implementation, dependencies and acceptance. The [README](../../README.md)
 describes the shipped CLI. This plan builds on #31 and applies only to interactive
 pretty `--watch` with terminal input and output.
@@ -42,18 +42,16 @@ reachable even when one model group exceeds the viewport.
 
 ## Explorer
 
-At 120 terminal columns and wider, put the inspector on the right. Below 120, put
-it under the list. The same selected session drives both layouts. For example, at
-wide widths a session with two subagents might look like this (abridged):
+Use the [approved interactive design](https://agburn-watch.aware-vine-0437.chatgpt.site/)
+as the reference for both Terracotta themes. Start with Ready at 120 columns. The
+preview controls outside the terminal frame belong to the site.
 
-```text
-  AGENT   SESSION             UPDATED ↓   DUR  KIDS    TOTAL   | Review changes
-> codex   Review changes          14:35   32m    +2   $3.000   | codex   #abcd1234
-  claude  Update help             14:20   12m     ·   $0.800   |
-                                                               | Main       $2.000
-                                                               | Child      $1.000
-                                                               | Subagents     2 >
-```
+At 120 columns and wider, give the list about 68% of the available pane width and
+the inspector the rest. Below 120, stack the inspector below the list. Keep the
+selected row visible. Reserve space for tabs, refresh time, root spend, scope,
+range and shortcuts before allocating rows to the list and inspector. On short
+screens, reduce the preview and hide secondary lines before losing the selected
+row. Use full details for overflow.
 
 Keep one line per root. Prioritize title and total, then agent and update time.
 Drop duration and child count first as width shrinks. Keep the subagent action

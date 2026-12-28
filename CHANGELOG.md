@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- CLI: Explorer shows report spend, recent activity, contextual shortcuts and a
+  proportional inspector in interactive watch.
+
 - CLI: press Right in Explorer to inspect subagents and Left or Esc to return to the parent.
 - CLI: press `2` in interactive watch to see total spend and each agent's share in Dashboard.
 

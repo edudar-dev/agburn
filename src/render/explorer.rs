@@ -2,6 +2,7 @@ use super::{
     DURATION_COLUMN, Row, TITLE_COLUMN, TOTAL_COLUMN, UPDATED_COLUMN, WatchList, WatchOrder,
     session_cells,
 };
+use crate::timestamps::Timestamp;
 use chrono::FixedOffset;
 use unicode_width::UnicodeWidthStr;
 
@@ -62,6 +63,12 @@ pub fn child_header(parent: &Row, width: usize) -> String {
     clip(&text, width).to_owned()
 }
 
+/// Mark activity relative to the successful report, including the five-minute boundary.
+fn recent(updated: Option<Timestamp>, refreshed: Timestamp) -> bool {
+    const WINDOW: chrono::TimeDelta = chrono::TimeDelta::minutes(5);
+    updated.is_some_and(|time| (chrono::TimeDelta::zero()..=WINDOW).contains(&(refreshed - time)))
+}
+
 /// In the child list, replace KIDS with each contribution's share of CHILD.
 pub fn compact_list(
     rows: &[Row],
@@ -69,6 +76,35 @@ pub fn compact_list(
     order: WatchOrder,
     width: usize,
     parent: Option<&Row>,
+) -> WatchList {
+    list(rows, offset, order, width, parent, None)
+}
+
+/// Render the report with activity markers tied to its refresh time.
+pub fn report_list(
+    rows: &[Row],
+    refreshed: Timestamp,
+    order: WatchOrder,
+    width: usize,
+    parent: Option<&Row>,
+) -> WatchList {
+    list(
+        rows,
+        *refreshed.offset(),
+        order,
+        width,
+        parent,
+        Some(refreshed),
+    )
+}
+
+fn list(
+    rows: &[Row],
+    offset: FixedOffset,
+    order: WatchOrder,
+    width: usize,
+    parent: Option<&Row>,
+    refreshed: Option<Timestamp>,
 ) -> WatchList {
     let mut header = super::PRETTY_HEADER.map(|cell| cell.trim().to_owned());
     header[TITLE_COLUMN] = "SESSION".into();
@@ -82,6 +118,20 @@ pub fn compact_list(
     let mut lines = vec![header];
     lines.extend(rows.iter().map(|row| {
         let mut cells = session_cells(row, Some(offset));
+        if let Some(now) = refreshed {
+            if let Some(updated) = row.updated {
+                let marker = if recent(Some(updated), now) {
+                    "● "
+                } else {
+                    ""
+                };
+                cells[UPDATED_COLUMN] =
+                    format!("{marker}{}", updated.with_timezone(&offset).format("%H:%M"));
+            }
+            if row.kids == 0 {
+                cells[KIDS] = "·".into();
+            }
+        }
         if let Some(parent) = parent {
             cells[KIDS] = child_share(row, parent);
         }
@@ -100,6 +150,13 @@ pub fn compact_list(
             .map(|line| line[column].width())
             .max()
             .unwrap_or(0);
+        if refreshed.is_some()
+            && width < 68
+            && matches!(column, DURATION_COLUMN | KIDS)
+            && parent.is_none()
+        {
+            continue;
+        }
         if column == TOTAL_COLUMN || remaining >= needed + GAP + MIN_TITLE {
             widths[column] = needed;
             remaining = remaining.saturating_sub(needed + GAP);
@@ -128,7 +185,8 @@ pub fn compact_list(
                 if column == AGENT {
                     out.push_str(&format!("{value:<size$}"));
                 } else {
-                    out.push_str(&format!("{value:>size$}"));
+                    out.push_str(&" ".repeat(size.saturating_sub(value.width())));
+                    out.push_str(value);
                 }
             } else {
                 continue;
@@ -178,7 +236,7 @@ pub fn clip(line: &str, columns: usize) -> &str {
 
 /// Keep the list page size stable when selection changes.
 pub fn watch_inspector(row: &Row, offset: FixedOffset, width: usize) -> Vec<String> {
-    inspector_lines(row, offset, width, |line, _| line)
+    inspector_lines(row, offset, width, |line, _| line.trim_end().to_owned())
 }
 
 /// Decorate each field after clipping to the inspector width.
@@ -223,7 +281,11 @@ impl<'a> Inspector<'a> {
     pub fn preview(&self, height: usize, paint: impl Fn(String, bool) -> String) -> Vec<String> {
         detail_fields(self, Layout::Preview(height))
             .into_iter()
-            .map(|(field, agent)| paint(shorten(field, self.width), agent))
+            .map(|(field, agent)| {
+                let field = shorten(field, self.width);
+                let padding = self.width.saturating_sub(field.width());
+                paint(format!("{field}{}", " ".repeat(padding)), agent)
+            })
             .collect()
     }
 }
@@ -288,9 +350,15 @@ fn model_fields(row: &Row, width: usize, layout: Layout) -> Vec<String> {
     let peak = models[0].cost;
     const BAR_WIDTH: usize = 12;
     const MIN_NAME: usize = 8;
+    const SHARE: usize = "100%".len() + GAP;
     let space = width.saturating_sub(money + GAP);
+    let show_share = space >= MIN_NAME + SHARE;
+    let space = space - if show_share { SHARE } else { 0 };
     let bar = if space >= MIN_NAME + GAP + BAR_WIDTH {
-        BAR_WIDTH
+        const PREFERRED_NAME: usize = 13;
+        space
+            .saturating_sub(PREFERRED_NAME + GAP)
+            .clamp(MIN_NAME, BAR_WIDTH)
     } else {
         0
     };
@@ -315,10 +383,23 @@ fn model_fields(row: &Row, width: usize, layout: Layout) -> Vec<String> {
         } else {
             String::new()
         };
-        lines.push(format!(
-            "{name}{}{blocks}  {cost:>money$}",
-            " ".repeat(padding)
-        ));
+        let share = if show_share {
+            const PERCENT: f64 = 100.0;
+            let label = if row.total_cost() > 0.0 && usage.known_cost().is_some() {
+                format!("{:.0}%", usage.cost / row.total_cost() * PERCENT)
+            } else {
+                "-".to_owned()
+            };
+            format!("{label:>SHARE$}")
+        } else {
+            String::new()
+        };
+        let figures = if matches!(layout, Layout::Preview(_)) {
+            format!("  {cost:>money$}{share}")
+        } else {
+            format!("{share}  {cost:>money$}")
+        };
+        lines.push(format!("{name}{}{blocks}{figures}", " ".repeat(padding)));
     }
     lines
 }
@@ -332,31 +413,43 @@ fn detail_fields(inspector: &Inspector<'_>, layout: Layout) -> Vec<(String, bool
     } = *inspector;
     let cells = session_cells(row, Some(offset));
     let id = super::sanitize_pretty_title(&row.key.id);
+    let prefix = if matches!(layout, Layout::Preview(_)) {
+        "#"
+    } else {
+        ""
+    };
     let money = cells[TOTAL_COLUMN]
         .width()
         .max(cells[MAIN].width())
         .max(cells[CHILD].width());
-    let tokens = row
-        .input_tokens
-        .max(row.output_tokens)
-        .max(row.cache_tokens)
-        .to_string()
-        .len();
+
+    let values =
+        [row.input_tokens, row.cache_tokens, row.output_tokens].map(|value| match layout {
+            Layout::Preview(_) => super::fmt_tokens(value),
+            Layout::Full => value.to_string(),
+        });
+    let tokens = values.iter().map(String::len).max().unwrap_or(0);
+    let time_width = match layout {
+        Layout::Preview(_) => width.saturating_sub("Started  ".len()),
+        Layout::Full => 0,
+    };
+    let money = money.max(time_width);
+    let tokens = tokens.max(time_width);
     let mut fields = vec![
         (cells[TITLE_COLUMN].clone(), false),
-        (format!("{}  {id}", cells[AGENT]), true),
-        (String::new(), false),
-        (format!("Started  {}", cells[STARTED]), false),
-        (
-            format!(
-                "Updated  {}  ({})",
-                cells[UPDATED_COLUMN], cells[DURATION_COLUMN]
-            ),
-            false,
-        ),
-        (String::new(), false),
-        (format!("Total    {:>money$}", cells[TOTAL_COLUMN]), true),
+        (format!("{}  {prefix}{id}", cells[AGENT]), true),
     ];
+    let updated = format!("{}  ({})", cells[UPDATED_COLUMN], cells[DURATION_COLUMN]);
+    let times = [
+        (format!("Started  {:>time_width$}", cells[STARTED]), false),
+        (format!("Updated  {updated:>time_width$}"), false),
+    ];
+    if matches!(layout, Layout::Full) {
+        fields.extend(times.clone());
+    }
+    if parent.is_some() || matches!(layout, Layout::Full) {
+        fields.push((format!("Total    {:>money$}", cells[TOTAL_COLUMN]), true));
+    }
     if let Some(parent) = parent {
         fields.push((
             format!("Share of CHILD  {}", child_share(row, parent)),
@@ -365,21 +458,39 @@ fn detail_fields(inspector: &Inspector<'_>, layout: Layout) -> Vec<(String, bool
         fields.push((String::new(), false));
     } else {
         fields.push((format!("Main     {:>money$}", cells[MAIN]), true));
-        fields.push((
-            format!("Child    {:>money$}  ({} children)", cells[CHILD], row.kids),
-            true,
-        ));
+        fields.push((format!("Child    {:>money$}", cells[CHILD]), true));
+        if row.kids > 0 {
+            let cue = format!("{} →", row.kids);
+            let size = time_width.saturating_sub(2);
+            fields.push((format!("Subagents  {cue:>size$}"), true));
+        } else {
+            fields.push((String::new(), false));
+        }
     }
     let usage = [
-        format!("Input    {:>tokens$}", row.input_tokens),
-        format!("Cache    {:>tokens$}", row.cache_tokens),
-        format!("Output   {:>tokens$}", row.output_tokens),
-        format!("Cache hit  {}", cells[super::CACHE_PCT_COLUMN]),
+        format!("Input    {:>tokens$}", values[0]),
+        format!("Cache    {:>tokens$}", values[1]),
+        format!("Output   {:>tokens$}", values[2]),
+        format!(
+            "Cache hit  {:>size$}",
+            cells[super::CACHE_PCT_COLUMN],
+            size = tokens.saturating_sub(2)
+        ),
     ];
+    if matches!(layout, Layout::Preview(_)) {
+        fields.extend(usage[..3].iter().cloned().map(|line| (line, false)));
+        fields.extend(times);
+        fields.push((usage[3].clone(), false));
+    }
     let models = model_fields(row, width, layout);
+    if row.models().len() > 1 {
+        fields.push(("Model breakdown".into(), false));
+    } else if matches!(layout, Layout::Preview(_)) {
+        fields.push((String::new(), false));
+    }
     match layout {
         Layout::Preview(height) => {
-            let slots = height.saturating_sub(fields.len() + usage.len());
+            let slots = height.saturating_sub(fields.len());
             fields.extend(
                 preview_models(models, slots)
                     .into_iter()
@@ -390,9 +501,12 @@ fn detail_fields(inspector: &Inspector<'_>, layout: Layout) -> Vec<(String, bool
             fields.push((String::new(), false));
             fields.extend(models.into_iter().map(|line| (line, true)));
             fields.push((String::new(), false));
+            fields.extend(usage.map(|line| (line, false)));
         }
     }
-    fields.extend(usage.map(|line| (line, false)));
+    if let Layout::Preview(height) = layout {
+        fields.truncate(height);
+    }
     fields
 }
 

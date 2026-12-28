@@ -5,9 +5,9 @@ use agburn::pricing::{
     session::{ModelUsage, normalize_unified_sessions},
 };
 use agburn::render::{
-    fmt_duration, fmt_tokens, fmt_usd, render_csv, render_csv_by_model, render_json,
+    WatchOrder, fmt_duration, fmt_tokens, fmt_usd, render_csv, render_csv_by_model, render_json,
     render_json_by_model, render_jsonl, render_jsonl_by_model, render_pretty,
-    render_pretty_by_model, row_to_json, watch_details, watch_inspector,
+    render_pretty_by_model, report_list, row_to_json, watch_details, watch_inspector,
 };
 use agburn::timestamps::parse_timestamp;
 use chrono::FixedOffset;
@@ -459,9 +459,9 @@ fn watch_model_breakdown_preserves_known_costs_and_scales_bars() {
         let small = entry("small");
         let other = entry("(unattributed)");
         assert!(large < small && small < other);
-        assert!(lines[large].ends_with("≥$4.00"));
-        assert!(lines[small].ends_with("$2.00"));
-        assert!(lines[other].ends_with("$1.00"));
+        assert!(lines[large].contains("≥$4.00"));
+        assert!(lines[small].contains("$2.00"));
+        assert!(lines[other].contains("$1.00"));
         let filled = |index: usize| lines[index].matches('█').count();
         assert!(filled(other) > 0);
         assert_eq!(filled(large), filled(small) * 2);
@@ -495,16 +495,18 @@ fn watch_model_breakdown_fits_narrow_unicode_and_zero_costs() {
     )
     .unwrap();
     let offset = FixedOffset::east_opt(0).unwrap();
-    for render in [watch_inspector, watch_details] {
-        let lines = render(&rows[0], offset, 18);
+    for (lines, expected) in [
+        (watch_inspector(&rows[0], offset, 18), 4),
+        (watch_details(&rows[0], offset, 18), 5),
+    ] {
         assert!(
             lines
                 .iter()
                 .all(|line| line.width() <= 18 && !line.contains('█'))
         );
         assert_eq!(
-            lines.iter().filter(|line| line.ends_with("$0.00")).count(),
-            4
+            lines.iter().filter(|line| line.contains("$0.00")).count(),
+            expected
         );
     }
     assert!(
@@ -658,4 +660,19 @@ fn csv_by_model_keeps_a_session_without_model_usage() {
     let row = build_row(Agent::Claude, "idle", 0.0, 0, None, None);
     let out = render_csv_by_model(&[row], false, None, false);
     assert_eq!(out, "claude,idle,,,,,0,,,0,0,0,0,,Sample session\n");
+}
+
+#[test]
+fn updated_marks_only_activity_within_five_minutes_of_refresh() {
+    let now = parse_timestamp("2025-01-01T12:00:00Z").unwrap();
+    for (updated, marked) in [
+        (Some("2025-01-01T11:55:00Z"), true),
+        (Some("2025-01-01T11:54:59Z"), false),
+        (Some("2025-01-01T12:00:01Z"), false),
+        (None, false),
+    ] {
+        let row = build_row(Agent::Codex, "session", 1.0, 0, None, updated);
+        let list = report_list(&[row], now, WatchOrder::Updated, 80, None);
+        assert_eq!(list.text.contains("●"), marked);
+    }
 }

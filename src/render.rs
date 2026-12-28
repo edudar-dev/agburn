@@ -5,7 +5,7 @@ use crate::timestamps::Timestamp;
 use chrono::{FixedOffset, SecondsFormat};
 pub use explorer::{
     Inspector, child_header, clip, compact_list, detail_lines, explorer_list, inspector_lines,
-    inspector_preview, watch_details, watch_explorer, watch_inspector,
+    inspector_preview, report_list, watch_details, watch_explorer, watch_inspector,
 };
 use serde_json::{Map, Value, json};
 use std::{fmt::Write, ops::Range};
