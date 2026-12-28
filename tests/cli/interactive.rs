@@ -532,6 +532,63 @@ fn watch_uses_terminal_theme_and_resets_before_leaving() {
 }
 
 #[test]
+fn explorer_paints_pane_edges_and_unused_rows_across_resize() {
+    const TALL: u16 = 24;
+    const FIVE_ROWS: u16 = 10;
+    const BREAKPOINT: u16 = 120;
+    const LIST_COLUMNS: usize = 79;
+    for (colors, background, surface, selection) in [
+        ("0;15", "253;245;242", "255;255;255", "255;231;223"),
+        ("15;0", "15;10;8", "27;20;18", "54;32;26"),
+    ] {
+        let mut watch = Watch::terminal(SESSIONS, &[], "", colors);
+        watch.until("q quit");
+        let list = format!("\x1b[48;2;{background}m");
+        let inspector = format!("\x1b[48;2;{surface}m");
+        for (width, height) in [
+            (BREAKPOINT, TALL),
+            (BREAKPOINT - 1, TALL),
+            (BREAKPOINT, FIVE_ROWS),
+        ] {
+            watch.resize(width, height);
+            watch.key(b"1");
+            let frame = watch.until("q quit");
+            let frame = frame.rsplit("\x1b[2J").next().unwrap();
+            let rows: Vec<_> = frame.lines().filter(|line| line.contains('│')).collect();
+            if width < BREAKPOINT {
+                assert!(rows.is_empty());
+                let title = frame
+                    .lines()
+                    .find(|line| line.contains("(untitled)") && line.starts_with(&inspector))
+                    .unwrap();
+                assert!(title.ends_with(" \x1b[0m"));
+                continue;
+            }
+            for row in &rows {
+                let (left, right) = row.split_once('│').unwrap();
+                assert!(
+                    left.ends_with(' ') && left.rfind(&list) > left.rfind("\x1b[0m"),
+                    "{left:?}"
+                );
+                assert!(right.starts_with(&format!("{inspector} ")), "{right}");
+            }
+            let last = rows.last().unwrap();
+            assert!(last.starts_with(&list), "{last}");
+            if height == TALL {
+                assert!(last.starts_with(&format!("{list}{}", " ".repeat(LIST_COLUMNS))));
+            } else {
+                assert!(last.contains("codex"));
+            }
+            let selected = rows.iter().find(|line| line.contains("> ")).unwrap();
+            let tint = format!("\x1b[48;2;{selection}m");
+            assert!(selected.starts_with(&tint));
+            assert!(selected.contains(&format!("${tint}1.00")), "{selected}");
+        }
+        watch.quit(b"q");
+    }
+}
+
+#[test]
 fn compact_hints_keep_views_and_quit_visible() {
     let mut watch = Watch::start(SESSIONS, &[]);
     watch.until("Cache hit");

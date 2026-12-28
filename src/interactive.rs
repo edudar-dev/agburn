@@ -630,13 +630,13 @@ impl View {
             .chain(body)
             .take(available)
             .collect::<Vec<_>>();
+        if explorer {
+            list.resize(available, self.theme.empty_list_row(list_width));
+        }
         if side {
-            list.resize(available, String::new());
+            let divider = self.theme.divider();
             for (line, detail) in list.iter_mut().zip(&inspector) {
-                if line.is_empty() {
-                    line.push_str(&" ".repeat(list_width));
-                }
-                line.push_str(DIVIDER);
+                line.push_str(&divider);
                 line.push_str(detail);
             }
         } else {
