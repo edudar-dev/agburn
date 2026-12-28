@@ -6,7 +6,7 @@ use agburn::{
     metadata::SessionKey,
     render::{
         Inspector, PIPE_SEPARATOR, WatchList, WatchOrder, agent_name, child_header, clip,
-        compact_list, render_models, render_sessions,
+        render_models, render_sessions, report_list,
     },
 };
 use chrono::{DateTime, Local};
@@ -32,7 +32,8 @@ use style::Theme;
 use unicode_width::UnicodeWidthStr;
 
 const SIDE_BY_SIDE: usize = 120;
-const INSPECTOR_WIDTH: usize = 46;
+const LIST_PERCENT: usize = 68;
+const PERCENT: usize = 100;
 const DIVIDER: &str = " │ ";
 const HEADER_LINES: usize = 2;
 const STATUS_LINES: usize = 1;
@@ -135,6 +136,12 @@ enum Action {
     Refresh,
     Redraw,
     Ignore,
+}
+
+fn aligned(left: &str, right: &str, width: usize) -> String {
+    let left = clip(left, width.saturating_sub(right.width() + 1));
+    let gap = width.saturating_sub(left.width() + right.width());
+    format!("{left}{}{right}", " ".repeat(gap))
 }
 
 impl View {
@@ -428,9 +435,15 @@ impl View {
                 .collect::<Vec<_>>()
                 .join("\r\n");
         }
+        let explorer = self.screen == Screen::Explorer;
+        const FULL_HEADER_HEIGHT: usize = 9;
+        let full = explorer && available >= FULL_HEADER_HEIGHT;
+        let footer = full;
+        let extra = if full { 2 } else { 0 };
+        let available = available.saturating_sub(extra + usize::from(footer));
         let side = self.screen == Screen::Explorer && selected.is_some() && width >= SIDE_BY_SIDE;
         let list_width = if side {
-            width - INSPECTOR_WIDTH - DIVIDER.width()
+            (width - DIVIDER.width()) * LIST_PERCENT / PERCENT
         } else {
             width
         };
@@ -438,7 +451,11 @@ impl View {
             Some((last, row)) if self.screen == Screen::Explorer => Inspector {
                 row,
                 offset: *last.offset(),
-                width: if side { INSPECTOR_WIDTH } else { width },
+                width: if side {
+                    width - list_width - DIVIDER.width()
+                } else {
+                    width
+                },
                 parent,
             }
             .preview(
@@ -452,7 +469,7 @@ impl View {
             ),
             _ => Vec::new(),
         };
-        let below = if !side && available > inspector.len() + HEADER_LINES {
+        let below = if !side && available > inspector.len() + usize::from(explorer) {
             inspector.len()
         } else {
             0
@@ -466,7 +483,9 @@ impl View {
         let available = available - below - summary.len();
         // On short terminals give the separator's line to the selected session.
         let expanded = self.screen == Screen::Table && self.by_model;
-        let headers = if self.screen == Screen::Dashboard && self.refreshed.is_some() {
+        let headers = if explorer && full && available >= HEADER_LINES {
+            1
+        } else if self.screen == Screen::Dashboard && self.refreshed.is_some() {
             usize::from(available >= HEADER_LINES)
         } else if available < HEADER_LINES {
             0
@@ -482,9 +501,9 @@ impl View {
             "MODEL off"
         };
         let mut table = match self.refreshed {
-            Some(last) if self.screen != Screen::Table => compact_list(
+            Some(last) if self.screen != Screen::Table => report_list(
                 &self.rows,
-                *last.offset(),
+                last.fixed_offset(),
                 self.order,
                 list_width.saturating_sub(2),
                 parent,
@@ -610,10 +629,7 @@ impl View {
             .take(available)
             .collect::<Vec<_>>();
         if side {
-            list.resize(
-                list.len().max(inspector.len().min(available)),
-                String::new(),
-            );
+            list.resize(available, String::new());
             for (line, detail) in list.iter_mut().zip(&inspector) {
                 if line.is_empty() {
                     line.push_str(&" ".repeat(list_width));
@@ -624,8 +640,80 @@ impl View {
         } else {
             list.extend(inspector.into_iter().take(below));
         }
-        let banner = self.theme.banner(clip(&banner, width), &status);
+        let mut header = Vec::new();
+        if explorer {
+            let amount = self.summary.amount();
+            let tabs = "agburn  1 Explorer  2 Dashboard  3 Table";
+            let time = match self.refreshed {
+                Some(last) if indicator.is_none() => format!("● {}", last.format("%H:%M:%S")),
+                Some(last) => format!(
+                    "{REFRESH_LABEL}{} Last {}",
+                    indicator.unwrap_or(' '),
+                    last.format("%H:%M:%S")
+                ),
+                None => status.clone(),
+            };
+            let mut left = format!("{time}  {tabs}");
+            if left.width() + amount.len() + 2 > width {
+                left = format!("{time}  1 Explorer  2 Dashboard  3 Table");
+            }
+            if left.width() + amount.len() + 2 > width {
+                left = format!("{time}  1 Explorer");
+            }
+            if !full {
+                left = format!("{time} Explorer");
+                left.push_str(&position);
+                left.push_str(action);
+            }
+            banner = if full && self.refreshed.is_some() && parent.is_none() {
+                aligned(&left, &amount, width)
+            } else {
+                left
+            };
+            if full && self.refreshed.is_some() {
+                let scope = self.summary.scope(&opts.window);
+                let range = position.trim_start_matches(" | ");
+                let legend = if width >= 80 {
+                    "  ● updated within 5m"
+                } else {
+                    ""
+                };
+                let label = if scope.width() + legend.width() + range.width() + 2 <= width {
+                    format!("{scope}{legend}")
+                } else {
+                    scope
+                };
+                let line = aligned(&label, range, width);
+                header.push(self.theme.banner(&line, ""));
+                header.push(self.summary.strip(self.theme, width));
+            }
+            if footer {
+                let navigation = if parent.is_some() {
+                    "← Back"
+                } else if action.is_empty() {
+                    ""
+                } else {
+                    "→ Subagents"
+                };
+                let keys = format!(
+                    "↑ Prev  ↓ Next  Enter details  {navigation}  s Sort  r Refresh  q quit"
+                );
+                let keys = if keys.width() > width {
+                    "↑↓  Enter details  ←/→  s Sort  r Refresh  q quit"
+                } else {
+                    &keys
+                };
+                list.resize(available + below, String::new());
+                list.push(self.theme.banner(clip(keys, width), ""));
+            }
+        }
+        let banner = if explorer && full {
+            self.theme.tabs(clip(&banner, width), &status)
+        } else {
+            self.theme.banner(clip(&banner, width), &status)
+        };
         std::iter::once(banner)
+            .chain(header)
             .chain(notice)
             .chain(parent_header)
             .chain(summary)

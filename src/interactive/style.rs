@@ -77,6 +77,24 @@ impl Theme {
         )
     }
 
+    pub(super) fn tabs(self, line: &str, status: &str) -> String {
+        let Some(palette) = self.0 else {
+            return line.to_owned();
+        };
+        let Some((before, after)) = line.split_once("1 Explorer") else {
+            return self.banner(line, status);
+        };
+        let active = format!(
+            "\x1b[1;48;2;{}m\x1b[38;2;{}m1 Explorer\x1b[0m",
+            palette.accent, palette.background
+        );
+        format!(
+            "{}{active}{}",
+            self.banner(before, status),
+            self.banner(after, "")
+        )
+    }
+
     /// Paint the already clipped body using the same columns as the table.
     pub(super) fn session(self, line: &str, list: &WatchList, name: &str, share: f64) -> String {
         let Some(palette) = self.0 else {

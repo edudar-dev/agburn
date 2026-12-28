@@ -2,6 +2,7 @@ use super::{
     DURATION_COLUMN, Row, TITLE_COLUMN, TOTAL_COLUMN, UPDATED_COLUMN, WatchList, WatchOrder,
     session_cells,
 };
+use crate::timestamps::Timestamp;
 use chrono::FixedOffset;
 use unicode_width::UnicodeWidthStr;
 
@@ -62,6 +63,12 @@ pub fn child_header(parent: &Row, width: usize) -> String {
     clip(&text, width).to_owned()
 }
 
+/// Mark activity relative to the successful report, including the five-minute boundary.
+fn recent(updated: Option<Timestamp>, refreshed: Timestamp) -> bool {
+    const WINDOW: chrono::TimeDelta = chrono::TimeDelta::minutes(5);
+    updated.is_some_and(|time| (chrono::TimeDelta::zero()..=WINDOW).contains(&(refreshed - time)))
+}
+
 /// In the child list, replace KIDS with each contribution's share of CHILD.
 pub fn compact_list(
     rows: &[Row],
@@ -69,6 +76,35 @@ pub fn compact_list(
     order: WatchOrder,
     width: usize,
     parent: Option<&Row>,
+) -> WatchList {
+    list(rows, offset, order, width, parent, None)
+}
+
+/// Render the report with activity markers tied to its refresh time.
+pub fn report_list(
+    rows: &[Row],
+    refreshed: Timestamp,
+    order: WatchOrder,
+    width: usize,
+    parent: Option<&Row>,
+) -> WatchList {
+    list(
+        rows,
+        *refreshed.offset(),
+        order,
+        width,
+        parent,
+        Some(refreshed),
+    )
+}
+
+fn list(
+    rows: &[Row],
+    offset: FixedOffset,
+    order: WatchOrder,
+    width: usize,
+    parent: Option<&Row>,
+    refreshed: Option<Timestamp>,
 ) -> WatchList {
     let mut header = super::PRETTY_HEADER.map(|cell| cell.trim().to_owned());
     header[TITLE_COLUMN] = "SESSION".into();
@@ -82,6 +118,20 @@ pub fn compact_list(
     let mut lines = vec![header];
     lines.extend(rows.iter().map(|row| {
         let mut cells = session_cells(row, Some(offset));
+        if let Some(now) = refreshed {
+            if let Some(updated) = row.updated {
+                let marker = if recent(Some(updated), now) {
+                    "● "
+                } else {
+                    ""
+                };
+                cells[UPDATED_COLUMN] =
+                    format!("{marker}{}", updated.with_timezone(&offset).format("%H:%M"));
+            }
+            if row.kids == 0 {
+                cells[KIDS] = "·".into();
+            }
+        }
         if let Some(parent) = parent {
             cells[KIDS] = child_share(row, parent);
         }
@@ -100,6 +150,13 @@ pub fn compact_list(
             .map(|line| line[column].width())
             .max()
             .unwrap_or(0);
+        if refreshed.is_some()
+            && width < 68
+            && matches!(column, DURATION_COLUMN | KIDS)
+            && parent.is_none()
+        {
+            continue;
+        }
         if column == TOTAL_COLUMN || remaining >= needed + GAP + MIN_TITLE {
             widths[column] = needed;
             remaining = remaining.saturating_sub(needed + GAP);
@@ -128,7 +185,8 @@ pub fn compact_list(
                 if column == AGENT {
                     out.push_str(&format!("{value:<size$}"));
                 } else {
-                    out.push_str(&format!("{value:>size$}"));
+                    out.push_str(&" ".repeat(size.saturating_sub(value.width())));
+                    out.push_str(value);
                 }
             } else {
                 continue;
@@ -436,4 +494,15 @@ fn wrap_fields(
         lines.push(paint(rest.to_owned(), agent));
     }
     lines
+}
+
+#[test]
+fn recency_uses_the_report_clock_and_rejects_future_activity() {
+    let now = chrono::DateTime::parse_from_rfc3339("2025-01-01T12:00:00Z").unwrap();
+    let cutoff = now - chrono::TimeDelta::minutes(5);
+    let tick = chrono::TimeDelta::seconds(1);
+    assert!(recent(Some(cutoff), now));
+    assert!(!recent(Some(cutoff - tick), now));
+    assert!(!recent(Some(now + tick), now));
+    assert!(!recent(None, now));
 }

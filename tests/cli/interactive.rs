@@ -618,11 +618,30 @@ fn explorer_places_the_inspector_by_width_during_refresh() {
     fs::write(&pending, "").unwrap();
     watch.key(b"r");
     watch.until("Cache hit");
-    for width in [60, 80, 119, 120, 160] {
+    for width in [60, 80, 100, 119, 120, 160] {
         watch.resize(width, 24);
         watch.key(b"1");
         let frame = watch.until("Cache hit");
         let frame = frame.rsplit("\x1b[2J").next().unwrap();
+        assert!(
+            frame.contains("5 sessions") && frame.contains("$15.00"),
+            "{frame}"
+        );
+        assert!(frame.contains("1–") && frame.contains("of 5"));
+        if width >= 80 {
+            assert!(frame.contains("updated within 5m"));
+        }
+        if width >= 120 {
+            let split = frame
+                .lines()
+                .find(|line| line.starts_with("> "))
+                .unwrap()
+                .split_once('│')
+                .unwrap()
+                .0
+                .width();
+            assert!((65..=72).contains(&(split * 100 / usize::from(width))));
+        }
         assert!(frame.contains("Refreshing"), "{frame}");
         assert!(frame.lines().all(|line| line.width() <= usize::from(width)));
         let cursor = frame.lines().find(|line| line.starts_with("> ")).unwrap();
@@ -669,7 +688,7 @@ fn full_details_wrap_wide_titles_and_return_to_the_same_session() {
         list.lines()
             .any(|line| line.starts_with("> ") && line.contains("界") && line.contains("$2.00"))
     );
-    watch.resize(80, 19);
+    watch.resize(80, 21);
     watch.key(b"\x1b[A");
     watch.until("Cache hit");
     watch.key(b"\x1b[B");
@@ -877,7 +896,12 @@ fn sorting_only_reorders_selected_rows() {
     watch.key(b"s");
     let by_cost = watch.until("Cache hit");
     assert!(by_cost.find("$2.00").unwrap() < by_cost.find("$1.00").unwrap());
-    assert!(!by_cost.contains("$3.00"));
+    assert!(by_cost.contains("$3.00"));
+    assert!(
+        !by_cost
+            .lines()
+            .any(|line| line.contains("codex") && line.contains("$3.00"))
+    );
     watch.key(b"s");
     let by_update = watch.until("Cache hit");
     assert!(by_update.find("$1.00").unwrap() < by_update.find("$2.00").unwrap());
@@ -1207,4 +1231,17 @@ while [ -e "$HOME/pricing" ]; do :; done"#,
         std::thread::yield_now();
     }
     assert!(dir.0.join("received").exists());
+}
+
+#[test]
+fn explorer_footer_follows_the_inspector() {
+    let mut watch = Watch::start(SESSIONS, &[]);
+    watch.until("Cache hit");
+    watch.key(b"1");
+    let frame = watch.until("q quit");
+    let frame = frame.rsplit("\x1b[2J").next().unwrap();
+    assert!(frame.lines().next().unwrap().contains("1 Explorer"));
+    assert!(frame.lines().last().unwrap().contains("Enter details"));
+    assert!(frame.contains("Cache hit"));
+    watch.quit(b"q");
 }

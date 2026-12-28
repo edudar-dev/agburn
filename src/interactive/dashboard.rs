@@ -75,6 +75,41 @@ impl Summary {
         })
     }
 
+    pub(super) fn amount(&self) -> String {
+        fmt_usd(self.total)
+    }
+
+    pub(super) fn scope(&self, window: &agburn::window::WindowMode) -> String {
+        let scope = match window {
+            agburn::window::WindowMode::Today => "today".to_owned(),
+            agburn::window::WindowMode::Now(_) => "since launch".to_owned(),
+            agburn::window::WindowMode::Since(date) => format!("since {}", date.date_naive()),
+            agburn::window::WindowMode::None => "all time".to_owned(),
+        };
+        let noun = if self.count == 1 {
+            "session"
+        } else {
+            "sessions"
+        };
+        format!("{} {noun} · {scope}", self.count)
+    }
+
+    pub(super) fn strip(&self, theme: Theme, width: usize) -> String {
+        let mut strip = String::new();
+        let mut end = 0.0_f64;
+        for (&name, &cost) in &self.agents {
+            let next = if self.total > 0.0 {
+                end + cost / self.total * width as f64
+            } else {
+                0.0
+            };
+            let cells = (next.round() as usize).saturating_sub(end.round() as usize);
+            strip.push_str(&theme.details(name)("━".repeat(cells), true));
+            end = next;
+        }
+        strip
+    }
+
     fn headline(&self) -> String {
         let noun = if self.count == 1 {
             "session"
