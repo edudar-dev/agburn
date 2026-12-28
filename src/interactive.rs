@@ -4,7 +4,7 @@ use agburn::{
     aggregate::{Children, Row, WatchReport, sort_by_updated, watch_report},
     render::{
         PIPE_SEPARATOR, WatchList, WatchOrder, agent_name, clip, detail_lines, explorer_list,
-        inspector_lines, render_models, render_sessions,
+        inspector_preview, render_models, render_sessions,
     },
 };
 use chrono::{DateTime, Local};
@@ -346,10 +346,16 @@ impl View {
             width
         };
         let inspector = match selected {
-            Some((last, row)) if self.screen == Screen::Explorer => inspector_lines(
+            Some((last, row)) if self.screen == Screen::Explorer => inspector_preview(
                 row,
                 *last.offset(),
                 if side { INSPECTOR_WIDTH } else { width },
+                if side {
+                    available
+                } else {
+                    const MIN_PAGE: usize = 2;
+                    available.saturating_sub(HEADER_LINES + MIN_PAGE)
+                },
                 self.theme.details(agent_name(row.key.agent)),
             ),
             _ => Vec::new(),

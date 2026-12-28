@@ -7,7 +7,7 @@ use agburn::pricing::{
 use agburn::render::{
     fmt_duration, fmt_tokens, fmt_usd, render_csv, render_csv_by_model, render_json,
     render_json_by_model, render_jsonl, render_jsonl_by_model, render_pretty,
-    render_pretty_by_model, row_to_json,
+    render_pretty_by_model, row_to_json, watch_details, watch_inspector,
 };
 use agburn::timestamps::parse_timestamp;
 use chrono::FixedOffset;
@@ -408,6 +408,110 @@ fn row_with_model(cost: f64, is_unpriced: bool) -> Row {
     build_rows(&[session], &Metadata::default())
         .unwrap()
         .remove(0)
+}
+
+#[test]
+fn watch_model_labels_distinguish_missing_single_and_unpriced_usage() {
+    let offset = FixedOffset::east_opt(0).unwrap();
+    for (row, label) in [
+        (
+            build_row(Agent::Claude, "empty", 0.0, 0, None, None),
+            "Model  -",
+        ),
+        (
+            build_row(Agent::Claude, "other", 1.0, 0, None, None),
+            "Model  (unattributed)",
+        ),
+        (row_with_model(1.5, false), "Model  model-a"),
+        (row_with_model(0.0, true), "Model  model-a  -"),
+        (row_with_model(1.5, true), "Model  model-a  (partial)"),
+    ] {
+        for render in [watch_inspector, watch_details] {
+            let lines = render(&row, offset, 46);
+            assert!(lines.iter().any(|line| line == label), "{lines:?}");
+        }
+    }
+}
+
+#[test]
+fn watch_model_breakdown_preserves_known_costs_and_scales_bars() {
+    let sessions = parse_sessions(
+        r#"[{"period":"sample","totalCost":7,"modelBreakdowns":[
+        {"modelName":"small","cost":2},{"modelName":"large","cost":4,"missingPricing":true},
+        {"modelName":"free","cost":0},{"modelName":"unknown","missingPricing":true}]}]"#,
+    )
+    .unwrap();
+    let rows = build_rows(
+        &normalize_unified_sessions(&sessions).unwrap(),
+        &Metadata::default(),
+    )
+    .unwrap();
+    let offset = FixedOffset::east_opt(0).unwrap();
+    for render in [watch_inspector, watch_details] {
+        let lines = render(&rows[0], offset, 46);
+        let entry = |name: &str| {
+            lines
+                .iter()
+                .position(|line| line.starts_with(name))
+                .unwrap()
+        };
+        let large = entry("large");
+        let small = entry("small");
+        let other = entry("(unattributed)");
+        assert!(large < small && small < other);
+        assert!(lines[large].ends_with("≥$4.00"));
+        assert!(lines[small].ends_with("$2.00"));
+        assert!(lines[other].ends_with("$1.00"));
+        let filled = |index: usize| lines[index].matches('█').count();
+        assert!(filled(other) > 0);
+        assert_eq!(filled(large), filled(small) * 2);
+    }
+    let preview = watch_inspector(&rows[0], offset, 46);
+    assert!(preview.iter().any(|line| line == "+2 more  Enter details"));
+    let lines = watch_details(&rows[0], offset, 46);
+    assert!(
+        lines
+            .iter()
+            .any(|line| line.starts_with("unknown") && line.ends_with('-'))
+    );
+    assert!(
+        lines
+            .iter()
+            .any(|line| line.starts_with("free") && line.ends_with("$0.00"))
+    );
+}
+
+#[test]
+fn watch_model_breakdown_fits_narrow_unicode_and_zero_costs() {
+    use unicode_width::UnicodeWidthStr;
+    let sessions = parse_sessions(
+        r#"[{"period":"sample","modelBreakdowns":[
+        {"modelName":"模型模型模型模型模型模型","cost":0},{"modelName":"free","cost":0}]}]"#,
+    )
+    .unwrap();
+    let rows = build_rows(
+        &normalize_unified_sessions(&sessions).unwrap(),
+        &Metadata::default(),
+    )
+    .unwrap();
+    let offset = FixedOffset::east_opt(0).unwrap();
+    for render in [watch_inspector, watch_details] {
+        let lines = render(&rows[0], offset, 18);
+        assert!(
+            lines
+                .iter()
+                .all(|line| line.width() <= 18 && !line.contains('█'))
+        );
+        assert_eq!(
+            lines.iter().filter(|line| line.ends_with("$0.00")).count(),
+            4
+        );
+    }
+    assert!(
+        watch_details(&rows[0], offset, 18)
+            .concat()
+            .contains("模型模型模型模型模型模型")
+    );
 }
 
 #[test]

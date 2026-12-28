@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- CLI: Explorer and full details show model usage automatically in interactive watch.
+
 - CLI: interactive watch adds terracotta themes, stable agent colors and cost bars in TOTAL.
 
 - CLI: interactive `--watch` opens in Explorer. Press `3` for Table and `1` to return.

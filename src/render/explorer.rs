@@ -134,27 +134,124 @@ pub fn inspector_lines(
     width: usize,
     paint: impl Fn(String, bool) -> String,
 ) -> Vec<String> {
-    detail_fields(row, offset)
+    inspector_preview(row, offset, width, usize::MAX, paint)
+}
+
+/// Fit the model preview to the available height without changing the list page on selection.
+pub fn inspector_preview(
+    row: &Row,
+    offset: FixedOffset,
+    width: usize,
+    height: usize,
+    paint: impl Fn(String, bool) -> String,
+) -> Vec<String> {
+    detail_fields(row, offset, width, Layout::Preview(height))
         .into_iter()
-        .enumerate()
-        .map(|(index, field)| {
-            let text = if width > 0 && field.width() > width {
-                format!("{}…", clip(&field, width - 1))
-            } else {
-                field
-            };
-            paint(text, agent_field(index))
-        })
+        .map(|(field, agent)| paint(shorten(field, width), agent))
         .collect()
 }
 
-fn agent_field(index: usize) -> bool {
-    const IDENTITY: usize = 1;
-    const COSTS: std::ops::Range<usize> = 6..9;
-    index == IDENTITY || COSTS.contains(&index)
+fn preview_models(mut models: Vec<String>, slots: usize) -> Vec<String> {
+    const MAX_MODELS: usize = 4;
+    let slots = slots.clamp(1, MAX_MODELS);
+    if models.len() > slots {
+        let hidden = models.len() - slots + 1;
+        models.truncate(slots - 1);
+        models.push(format!("+{hidden} more  Enter details"));
+    }
+    models.resize(slots, String::new());
+    models
 }
 
-fn detail_fields(row: &Row, offset: FixedOffset) -> [String; 14] {
+fn shorten(field: String, width: usize) -> String {
+    if width > 0 && field.width() > width {
+        format!("{}…", clip(&field, width - 1))
+    } else {
+        field
+    }
+}
+
+#[derive(Clone, Copy)]
+enum Layout {
+    Preview(usize),
+    Full,
+}
+
+/// Use the aggregate's ordering and retain the distinction between free and unknown.
+fn model_fields(row: &Row, width: usize, layout: Layout) -> Vec<String> {
+    let models = row.models();
+    match models {
+        [] => return vec!["Model  -".into()],
+        [usage] => {
+            let mut name = super::sanitize_pretty_title(&usage.model);
+            let suffix = match usage.known_cost() {
+                None => "  -",
+                Some(_) if usage.is_unpriced => "  (partial)",
+                Some(_) => "",
+            };
+            let label = "Model  ";
+            if matches!(layout, Layout::Preview(_)) {
+                name = shorten(name, width.saturating_sub(label.len() + suffix.width()));
+            }
+            return vec![format!("{label}{name}{suffix}")];
+        }
+        _ => {}
+    }
+    let costs: Vec<_> = models
+        .iter()
+        .map(|usage| {
+            let Some(cost) = usage.known_cost() else {
+                return "-".to_owned();
+            };
+            let prefix = if usage.is_unpriced { "≥" } else { "" };
+            format!("{prefix}{}", super::fmt_usd(cost))
+        })
+        .collect();
+    let money = costs.iter().map(|cost| cost.width()).max().unwrap_or(0);
+    let peak = models[0].cost;
+    const BAR_WIDTH: usize = 12;
+    const MIN_NAME: usize = 8;
+    let space = width.saturating_sub(money + GAP);
+    let bar = if space >= MIN_NAME + GAP + BAR_WIDTH {
+        BAR_WIDTH
+    } else {
+        0
+    };
+    let name_width = space.saturating_sub(if bar > 0 { bar + GAP } else { 0 });
+    let mut lines = Vec::new();
+    for (usage, cost) in models.iter().zip(costs) {
+        let mut name = super::sanitize_pretty_title(&usage.model);
+        if matches!(layout, Layout::Preview(_)) {
+            name = shorten(name, name_width);
+        } else if name.width() > name_width {
+            lines.push(name);
+            name = String::new();
+        }
+        let filled = if peak > 0.0 {
+            (usage.cost / peak * bar as f64).round() as usize
+        } else {
+            0
+        };
+        let padding = name_width.saturating_sub(name.width());
+        let blocks = if bar > 0 {
+            format!("  {:<bar$}", "█".repeat(filled))
+        } else {
+            String::new()
+        };
+        lines.push(format!(
+            "{name}{}{blocks}  {cost:>money$}",
+            " ".repeat(padding)
+        ));
+    }
+    lines
+}
+
+fn detail_fields(
+    row: &Row,
+    offset: FixedOffset,
+    width: usize,
+    layout: Layout,
+) -> Vec<(String, bool)> {
     let cells = session_cells(row, Some(offset));
     let id = super::sanitize_pretty_title(&row.key.id);
     let money = cells[TOTAL_COLUMN]
@@ -167,25 +264,50 @@ fn detail_fields(row: &Row, offset: FixedOffset) -> [String; 14] {
         .max(row.cache_tokens)
         .to_string()
         .len();
-    [
-        cells[TITLE_COLUMN].clone(),
-        format!("{}  {id}", cells[AGENT]),
-        String::new(),
-        format!("Started  {}", cells[STARTED]),
-        format!(
-            "Updated  {}  ({})",
-            cells[UPDATED_COLUMN], cells[DURATION_COLUMN]
+    let mut fields = vec![
+        (cells[TITLE_COLUMN].clone(), false),
+        (format!("{}  {id}", cells[AGENT]), true),
+        (String::new(), false),
+        (format!("Started  {}", cells[STARTED]), false),
+        (
+            format!(
+                "Updated  {}  ({})",
+                cells[UPDATED_COLUMN], cells[DURATION_COLUMN]
+            ),
+            false,
         ),
-        String::new(),
-        format!("Total    {:>money$}", cells[TOTAL_COLUMN]),
-        format!("Main     {:>money$}", cells[MAIN]),
-        format!("Child    {:>money$}  ({} children)", cells[CHILD], row.kids),
-        String::new(),
+        (String::new(), false),
+        (format!("Total    {:>money$}", cells[TOTAL_COLUMN]), true),
+        (format!("Main     {:>money$}", cells[MAIN]), true),
+        (
+            format!("Child    {:>money$}  ({} children)", cells[CHILD], row.kids),
+            true,
+        ),
+    ];
+    let usage = [
         format!("Input    {:>tokens$}", row.input_tokens),
         format!("Cache    {:>tokens$}", row.cache_tokens),
         format!("Output   {:>tokens$}", row.output_tokens),
         format!("Cache hit  {}", cells[super::CACHE_PCT_COLUMN]),
-    ]
+    ];
+    let models = model_fields(row, width, layout);
+    match layout {
+        Layout::Preview(height) => {
+            let slots = height.saturating_sub(fields.len() + usage.len());
+            fields.extend(
+                preview_models(models, slots)
+                    .into_iter()
+                    .map(|line| (line, true)),
+            );
+        }
+        Layout::Full => {
+            fields.push((String::new(), false));
+            fields.extend(models.into_iter().map(|line| (line, true)));
+            fields.push((String::new(), false));
+        }
+    }
+    fields.extend(usage.map(|line| (line, false)));
+    fields
 }
 
 /// Return the selected session's details in terminal-width lines.
@@ -201,17 +323,17 @@ pub fn detail_lines(
     paint: impl Fn(String, bool) -> String,
 ) -> Vec<String> {
     let mut lines = Vec::new();
-    for (index, field) in detail_fields(row, offset).into_iter().enumerate() {
+    for (field, agent) in detail_fields(row, offset, width, Layout::Full) {
         let mut rest = field.as_str();
         while rest.width() > width {
             let part = clip(rest, width);
             if part.is_empty() {
                 break;
             }
-            lines.push(paint(part.to_owned(), agent_field(index)));
+            lines.push(paint(part.to_owned(), agent));
             rest = &rest[part.len()..];
         }
-        lines.push(paint(rest.to_owned(), agent_field(index)));
+        lines.push(paint(rest.to_owned(), agent));
     }
     lines
 }

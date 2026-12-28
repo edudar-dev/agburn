@@ -249,6 +249,27 @@ fn compact_hints_keep_views_and_quit_visible() {
 }
 
 #[test]
+fn explorer_selection_changes_model_usage_without_collecting_again() {
+    let script = r#"echo run >> "$HOME/calls"
+echo '[{"agent":"codex","period":"first","lastActivity":"2025-01-02T00:00:00Z","totalCost":3,"modelBreakdowns":[
+{"modelName":"beta","cost":1},{"modelName":"alpha","cost":2}]},
+{"agent":"codex","period":"second","totalCost":1,"modelBreakdowns":[{"modelName":"gamma","cost":1}]}]'"#;
+    let mut watch = Watch::start(script, &[]);
+    let frame = watch.until("Cache hit");
+    assert!(frame.contains("alpha") && frame.contains("beta"), "{frame}");
+    watch.key(b"\x1b[B");
+    let frame = watch.until("Cache hit");
+    assert!(frame.contains("Model  gamma") && !frame.contains("alpha"));
+    watch.key(b"\r");
+    assert!(watch.until("Cache hit").contains("Model  gamma"));
+    assert_eq!(
+        fs::read_to_string(watch.home.0.join("calls")).unwrap(),
+        "run\n"
+    );
+    watch.quit(b"q");
+}
+
+#[test]
 fn explorer_and_table_share_selection_sort_and_model_preference() {
     let mut watch = Watch::start(SESSIONS, &["--by-model", "-p"]);
     let explorer = watch.until("Cache hit");
