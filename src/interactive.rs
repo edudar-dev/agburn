@@ -146,6 +146,11 @@ fn explorer_banner(state: &str, tabs: &str, clock: &str, width: usize) -> String
     if !clock.is_empty() && left.width() + clock.width() + 2 <= width {
         return aligned(&left, clock.trim_start(), width);
     }
+    if let Some(time) = clock.split_whitespace().next_back()
+        && left.width() + time.width() + 2 <= width
+    {
+        return aligned(&left, time, width);
+    }
     left
 }
 

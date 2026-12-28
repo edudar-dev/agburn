@@ -750,9 +750,10 @@ fn explorer_and_table_share_selection_sort_and_model_preference() {
 #[test]
 fn explorer_keeps_header_and_report_columns_through_refresh() {
     const WIDE: (u16, u16) = (120, 24);
+    const NARROW: (u16, u16) = (60, 24);
     const COMPACT: (u16, u16) = (60, 8);
     let script = format!("while test -f \"$HOME/pending\"; do :; done\n{SESSIONS}");
-    for (width, height) in [WIDE, COMPACT] {
+    for (width, height) in [WIDE, NARROW, COMPACT] {
         let mut watch = Watch::start(&script, &[]);
         watch.until("q quit");
         watch.resize(width, height);
