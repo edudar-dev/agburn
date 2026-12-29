@@ -366,6 +366,19 @@ fi"#
 }
 
 #[test]
+fn dashboard_scales_large_finite_costs_before_filling_the_bar() {
+    let script = r#"echo '[{"agent":"codex","period":"large","totalCost":1e308}]'"#;
+    let mut watch = Watch::start(script, &[]);
+    watch.until("q Quit");
+    watch.resize(120, 24);
+    watch.key(b"2");
+    let frame = watch.until("q Quit");
+    let bar = frame.lines().find(|line| line.contains("100.0%")).unwrap();
+    assert!(bar.contains('█') && bar.width() <= 120);
+    watch.quit(b"q");
+}
+
+#[test]
 fn dashboard_uses_no_token_share_for_free_sessions() {
     let script = r#"echo '[{"agent":"codex","period":"free","totalCost":0,"inputTokens":10}]'"#;
     let mut watch = Watch::start(script, &[]);

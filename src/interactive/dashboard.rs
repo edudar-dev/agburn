@@ -179,7 +179,7 @@ impl Summary {
             let mut styled = theme.session(clip(&line, width), &columns, name, share);
             let track = width.saturating_sub(line.len() + GAP);
             if track > 0 && self.total > 0.0 && self.agents.values().all(|&cost| cost >= 0.0) {
-                let filled = (track as f64 * cost / self.total).round() as usize;
+                let filled = ((cost / self.total).min(1.0) * track as f64).round() as usize;
                 let paint = theme.inspector(name);
                 styled.push_str("  ");
                 styled.push_str(&paint(&"█".repeat(filled), Emphasis::Agent));
