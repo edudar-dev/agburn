@@ -395,7 +395,7 @@ fn dashboard_shows_empty_window_only_after_success() {
     watch.until("no sessions");
     watch.key(b"2");
     let frame = watch.until("no sessions");
-    assert!(frame.contains("0 sessions") && frame.contains("$0.00"));
+    assert!(frame.contains("0 sessions") && frame.contains("$0.000"));
     watch.quit(b"q");
 }
 
@@ -549,13 +549,13 @@ fn table_bar_covers_only_the_total_with_a_wide_id() {
 
 #[test]
 fn watch_uses_terminal_theme_and_resets_before_leaving() {
-    for (colors, surface) in [("0;15", "255;255;255"), ("15;0", "27;20;18")] {
+    for (colors, background) in [("0;15", "255;244;241"), ("15;0", "16;9;8")] {
         let mut watch = Watch::terminal(REPORT, &[], "", colors);
         let frame = watch.until("Cache hit");
         let (_, latest) = frame.rsplit_once("\x1b[2J").unwrap();
         let banner = latest.lines().next().unwrap();
         assert!(banner.contains("agburn") && banner.contains("\x1b[38;2;"));
-        assert!(banner.contains(&format!("\x1b[48;2;{surface}m")));
+        assert!(banner.contains(&format!("\x1b[48;2;{background}m")));
         assert!(frame.contains("> \x1b[") && frame.contains("codex"));
         watch.quit(b"q");
     }
@@ -569,8 +569,8 @@ echo '[{"agent":"codex","period":"c7a129be-parent","firstActivity":"2025-01-02T1
     const WIDTH: u16 = 120;
     const HEIGHT: u16 = 26;
     for (colors, accent, track) in [
-        ("0;15", "139;55;34", "207;197;194"),
-        ("15;0", "248;145;119", "65;56;53"),
+        ("0;15", "144;49;26", "209;197;194"),
+        ("15;0", "240;150;127", "51;43;42"),
     ] {
         let mut watch = Watch::terminal(REPORT, &[], "", colors);
         watch.until("q Quit");
@@ -618,8 +618,8 @@ fn explorer_paints_pane_edges_and_unused_rows_across_resize() {
     const BREAKPOINT: u16 = 120;
     const LIST_COLUMNS: usize = 79;
     for (colors, background, surface, selection) in [
-        ("0;15", "253;245;242", "255;255;255", "255;231;223"),
-        ("15;0", "15;10;8", "27;20;18", "54;32;26"),
+        ("0;15", "255;244;241", "255;255;255", "239;210;202"),
+        ("15;0", "16;9;8", "28;20;18", "47;29;25"),
     ] {
         let mut watch = Watch::terminal(SESSIONS, &[], "", colors);
         watch.until("q Quit");
@@ -670,7 +670,7 @@ fn explorer_paints_pane_edges_and_unused_rows_across_resize() {
 
 #[test]
 fn views_share_the_report_header_and_highlight_only_the_active_tab() {
-    for (colors, accent) in [("0;15", "139;55;34"), ("15;0", "248;145;119")] {
+    for (colors, accent) in [("0;15", "144;49;26"), ("15;0", "240;150;127")] {
         let mut watch = Watch::terminal(SESSIONS, &[], "", colors);
         watch.until("q Quit");
         for width in [60, 120, 160] {
@@ -687,19 +687,24 @@ fn views_share_the_report_header_and_highlight_only_the_active_tab() {
                 let header = lines.next().unwrap();
                 let active = format!("\x1b[1;48;2;{accent}m");
                 assert_eq!(header.matches(&active).count(), 1);
-                assert!(header.split_once(&active).unwrap().1.contains(tab));
                 assert!(
-                    lines
-                        .next()
+                    header
+                        .split_once(&active)
                         .unwrap()
-                        .contains("$15.00  5 sessions · all time")
+                        .1
+                        .contains(&format!(" {tab} "))
                 );
+                let summary = lines.next().unwrap();
+                assert!(summary.contains(&format!("\x1b[1;38;2;{accent}m$15.000")));
+                assert!(summary.contains("5 sessions · all time"));
+                let footer = frame.lines().last().unwrap();
+                assert!(footer.contains(&format!("\x1b[1;38;2;{accent}m↑")));
                 assert_eq!(
                     lines.next().unwrap().matches('━').count(),
                     usize::from(width)
                 );
-                assert!(frame.contains("> ") && frame.contains("Enter Details"));
-                assert_eq!(frame.contains("m MODEL off"), key == b"3");
+                assert!(frame.contains("> ") && frame.contains(" Details"));
+                assert_eq!(frame.contains(" MODEL off"), key == b"3");
             }
         }
         watch.quit(b"q");
@@ -750,7 +755,7 @@ echo '[{"agent":"codex","period":"first","lastActivity":"2025-01-02T00:00:00Z","
     watch.key(b"\x1b[B");
     let frame = watch.until("q Quit");
     let single = frame.lines().find(|line| line.contains("gamma")).unwrap();
-    assert!(single.contains("169;158;155mModel") && single.contains("240;229;226mgamma"));
+    assert!(single.contains("168;160;158mModel") && single.contains("238;230;228mgamma"));
     assert!(!frame.contains("alpha"));
     watch.resize(80, 24);
     watch.key(b"\x1b[A");
@@ -791,7 +796,7 @@ fn explorer_and_table_share_selection_sort_and_model_preference() {
     let list = watch.until("q Quit");
     assert!(list.contains("TOTAL ↓"));
     for frame in [dashboard, table, list] {
-        assert!(frame.contains("$15.00  5 sessions · all time"));
+        assert!(frame.contains("$15.000  5 sessions · all time"));
         assert!(
             frame
                 .lines()
@@ -1558,7 +1563,7 @@ fn stacked_paging_keeps_every_session_visible_across_model_counts() {
     assert!(frame.lines().next().unwrap().contains("[1 Explorer]"));
     assert!(frame.lines().last().unwrap().contains("Enter Details"));
     assert!(frame.contains("s Sort  r Refresh  q Quit"));
-    assert!(frame.lines().nth(1).unwrap().starts_with("$45.00"));
+    assert!(frame.lines().nth(1).unwrap().starts_with("$45.000"));
     watch.resize(80, 24);
     watch.key(b"1");
     let first = watch.until("q Quit");

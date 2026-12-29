@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- CLI: highlight the active watch tab, report spend and shortcut keys in both Terracotta
+  themes. Show the report total to three decimal places.
 - CLI: share the report header, spend strip and contextual shortcuts across interactive
   watch views. Dashboard shows agent shares as bars. Table shows its model toggle in the footer.
 - CLI: fit whole columns to the available terminal width in interactive Table.

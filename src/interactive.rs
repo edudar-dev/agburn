@@ -693,7 +693,7 @@ impl View {
                     scope
                 };
                 let line = aligned(&label, range, width);
-                header.push(self.theme.banner(&line, ""));
+                header.push(self.theme.summary(&line));
                 header.push(self.summary.strip(self.theme, width));
                 let navigation = if parent.is_some() {
                     "← Back"
@@ -702,9 +702,13 @@ impl View {
                 } else {
                     "→ Subagents"
                 };
-                let keys = format!(
-                    "↑ Prev  ↓ Next  Enter Details  {navigation}  s Sort  r Refresh  q Quit"
-                );
+                let navigation = if navigation.is_empty() {
+                    String::new()
+                } else {
+                    format!("{navigation}  ")
+                };
+                let keys =
+                    format!("↑ Prev  ↓ Next  Enter Details  {navigation}s Sort  r Refresh  q Quit");
                 let compact = format!("↑↓  Enter Details  {navigation}  s Sort  r Refresh  q Quit");
                 let minimal = format!("↑↓ Enter {navigation} s r q Quit");
                 let keys = if keys.width() <= width {
@@ -715,7 +719,7 @@ impl View {
                     &minimal
                 };
                 list.resize(available + below, String::new());
-                list.push(self.theme.banner(clip(keys, width), ""));
+                list.push(self.theme.actions(clip(keys, width), width));
             }
             if full && self.refreshed.is_none() && !model.is_empty() {
                 list.push(self.theme.banner(clip(&model, width), ""));

@@ -93,7 +93,8 @@ impl Summary {
             agburn::window::WindowMode::Since(date) => format!("since {}", date.date_naive()),
             agburn::window::WindowMode::None => "all time".to_owned(),
         };
-        format!("{}  {} · {scope}", fmt_usd(self.total), self.sessions())
+        let total = if self.total == 0.0 { 0.0 } else { self.total };
+        format!("${total:.3}  {} · {scope}", self.sessions())
     }
 
     pub(super) fn strip(&self, theme: Theme, width: usize) -> String {
