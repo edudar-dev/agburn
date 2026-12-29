@@ -556,7 +556,7 @@ fn watch_uses_terminal_theme_and_resets_before_leaving() {
         let banner = latest.lines().next().unwrap();
         assert!(banner.contains("agburn") && banner.contains("\x1b[38;2;"));
         assert!(banner.contains(&format!("\x1b[48;2;{background}m")));
-        assert!(frame.contains("> \x1b[") && frame.contains("codex"));
+        assert!(frame.contains("▸ \x1b[") && frame.contains("codex"));
         watch.quit(b"q");
     }
 }
@@ -582,7 +582,7 @@ echo '[{"agent":"codex","period":"c7a129be-parent","firstActivity":"2025-01-02T1
             .next()
             .unwrap()
             .lines()
-            .filter_map(|line| line.split_once('│').map(|(_, panel)| panel))
+            .filter_map(|line| line.rsplit_once('│').map(|(_, panel)| panel))
             .collect();
         let identity = lines
             .iter()
@@ -634,7 +634,10 @@ fn explorer_paints_pane_edges_and_unused_rows_across_resize() {
             watch.key(b"1");
             let frame = watch.until("q Quit");
             let frame = frame.rsplit("\x1b[2J").next().unwrap();
-            let rows: Vec<_> = frame.lines().filter(|line| line.contains('│')).collect();
+            let rows: Vec<_> = frame
+                .lines()
+                .filter(|line| line.contains('│') && line.contains(&inspector))
+                .collect();
             if width < BREAKPOINT {
                 assert!(rows.is_empty());
                 let title = frame
@@ -645,7 +648,7 @@ fn explorer_paints_pane_edges_and_unused_rows_across_resize() {
                 continue;
             }
             for row in &rows {
-                let (left, right) = row.split_once('│').unwrap();
+                let (left, right) = row.rsplit_once('│').unwrap();
                 assert!(
                     left.ends_with(' ') && left.rfind(&list) > left.rfind("\x1b[0m"),
                     "{left:?}"
@@ -659,10 +662,11 @@ fn explorer_paints_pane_edges_and_unused_rows_across_resize() {
             } else {
                 assert!(last.contains("codex"));
             }
-            let selected = rows.iter().find(|line| line.contains("> ")).unwrap();
+            let selected = rows.iter().find(|line| line.contains("▸ ")).unwrap();
             let tint = format!("\x1b[48;2;{selection}m");
             assert!(selected.starts_with(&tint));
-            assert!(selected.contains(&format!("${tint}1.00")), "{selected}");
+            assert!(selected.contains("▸ ") && selected.contains("\x1b[1;38;2;"));
+            assert!(selected.contains("1.000"), "{selected}");
         }
         watch.quit(b"q");
     }
@@ -703,7 +707,8 @@ fn views_share_the_report_header_and_highlight_only_the_active_tab() {
                     lines.next().unwrap().matches('━').count(),
                     usize::from(width)
                 );
-                assert!(frame.contains("> ") && frame.contains(" Details"));
+                let cursor = if key == b"3" { "> " } else { "▸ " };
+                assert!(frame.contains(cursor) && frame.contains(" Details"));
                 assert_eq!(frame.contains(" MODEL off"), key == b"3");
             }
         }
@@ -893,8 +898,11 @@ fn explorer_places_the_inspector_by_width_during_refresh() {
         assert!(frame.lines().all(|line| line.width() <= usize::from(width)));
         let cursor = frame.lines().find(|line| line.starts_with("> ")).unwrap();
         assert!(cursor.contains("$1.00") && cursor.contains("(untitled)") && cursor.contains("●"));
-        assert_eq!(cursor.contains("│"), width >= 120);
-        if let Some((left, _)) = cursor.split_once('│') {
+        let pane = cursor
+            .rsplit_once(" │ ")
+            .filter(|(left, _)| left.contains("$1.00"));
+        assert_eq!(pane.is_some(), width >= 120);
+        if let Some((left, _)) = pane {
             assert!((65..=72).contains(&(left.width() * 100 / usize::from(width))));
         }
         assert!(frame.contains("Started") && frame.contains("Child") && frame.contains("Output"));
@@ -929,7 +937,7 @@ fn full_details_wrap_wide_titles_and_return_to_the_same_session() {
     );
     assert!(details.lines().all(|line| line.width() <= 60));
     watch.key(b"\x1b[D");
-    assert!(watch.until("Cache hit").contains("> codex  界"));
+    assert!(watch.until("Cache hit").contains("> codex        界"));
     watch.key(b"\r");
     watch.until("Cache hit");
     watch.key(b"\x1b");

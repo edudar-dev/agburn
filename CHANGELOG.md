@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- CLI: align compact watch columns, mark the active sort and show three-decimal totals.
 - CLI: highlight the active watch tab, report spend and shortcut keys in both Terracotta
   themes. Show the report total to three decimal places.
 - CLI: share the report header, spend strip and contextual shortcuts across interactive

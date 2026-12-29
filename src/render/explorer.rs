@@ -107,7 +107,12 @@ fn list(
     refreshed: Option<Timestamp>,
 ) -> WatchList {
     let mut header = super::PRETTY_HEADER.map(|cell| cell.trim().to_owned());
-    header[TITLE_COLUMN] = "SESSION".into();
+    header[TITLE_COLUMN] = if parent.is_some() {
+        "SUBAGENT"
+    } else {
+        "SESSION"
+    }
+    .into();
     match order {
         WatchOrder::Updated => header[UPDATED_COLUMN] = "UPDATED ↓".into(),
         WatchOrder::Total => header[TOTAL_COLUMN] = "TOTAL ↓".into(),
@@ -119,6 +124,12 @@ fn list(
     lines.extend(rows.iter().map(|row| {
         let mut cells = session_cells(row, Some(offset));
         if let Some(now) = refreshed {
+            cells[TOTAL_COLUMN] = format!("${:.3}", super::round_cost(row.total_cost()));
+            if let Some((hours, minutes)) = cells[DURATION_COLUMN].split_once("h0")
+                && minutes.ends_with('m')
+            {
+                cells[DURATION_COLUMN] = format!("{hours}h{minutes}");
+            }
             if let Some(updated) = row.updated {
                 let marker = if recent(Some(updated), now) {
                     "● "
@@ -138,7 +149,7 @@ fn list(
         cells
     }));
     let mut widths = [0; super::PRETTY_COLUMNS];
-    let mut remaining = width;
+    let mut remaining = width.saturating_sub(if refreshed.is_some() { GAP } else { 0 });
     let columns = if parent.is_some() {
         [TOTAL_COLUMN, KIDS, AGENT, UPDATED_COLUMN, DURATION_COLUMN]
     } else {
@@ -150,6 +161,11 @@ fn list(
             .map(|line| line[column].width())
             .max()
             .unwrap_or(0);
+        let needed = if refreshed.is_some() {
+            report_width(column, needed)
+        } else {
+            needed
+        };
         if refreshed.is_some()
             && width < 68
             && matches!(column, DURATION_COLUMN | KIDS)
@@ -162,6 +178,8 @@ fn list(
             remaining = remaining.saturating_sub(needed + GAP);
         }
     }
+    // On very small terminals the price takes priority over the title gutter.
+    let numeric_padding = refreshed.is_some() && width >= widths[TOTAL_COLUMN] + GAP;
     let mut out = String::new();
     for (index, line) in lines.iter().enumerate() {
         for column in [
@@ -178,20 +196,28 @@ fn list(
                 if remaining == 0 {
                     continue;
                 }
-                let title = clip(value, remaining);
-                out.push_str(title);
+                let title = shorten(value.clone(), remaining);
+                out.push_str(&title);
                 out.push_str(&" ".repeat(remaining - title.width()));
             } else if size > 0 {
                 if column == AGENT {
                     out.push_str(&format!("{value:<size$}"));
                 } else {
+                    if numeric_padding {
+                        out.push('│');
+                    }
                     out.push_str(&" ".repeat(size.saturating_sub(value.width())));
                     out.push_str(value);
+                    if numeric_padding {
+                        out.push(' ');
+                    }
                 }
             } else {
                 continue;
             }
-            if column != TOTAL_COLUMN {
+            if column != TOTAL_COLUMN
+                && (refreshed.is_none() || matches!(column, AGENT | TITLE_COLUMN))
+            {
                 out.push_str("  ");
             }
         }
@@ -204,14 +230,30 @@ fn list(
     if rows.is_empty() {
         out.push_str("(no sessions in window yet)\n");
     }
-    let start = width.saturating_sub(widths[TOTAL_COLUMN]);
+    let end = width.saturating_sub(usize::from(numeric_padding));
+    let start = end.saturating_sub(widths[TOTAL_COLUMN]);
     WatchList {
         text: out,
         starts: (0..rows.len()).collect(),
         agent_width: widths[AGENT],
-        total: start..width,
+        total: start..end,
         model: 0..0,
+        numbers: numeric_padding
+            .then(|| widths[AGENT] + usize::from(widths[AGENT] > 0) * GAP + remaining + GAP),
     }
+}
+
+/// Reserve the design's numeric columns, expanding for larger values.
+fn report_width(column: usize, needed: usize) -> usize {
+    let minimum = match column {
+        AGENT => 11,
+        UPDATED_COLUMN => 9,
+        DURATION_COLUMN => 7,
+        KIDS => 5,
+        TOTAL_COLUMN => 8,
+        _ => 0,
+    };
+    minimum.max(needed)
 }
 
 /// Stop at a character boundary before the terminal would wrap.

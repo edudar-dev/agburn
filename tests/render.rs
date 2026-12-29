@@ -678,6 +678,24 @@ fn csv_by_model_keeps_a_session_without_model_usage() {
 }
 
 #[test]
+fn explorer_columns_reserve_the_same_cells_for_short_and_full_lists() {
+    const WIDTH: usize = 77;
+    const SEPARATORS: [usize; 4] = [40, 51, 60, 67];
+    let now = parse_timestamp("2025-01-01T12:00:00Z").unwrap();
+    let row = build_row(Agent::Codex, "session", 1.0, 0, None, None);
+    let list = report_list(&[row], now, WatchOrder::Updated, WIDTH, None);
+    for line in list.text.lines().step_by(2) {
+        let separators: Vec<_> = line
+            .char_indices()
+            .filter(|&(_, c)| c == '│')
+            .map(|(i, _)| line[..i].chars().count())
+            .collect();
+        assert_eq!(separators, SEPARATORS);
+    }
+    assert!(list.text.contains("$1.000 "));
+}
+
+#[test]
 fn updated_marks_only_activity_within_five_minutes_of_refresh() {
     let now = parse_timestamp("2025-01-01T12:00:00Z").unwrap();
     for (updated, marked) in [

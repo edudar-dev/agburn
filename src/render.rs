@@ -331,6 +331,8 @@ pub struct WatchList {
     pub agent_width: usize,
     pub total: Range<usize>,
     pub model: Range<usize>,
+    /// First separator after the title in a compact report.
+    pub numbers: Option<usize>,
 }
 
 /// Render the interactive model breakdown with the active sort column marked.
@@ -606,6 +608,7 @@ impl PrettyTable {
             agent_width: self.widths[0],
             total: self.column(TOTAL_COLUMN),
             model: self.column(MODEL_COLUMN),
+            numbers: None,
         }
     }
 

@@ -630,7 +630,12 @@ impl View {
                 } else {
                     line.to_owned()
                 };
-                self.theme.banner(clip(&line, list_width), "")
+                let line = clip(&line, list_width);
+                if table.numbers.is_some() {
+                    self.theme.report_header(line)
+                } else {
+                    self.theme.banner(line, "")
+                }
             })
             .chain(body)
             .take(available)

@@ -188,12 +188,34 @@ impl Theme {
         out
     }
 
+    /// Highlight the active sort column without interpreting user-supplied titles.
+    pub(super) fn report_header(self, line: &str) -> String {
+        let Some(palette) = self.0 else {
+            return line.to_owned();
+        };
+        let mut out = format!("\x1b[1;48;2;{}m", palette.surface);
+        for (index, field) in line.split('│').enumerate() {
+            if index > 0 {
+                let _ = write!(out, "\x1b[38;2;{}m│", palette.track);
+            }
+            let color = if field.contains('↓') {
+                palette.accent
+            } else {
+                palette.muted
+            };
+            let _ = write!(out, "\x1b[38;2;{color}m{field}");
+        }
+        out.push_str("\x1b[0m");
+        out
+    }
+
     /// Paint the already clipped body using the same columns as the table.
     pub(super) fn session(self, line: &str, list: &WatchList, name: &str, share: f64) -> String {
         let Some(palette) = self.0 else {
             return line.to_owned();
         };
-        let base = if line.starts_with("> ") {
+        let selected = line.starts_with("> ");
+        let base = if selected {
             palette.selection
         } else {
             palette.background
@@ -201,7 +223,12 @@ impl Theme {
         let ink = rgb(name, palette.ink, INK_CHROMA);
         let mut out = format!("\x1b[48;2;{base}m\x1b[38;2;{}m", palette.accent);
         let (marker, body) = line.split_at(clip(line, 2).len());
-        out.push_str(marker);
+        if selected && list.numbers.is_some() && marker.width() == 2 {
+            out.push_str("▸ ");
+            out.push_str("\x1b[1m");
+        } else {
+            out.push_str(marker);
+        }
         let label = if body.starts_with(name) {
             0..list.agent_width
         } else {
@@ -218,10 +245,31 @@ impl Theme {
         let label = &end[prefix.len()..];
         let gap = &before[end.len()..];
         let rest = &body[total.len()..];
-        let _ = write!(
-            out,
-            "\x1b[38;2;{text}m{prefix}\x1b[38;2;{ink}m{label}\x1b[38;2;{text}m{gap}\x1b[38;2;{ink}m"
-        );
+        let _ = write!(out, "\x1b[38;2;{text}m{prefix}\x1b[1;38;2;{ink}m{label}");
+        if !selected {
+            out.push_str("\x1b[22m");
+        }
+        let _ = write!(out, "\x1b[38;2;{text}m");
+        if let Some(start) = list.numbers {
+            let title = clip(gap, start.saturating_sub(end.width()));
+            out.push_str(title);
+            for field in gap[title.len()..].split('│').skip(1) {
+                let _ = write!(out, "\x1b[38;2;{}m│", palette.track);
+                let color = if field.contains('+') {
+                    palette.accent
+                } else {
+                    palette.muted
+                };
+                let field = field.replace(
+                    '●',
+                    &format!("\x1b[38;2;{}m●\x1b[38;2;{color}m", palette.accent),
+                );
+                let _ = write!(out, "\x1b[38;2;{color}m{field}");
+            }
+        } else {
+            out.push_str(gap);
+        }
+        let _ = write!(out, "\x1b[38;2;{ink}m");
         if !bar.is_empty() {
             let fill = rgb(name, palette.bar, BAR_CHROMA);
             let _ = write!(out, "\x1b[48;2;{fill}m{bar}\x1b[48;2;{base}m");
