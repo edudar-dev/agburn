@@ -93,7 +93,7 @@ impl Watch {
 
     fn table(script: &str, args: &[&str]) -> Self {
         let mut watch = Self::start(script, args);
-        watch.until("Cache hit");
+        watch.until("q Quit");
         watch.key(b"3");
         watch
     }
@@ -261,9 +261,9 @@ echo '[{"agent":"codex","period":"a","totalCost":1,"lastActivity":"2025-01-04T00
 {"agent":"antigravity","period":"d","totalCost":4,"lastActivity":"2025-01-01T00:00:00Z"},
 {"agent":"codex","period":"e","totalCost":50,"lastActivity":"2024-12-31T00:00:00Z"}]'"#;
     let mut watch = Watch::start(script, &["-a", "all", "--since", "2024-01-01", "-n", "4"]);
-    let explorer = watch.until("Cache hit");
+    let explorer = watch.until("q Quit");
     watch.key(b"3");
-    let table = watch.until_count("(untitled)", 4);
+    let table = watch.until("q Quit");
     for frame in [explorer, table] {
         for cost in ["$1.00", "$2.00", "$3.00", "$4.00"] {
             assert!(frame.contains(cost), "{frame}");
@@ -271,12 +271,13 @@ echo '[{"agent":"codex","period":"a","totalCost":1,"lastActivity":"2025-01-04T00
         assert!(!frame.contains("$50.00"));
     }
     watch.key(b"2");
-    let dashboard = watch.until("TOTAL");
+    let dashboard = watch.until("q Quit");
     assert!(
         dashboard.contains("4 sessions") && dashboard.contains("$10.00"),
         "{dashboard}"
     );
-    assert!(dashboard.contains("Enter Details | s Sort | ↑↓ PgUp/Dn | r Refresh | q/Ctrl+C Quit"));
+    assert!(dashboard.contains("[2 Dashboard]") && dashboard.contains("Enter Details"));
+    assert!(dashboard.contains("s Sort  r Refresh  q Quit"));
     assert!(dashboard.contains("2024-01-01") && dashboard.contains("limit 4"));
     for (agent, share) in [
         ("codex", "30.0%"),
@@ -286,16 +287,16 @@ echo '[{"agent":"codex","period":"a","totalCost":1,"lastActivity":"2025-01-04T00
         assert!(
             dashboard
                 .lines()
-                .any(|line| line.contains(agent) && line.contains(share))
+                .any(|line| line.contains(agent) && line.contains(share) && line.contains('█'))
         );
     }
     watch.key(b"r");
-    watch.until(": failed");
-    watch.key(b"s");
-    let mut failed = watch.until("TOTAL ↓");
-    if !failed.contains("$1.00") {
-        failed.push_str(&watch.until("$1.00"));
+    let error = watch.until(": failed");
+    if !error.rsplit(": failed").next().unwrap().contains("q Quit") {
+        watch.until("q Quit");
     }
+    watch.key(b"s");
+    let failed = watch.until("q Quit");
     let failed = failed.rsplit("\x1b[2J").next().unwrap();
     assert!(failed.contains("Error:") && failed.contains("$10.00"));
     assert!(
@@ -655,12 +656,50 @@ fn explorer_paints_pane_edges_and_unused_rows_across_resize() {
 }
 
 #[test]
+fn views_share_the_report_header_and_highlight_only_the_active_tab() {
+    for (colors, accent) in [("0;15", "139;55;34"), ("15;0", "248;145;119")] {
+        let mut watch = Watch::terminal(SESSIONS, &[], "", colors);
+        watch.until("q Quit");
+        for width in [60, 120, 160] {
+            watch.resize(width, 24);
+            for (key, tab) in [
+                (b"1", "1 Explorer"),
+                (b"2", "2 Dashboard"),
+                (b"3", "3 Table"),
+            ] {
+                watch.key(key);
+                let frame = watch.until("q Quit");
+                let frame = frame.rsplit("\x1b[2J").next().unwrap();
+                let mut lines = frame.lines();
+                let header = lines.next().unwrap();
+                let active = format!("\x1b[1;48;2;{accent}m");
+                assert_eq!(header.matches(&active).count(), 1);
+                assert!(header.split_once(&active).unwrap().1.contains(tab));
+                assert!(
+                    lines
+                        .next()
+                        .unwrap()
+                        .contains("$15.00  5 sessions · all time")
+                );
+                assert_eq!(
+                    lines.next().unwrap().matches('━').count(),
+                    usize::from(width)
+                );
+                assert!(frame.contains("> ") && frame.contains("Enter Details"));
+                assert_eq!(frame.contains("m MODEL off"), key == b"3");
+            }
+        }
+        watch.quit(b"q");
+    }
+}
+
+#[test]
 fn compact_hints_keep_views_and_quit_visible() {
     let mut watch = Watch::start(SESSIONS, &[]);
-    watch.until("Cache hit");
+    watch.until("q Quit");
     watch.resize(80, 24);
     watch.key(b"3");
-    let frame = watch.until("$5.00");
+    let frame = watch.until("q Quit");
     assert!(!frame.contains("\x1b[38;") && !frame.contains("\x1b[48;"));
     for hint in ["1 Explorer", "2 Dashboard", "3 Table", "q Quit"] {
         assert!(frame.contains(hint), "{frame}");
@@ -670,7 +709,7 @@ fn compact_hints_keep_views_and_quit_visible() {
         .next()
         .unwrap()
         .split_whitespace()
-        .next()
+        .find(|word| word.contains(':'))
         .unwrap();
     watch.key(b"r");
     let pending = watch.until("$5.00");
@@ -720,24 +759,26 @@ echo '[{"agent":"codex","period":"first","lastActivity":"2025-01-02T00:00:00Z","
 #[test]
 fn explorer_and_table_share_selection_sort_and_model_preference() {
     let mut watch = Watch::start(SESSIONS, &["--by-model", "-p"]);
-    let explorer = watch.until("Cache hit");
+    let explorer = watch.until("q Quit");
     assert!(explorer.contains("Explorer") && !explorer.contains("SHARE"));
     watch.key(b"\x1b[B");
-    watch.until("Cache hit");
+    watch.until("q Quit");
     watch.key(b"s");
-    watch.until("Cache hit");
+    watch.until("q Quit");
     watch.key(b"2");
-    let dashboard = watch.until_count("(untitled)", 5);
+    let dashboard = watch.until("q Quit");
     assert!(dashboard.contains("TOTAL ↓"));
     watch.key(b"3");
-    let table = watch.until_count("(untitled)", 5);
+    let table = watch.until("q Quit");
+    assert!(table.contains("[3 Table]") && table.contains("m MODEL on"));
     assert!(table.contains("Table") && table.contains("SHARE") && table.contains("MODEL"));
     watch.key(b"m");
-    watch.until_count("(untitled)", 5);
+    watch.until("q Quit");
     watch.key(b"1");
-    let list = watch.until("Cache hit");
+    let list = watch.until("q Quit");
     assert!(list.contains("TOTAL ↓"));
     for frame in [dashboard, table, list] {
+        assert!(frame.contains("$15.00  5 sessions · all time"));
         assert!(
             frame
                 .lines()
@@ -745,7 +786,7 @@ fn explorer_and_table_share_selection_sort_and_model_preference() {
         );
     }
     watch.key(b"m3");
-    let back = watch.until_count("(untitled)", 5);
+    let back = watch.until("q Quit");
     assert!(back.contains("MODEL off") && back.contains("SHARE"));
     watch.quit(b"q");
 }
@@ -903,12 +944,15 @@ fn watch_marks_only_the_active_sort_column() {
             if step > 0 {
                 watch.key(b"s");
             }
-            let frame = watch.until("(untitled)");
+            let frame = watch.until("q Quit");
             let header = frame
                 .lines()
                 .find(|line| line.trim_start().starts_with("AGENT"))
                 .unwrap();
-            let row = frame.lines().find(|line| line.contains("$2.00")).unwrap();
+            let row = frame
+                .lines()
+                .find(|line| line.contains("$2.00") && line.contains(" | "))
+                .unwrap();
             assert_eq!(pipe_columns(header), pipe_columns(row));
             assert_eq!(header.contains("SHARE"), args.contains(&"-p"));
             assert_eq!(header.matches('↓').count(), 1);
@@ -917,10 +961,7 @@ fn watch_marks_only_the_active_sort_column() {
                     .split('|')
                     .any(|cell| cell.contains(active) && cell.contains('↓'))
             );
-            assert!(
-                frame
-                    .contains(" | Enter Details | s Sort | ↑↓ PgUp/Dn | r Refresh | q/Ctrl+C Quit")
-            );
+            assert!(frame.contains("Enter Details") && frame.contains("s Sort  r Refresh  q Quit"));
             assert!(!frame.contains("s updated") && !frame.contains("s cost"));
         }
         assert_eq!(
@@ -1002,10 +1043,28 @@ fn watch_model_pipes_align_across_toggles() {
 }
 
 #[test]
+fn table_marks_titles_shortened_to_the_visible_column() {
+    let script = format!(
+        r#"mkdir -p "$HOME/.codex"
+echo '{{"id":"kept","thread_name":"{}"}}' > "$HOME/.codex/session_index.jsonl"
+{REPORT}"#,
+        "界".repeat(40)
+    );
+    let mut watch = Watch::start(&script, &[]);
+    watch.until("q Quit");
+    watch.resize(160, 24);
+    watch.key(b"3");
+    let frame = watch.until("q Quit");
+    let row = frame.lines().find(|line| line.starts_with("> ")).unwrap();
+    assert!(row.ends_with('…') && row.width() <= 160, "{row}");
+    watch.quit(b"q");
+}
+
+#[test]
 fn narrow_table_keeps_cost_and_sort_with_wide_model_names() {
     let script = REPORT.replace("model-a", &"界".repeat(40));
     let mut watch = Watch::table(&script, &[]);
-    watch.until("(untitled)");
+    watch.until("q Quit");
     watch.resize(60, 24);
     watch.key(b"m");
     let frame = watch.until("界");

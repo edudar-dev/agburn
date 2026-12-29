@@ -36,6 +36,7 @@ const LIST_PERCENT: usize = 68;
 const PERCENT: usize = 100;
 const DIVIDER: &str = " │ ";
 const HEADER_LINES: usize = 2;
+const STATE_COLUMNS: usize = 13;
 const STATUS_LINES: usize = 1;
 const INPUT_POLL: Duration = Duration::from_millis(50);
 const FRAME_INTERVAL: Duration = Duration::from_millis(150);
@@ -138,10 +139,9 @@ enum Action {
     Ignore,
 }
 
-/// Reserve the same Explorer columns for the wordmark, spinner, tabs and clock.
-fn explorer_banner(state: &str, tabs: &str, clock: &str, width: usize) -> String {
+/// Reserve the same report columns for the wordmark, spinner, tabs and clock.
+fn report_banner(state: &str, tabs: &str, clock: &str, width: usize) -> String {
     // The approved layout gives the wordmark and animation the same 13-cell slot.
-    const STATE_COLUMNS: usize = 13;
     let left = format!("{state:STATE_COLUMNS$}  {tabs}");
     if !clock.is_empty() && left.width() + clock.width() + 2 <= width {
         return aligned(&left, clock.trim_start(), width);
@@ -415,7 +415,7 @@ impl View {
         let notice =
             (!message.is_empty()).then(|| self.theme.banner(clip(&message, width), &message));
         let available = height.saturating_sub(STATUS_LINES + usize::from(notice.is_some()));
-        let mut status = match (indicator, self.refreshed) {
+        let status = match (indicator, self.refreshed) {
             (Some(cell), Some(last)) => {
                 format!("{REFRESH_LABEL}{cell} {}", last.format("%H:%M:%S %Z"))
             }
@@ -453,16 +453,16 @@ impl View {
         }
         let explorer = self.screen == Screen::Explorer;
         const FULL_HEADER_HEIGHT: usize = 9;
-        let full = explorer && available >= FULL_HEADER_HEIGHT;
+        let full = available >= FULL_HEADER_HEIGHT;
         let available = available.saturating_sub(if full { 3 } else { 0 });
-        let side = self.screen == Screen::Explorer && selected.is_some() && width >= SIDE_BY_SIDE;
+        let side = explorer && selected.is_some() && width >= SIDE_BY_SIDE;
         let list_width = if side {
             (width - DIVIDER.width()) * LIST_PERCENT / PERCENT
         } else {
             width
         };
         let mut inspector = match selected {
-            Some((last, row)) if self.screen == Screen::Explorer => Inspector {
+            Some((last, row)) if explorer => Inspector {
                 row,
                 offset: *last.offset(),
                 width: if side {
@@ -498,8 +498,13 @@ impl View {
             0
         };
         let summary = if self.screen == Screen::Dashboard && self.refreshed.is_some() {
+            let label = if full {
+                "  Spend by agent".to_owned()
+            } else {
+                self.summary.compact_headline()
+            };
             self.summary
-                .lines(self.theme, width, available.saturating_sub(1))
+                .lines(self.theme, width, available.saturating_sub(1), &label)
         } else {
             Vec::new()
         };
@@ -580,40 +585,16 @@ impl View {
         } else {
             ""
         };
-        let (view, model) = match self.screen {
-            Screen::Explorer => ("Explorer", String::new()),
-            Screen::Dashboard => ("Dashboard", String::new()),
-            Screen::Table => ("Table", format!(" | m {models}")),
+        let (view, active) = match self.screen {
+            Screen::Explorer => ("Explorer", "1 Explorer"),
+            Screen::Dashboard => ("Dashboard", "2 Dashboard"),
+            Screen::Table => ("Table", "3 Table"),
         };
-        let mut banner = format!(
-            "{status} | agburn {view}{position}{model}{action} | 1 Explorer | 2 Dashboard | 3 Table | Enter Details | s Sort | ↑↓ PgUp/Dn | r Refresh | q/Ctrl+C Quit"
-        );
-        if banner.width() > width {
-            if self.refreshed.is_some() {
-                status.truncate(status.rfind(' ').unwrap_or(status.len()));
-            }
-            let model = if self.screen == Screen::Table {
-                " m"
-            } else {
-                ""
-            };
-            let hints = format!(
-                "{view}{position}{action} | 1 Explorer 2 Dashboard 3 Table{model} Enter s ↑↓ Pg r q Quit"
-            );
-            banner = format!("{status} agburn {hints}");
-            if banner.width() > width {
-                banner = format!("{status} {hints}");
-            }
-            if banner.width() > width {
-                banner = format!(
-                    "{status} {view}{position}{action} | 1 Explorer 2 Dashboard 3 Table{model} q Quit"
-                );
-            }
-            if banner.width() > width {
-                banner =
-                    format!("{status} {view}{position}{action} | 1/2/3{model} Enter s ↑↓ r q Quit");
-            }
-        }
+        let model = if self.screen == Screen::Table {
+            format!("m {models}")
+        } else {
+            String::new()
+        };
         let maximum = self.rows.iter().map(Row::total_cost).fold(0.0, f64::max);
         let body = lines
             .enumerate()
@@ -654,7 +635,7 @@ impl View {
             .chain(body)
             .take(available)
             .collect::<Vec<_>>();
-        if explorer {
+        if full || explorer {
             list.resize(available, self.theme.empty_list_row(list_width));
         }
         if side {
@@ -666,9 +647,14 @@ impl View {
         } else {
             list.extend(inspector.into_iter().take(below));
         }
+        let tab = self.theme.active_tab(active);
         let mut header = Vec::new();
-        if explorer {
-            let tab = self.theme.explorer_tab();
+        let banner = if self.refreshed.is_none() && indicator.is_none() {
+            self.theme.banner(
+                clip(&format!("Failed  r Retry  q Quit  {tab}"), width),
+                "Failed",
+            )
+        } else {
             let state = match indicator {
                 Some(cell) => format!("{REFRESH_LABEL}{cell}"),
                 None => "agburn".to_owned(),
@@ -678,37 +664,41 @@ impl View {
                 let label = if indicator.is_some() { "Last" } else { "●" };
                 format!("{label:>4} {}", last.format("%H:%M:%S"))
             });
-            let tabs = if full {
-                format!("{tab}  2 Dashboard  3 Table")
+            let tabs = ["1 Explorer", "2 Dashboard", "3 Table"]
+                .map(|name| if name == active { tab.as_str() } else { name })
+                .join("  ");
+            let compact = format!("{view}{position}{action} {model}");
+            let hints = format!("{compact}  1/2/3 Enter s ↑↓ r q Quit");
+            let labels = if full {
+                &tabs
+            } else if hints.width() + clock.width() + STATE_COLUMNS + 4 <= width {
+                &hints
             } else {
-                format!("Explorer{position}{action}")
+                &compact
             };
-            banner = explorer_banner(&state, &tabs, &clock, width);
+            let mut banner = report_banner(&state, labels, &clock, width);
             if full && banner.width() > width {
-                banner = explorer_banner(&state, tab, &clock, width);
-            }
-            status = state;
-            if self.refreshed.is_none() && indicator.is_none() {
-                status = "Failed".to_owned();
-                banner = format!("Failed  r Retry  q Quit  {tab}");
+                banner = report_banner(&state, &tab, &clock, width);
             }
             if full && self.refreshed.is_some() {
                 let scope = self.summary.scope(&opts.window);
                 let range = position.trim_start_matches(" | ");
                 let legend = "  ● updated within 5m";
-                let label =
-                    if width >= 80 && scope.width() + legend.width() + range.width() + 2 <= width {
-                        format!("{scope}{legend}")
-                    } else {
-                        scope
-                    };
+                let label = if self.screen != Screen::Table
+                    && width >= 80
+                    && scope.width() + legend.width() + range.width() + 2 <= width
+                {
+                    format!("{scope}{legend}")
+                } else {
+                    scope
+                };
                 let line = aligned(&label, range, width);
                 header.push(self.theme.banner(&line, ""));
                 header.push(self.summary.strip(self.theme, width));
                 let navigation = if parent.is_some() {
                     "← Back"
                 } else if action.is_empty() {
-                    ""
+                    &model
                 } else {
                     "→ Subagents"
                 };
@@ -724,11 +714,14 @@ impl View {
                 list.resize(available + below, String::new());
                 list.push(self.theme.banner(clip(keys, width), ""));
             }
-        }
-        let banner = if explorer && full {
-            self.theme.tabs(clip(&banner, width), &status)
-        } else {
-            self.theme.banner(clip(&banner, width), &status)
+            if full && self.refreshed.is_none() && !model.is_empty() {
+                list.push(self.theme.banner(clip(&model, width), ""));
+            }
+            if full {
+                self.theme.tabs(clip(&banner, width), &state, active)
+            } else {
+                self.theme.banner(clip(&banner, width), &state)
+            }
         };
         std::iter::once(banner)
             .chain(header)

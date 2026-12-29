@@ -462,7 +462,7 @@ fn pad(parts: Line, width: usize, margin: usize) -> Line {
     line
 }
 
-fn shorten(field: String, width: usize) -> String {
+pub(super) fn shorten(field: String, width: usize) -> String {
     if width > 0 && field.width() > width {
         format!("{}…", clip(&field, width - 1))
     } else {

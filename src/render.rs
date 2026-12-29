@@ -563,9 +563,10 @@ impl PrettyTable {
         for column in TOTAL_COLUMN + 1..PRETTY_COLUMNS {
             if self.column(column).end > width {
                 self.widths[column..].fill(0);
-                break;
+                return;
             }
         }
+        self.widths[TITLE_COLUMN] = width - self.column(TITLE_COLUMN).start;
     }
 
     fn fit(&mut self, line: &PrettyCells) {
@@ -626,7 +627,9 @@ impl PrettyTable {
                 out.push_str(self.separator);
             }
             let value = cell.as_ref();
-            if index == TITLE_COLUMN {
+            if index == TITLE_COLUMN && self.terminal_width.is_some() {
+                out.push_str(&explorer::shorten(value.to_owned(), width));
+            } else if index == TITLE_COLUMN {
                 out.push_str(value);
             } else if index == MODEL_COLUMN || (index == ID_COLUMN && order.is_some()) {
                 // Rust's format widths count characters, not terminal columns.
