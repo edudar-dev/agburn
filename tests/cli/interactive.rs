@@ -1232,6 +1232,13 @@ fn animated_status_keeps_the_header_style_in_both_themes() {
         let initial = watch.until("Loading first report");
         let style = format!("\x1b[48;2;{background}m\x1b[1;38;2;{accent}m");
         assert!(initial.contains(&format!("{style}Refreshing ")));
+        watch.resize(24, 22);
+        watch.key(b"1");
+        let narrow = watch.until("Loading first report");
+        assert!(
+            narrow.contains(&format!("{style}Refreshing ")),
+            "{narrow:?}"
+        );
         let cursor = crossterm::cursor::MoveTo("Refreshing ".len() as u16, 0);
         let tick = watch.until(&cursor.to_string());
         let tick = tick.split_once(&cursor.to_string()).unwrap().1;

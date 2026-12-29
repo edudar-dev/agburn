@@ -126,11 +126,15 @@ impl Theme {
         let Some(palette) = self.0 else {
             return line.to_owned();
         };
-        let Some((before, after)) = line.split_once(&self.active_tab(tab)) else {
+        let Some(labels) = line.strip_prefix(status) else {
             return self.banner(line, status);
         };
-        let Some(inactive) = before.strip_prefix(status) else {
-            return self.banner(line, status);
+        let Some((inactive, after)) = labels.split_once(&self.active_tab(tab)) else {
+            return format!(
+                "{}\x1b[22;38;2;{}m{labels}\x1b[0m",
+                self.status(status),
+                palette.muted
+            );
         };
         let (after, clock) = after
             .rsplit_once("  ")
