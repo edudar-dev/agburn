@@ -989,10 +989,35 @@ fn watch_model_pipes_align_across_toggles() {
         watch.until_count("$2.00", 2);
         watch.key(b"m");
         let narrow = watch.until("$4.00");
-        let expected: String = header(&expanded).chars().take(usize::from(width)).collect();
-        assert_eq!(header(&narrow), expected);
+        let narrow_header = header(&narrow);
+        assert!(narrow_header.trim_end().ends_with("TOTAL"));
+        let row = narrow
+            .lines()
+            .find(|line| line.contains("long-model"))
+            .unwrap();
+        assert_eq!(pipe_columns(row), pipe_columns(&narrow_header));
+        assert!(row.trim_end().ends_with("$4.00"));
         watch.quit(b"q");
     }
+}
+
+#[test]
+fn narrow_table_keeps_cost_and_sort_with_wide_model_names() {
+    let script = REPORT.replace("model-a", &"界".repeat(40));
+    let mut watch = Watch::table(&script, &[]);
+    watch.until("(untitled)");
+    watch.resize(60, 24);
+    watch.key(b"m");
+    let frame = watch.until("界");
+    let header = frame
+        .lines()
+        .find(|line| line.contains("UPDATED ↓"))
+        .unwrap();
+    let row = frame.lines().find(|line| line.starts_with("> ")).unwrap();
+    assert_eq!(pipe_columns(header), pipe_columns(row));
+    assert!(header.ends_with("TOTAL") && row.ends_with("$2.00"));
+    assert!(row.width() <= 60);
+    watch.quit(b"q");
 }
 
 #[test]

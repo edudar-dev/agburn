@@ -5,8 +5,8 @@ use agburn::{
     aggregate::{Children, Row, WatchReport, sort_by_updated, watch_report},
     metadata::SessionKey,
     render::{
-        Inspector, PIPE_SEPARATOR, Placement, WatchList, WatchOrder, agent_name, child_header,
-        clip, render_models, render_sessions, report_list,
+        Inspector, Placement, TableLayout, WatchList, WatchOrder, agent_name, child_header, clip,
+        report_list,
     },
 };
 use chrono::{DateTime, Local};
@@ -532,12 +532,15 @@ impl View {
                 parent,
             ),
             Some(last) => {
-                let offset = Some(*last.offset());
-                let order = Some(self.order);
+                let layout = TableLayout {
+                    width: list_width.saturating_sub(2),
+                    show_pct: opts.show_pct,
+                };
+                let offset = *last.offset();
                 if expanded {
-                    render_models(&self.rows, opts.show_pct, offset, PIPE_SEPARATOR, order)
+                    layout.models(&self.rows, offset, self.order)
                 } else {
-                    render_sessions(&self.rows, opts.show_pct, offset, order)
+                    layout.sessions(&self.rows, offset, self.order)
                 }
             }
             None if indicator.is_some() => WatchList {
