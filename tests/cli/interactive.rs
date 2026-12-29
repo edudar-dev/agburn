@@ -1056,6 +1056,27 @@ fn watch_model_pipes_align_across_toggles() {
 }
 
 #[test]
+fn very_narrow_table_never_prints_a_partial_price() {
+    let script = REPORT.replace(":2", ":123.45");
+    let mut watch = Watch::start(&script, &["--by-model"]);
+    watch.until("q Quit");
+    watch.resize(42, 24);
+    watch.key(b"3");
+    let frame = watch.until("q Quit");
+    let header = frame
+        .lines()
+        .find(|line| line.contains("UPDATED ↓"))
+        .unwrap();
+    let row = frame.lines().find(|line| line.starts_with("> ")).unwrap();
+    assert!(
+        header.contains("TOTAL") && row.contains("$123.45"),
+        "{frame}"
+    );
+    assert_eq!(pipe_columns(header), pipe_columns(row));
+    watch.quit(b"q");
+}
+
+#[test]
 fn table_marks_titles_shortened_to_the_visible_column() {
     let script = format!(
         r#"mkdir -p "$HOME/.codex"

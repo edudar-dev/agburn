@@ -554,11 +554,24 @@ impl PrettyTable {
             }
             self.widths[column] = 0;
         }
-        if self.widths[MODEL_COLUMN] > 0 {
-            let excess = self.column(TOTAL_COLUMN).end.saturating_sub(width);
-            self.widths[MODEL_COLUMN] = self.widths[MODEL_COLUMN]
-                .saturating_sub(excess)
-                .max(PRETTY_HEADER[MODEL_COLUMN].len());
+        const AGENT: usize = 0;
+        let model_width = self.widths[MODEL_COLUMN];
+        for column in [AGENT, MODEL_COLUMN, UPDATED_COLUMN] {
+            if self.widths[MODEL_COLUMN] > 0 {
+                let without_model = self.column(TOTAL_COLUMN).end - self.widths[MODEL_COLUMN];
+                self.widths[MODEL_COLUMN] = width
+                    .saturating_sub(without_model)
+                    .min(model_width)
+                    .max(PRETTY_HEADER[MODEL_COLUMN].len());
+            }
+            if self.column(TOTAL_COLUMN).end <= width {
+                break;
+            }
+            self.widths[column] = 0;
+        }
+        if self.column(TOTAL_COLUMN).end > width {
+            self.widths.fill(0);
+            return;
         }
         for column in TOTAL_COLUMN + 1..PRETTY_COLUMNS {
             if self.column(column).end > width {
@@ -623,7 +636,7 @@ impl PrettyTable {
             if width == 0 {
                 continue;
             }
-            if index > 0 {
+            if index > 0 && self.widths[..index].iter().any(|&width| width > 0) {
                 out.push_str(self.separator);
             }
             let value = cell.as_ref();

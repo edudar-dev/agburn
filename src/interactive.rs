@@ -706,10 +706,13 @@ impl View {
                     "↑ Prev  ↓ Next  Enter Details  {navigation}  s Sort  r Refresh  q Quit"
                 );
                 let compact = format!("↑↓  Enter Details  {navigation}  s Sort  r Refresh  q Quit");
-                let keys = if keys.width() > width {
+                let minimal = format!("↑↓ Enter {navigation} s r q Quit");
+                let keys = if keys.width() <= width {
+                    &keys
+                } else if compact.width() <= width {
                     &compact
                 } else {
-                    &keys
+                    &minimal
                 };
                 list.resize(available + below, String::new());
                 list.push(self.theme.banner(clip(keys, width), ""));
