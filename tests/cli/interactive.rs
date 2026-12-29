@@ -276,6 +276,7 @@ echo '[{"agent":"codex","period":"a","totalCost":1,"lastActivity":"2025-01-04T00
         dashboard.contains("4 sessions") && dashboard.contains("$10.00"),
         "{dashboard}"
     );
+    assert!(dashboard.contains("Enter Details | s Sort | ↑↓ PgUp/Dn | r Refresh | q/Ctrl+C Quit"));
     assert!(dashboard.contains("2024-01-01") && dashboard.contains("limit 4"));
     for (agent, share) in [
         ("codex", "30.0%"),
@@ -407,7 +408,7 @@ echo '[{"agent":"codex","period":"root","totalCost":4},
     watch.resize(80, 5);
     watch.select(b"s", "$11.00");
     let root = watch.select(b"\x1b[B", "$10.00");
-    assert!(root.contains("3–4 of 4 end") && root.contains("→"));
+    assert!(root.contains("3–4 of 4 end") && root.contains("→ Children"));
     let child = watch.select(b"\x1b[C", "$2.00");
     for field in [
         "Review changes",
@@ -423,15 +424,17 @@ echo '[{"agent":"codex","period":"root","totalCost":4},
     watch.resize(120, 24);
     watch.key(b"\r");
     let details = watch.until("Cache hit");
+    assert!(details.contains("Esc Back | ↑↓ PgUp/Dn | q Quit"));
     assert!(details.contains("gamma") && details.contains("leaf"));
     assert!(details.contains("Input") && details.contains("12") && details.contains("10m"));
     watch.key(b"\r");
-    watch.until("q quit");
+    watch.until("q Quit");
     watch.key(b"\x1b[B");
-    let worker = watch.until("q quit");
+    let worker = watch.until("q Quit");
     assert!(worker.contains("alpha") && worker.contains("beta") && !worker.contains("gamma"));
     watch.resize(80, 5);
     let back = watch.select(b"\x1b[D", "$10.00");
+    assert!(child.contains("←/Esc Back"));
     assert!(back.contains("3–4 of 4 end") && back.contains("TOTAL ↓"));
     watch.select(b"\x1b[C", "$2.00");
     watch.select(b"\x1b", "$10.00");
@@ -475,7 +478,7 @@ esac"#;
             watch.key(b"\r");
             assert!(watch.until("Cache hit").contains(id));
             watch.key(b"\r");
-            watch.until("q quit");
+            watch.until("q Quit");
         }
         watch.key(b"r");
         let frames = watch.until_count("Cache hit", 2);
@@ -556,10 +559,10 @@ echo '[{"agent":"codex","period":"c7a129be-parent","firstActivity":"2025-01-02T1
         ("15;0", "248;145;119", "65;56;53"),
     ] {
         let mut watch = Watch::terminal(REPORT, &[], "", colors);
-        watch.until("q quit");
+        watch.until("q Quit");
         watch.resize(WIDTH, HEIGHT);
         watch.key(b"1");
-        let frame = watch.until("q quit");
+        let frame = watch.until("q Quit");
         let lines: Vec<_> = frame
             .rsplit("\x1b[2J")
             .next()
@@ -587,9 +590,9 @@ echo '[{"agent":"codex","period":"c7a129be-parent","firstActivity":"2025-01-02T1
         let details = watch.until("Cache hit");
         assert!(details.contains("c7a129be-parent") && details.contains("01-02"));
         watch.key(b"\r");
-        watch.until("q quit");
+        watch.until("q Quit");
         watch.key(b"\x1b[C");
-        assert!(watch.until("q quit").contains("Share of CHILD"));
+        assert!(watch.until("q Quit").contains("Share of CHILD"));
         watch.quit(b"q");
     }
 }
@@ -605,7 +608,7 @@ fn explorer_paints_pane_edges_and_unused_rows_across_resize() {
         ("15;0", "15;10;8", "27;20;18", "54;32;26"),
     ] {
         let mut watch = Watch::terminal(SESSIONS, &[], "", colors);
-        watch.until("q quit");
+        watch.until("q Quit");
         let list = format!("\x1b[48;2;{background}m");
         let inspector = format!("\x1b[48;2;{surface}m");
         for (width, height) in [
@@ -615,7 +618,7 @@ fn explorer_paints_pane_edges_and_unused_rows_across_resize() {
         ] {
             watch.resize(width, height);
             watch.key(b"1");
-            let frame = watch.until("q quit");
+            let frame = watch.until("q Quit");
             let frame = frame.rsplit("\x1b[2J").next().unwrap();
             let rows: Vec<_> = frame.lines().filter(|line| line.contains('│')).collect();
             if width < BREAKPOINT {
@@ -659,7 +662,7 @@ fn compact_hints_keep_views_and_quit_visible() {
     watch.key(b"3");
     let frame = watch.until("$5.00");
     assert!(!frame.contains("\x1b[38;") && !frame.contains("\x1b[48;"));
-    for hint in ["1 Explorer", "2 Dashboard", "3 Table", "q quit"] {
+    for hint in ["1 Explorer", "2 Dashboard", "3 Table", "q Quit"] {
         assert!(frame.contains(hint), "{frame}");
     }
     let timestamp = frame
@@ -687,24 +690,24 @@ echo '[{"agent":"codex","period":"first","lastActivity":"2025-01-02T00:00:00Z","
 {"modelName":"beta","cost":1},{"modelName":"alpha","cost":2}]},
 {"agent":"codex","period":"second","totalCost":1,"modelBreakdowns":[{"modelName":"gamma","cost":1}]}]'"#;
     let mut watch = Watch::terminal(script, &[], "", "15;0");
-    let frame = watch.until("q quit");
+    let frame = watch.until("q Quit");
     assert!(frame.contains("alpha") && frame.contains("beta"), "{frame}");
     assert!(frame.contains("67%") && frame.contains("33%"), "{frame}");
     assert!(frame.find("Cache hit") < frame.find("Model breakdown"));
     assert!(frame.find("Main") < frame.find("Input"));
     watch.key(b"\x1b[B");
-    let frame = watch.until("q quit");
+    let frame = watch.until("q Quit");
     let single = frame.lines().find(|line| line.contains("gamma")).unwrap();
     assert!(single.contains("169;158;155mModel") && single.contains("240;229;226mgamma"));
     assert!(!frame.contains("alpha"));
     watch.resize(80, 24);
     watch.key(b"\x1b[A");
-    let stacked = watch.until("q quit");
+    let stacked = watch.until("q Quit");
     let bar = stacked.lines().find(|line| line.contains("alpha")).unwrap();
     let track = bar.matches('█').count();
     assert!(track > 40, "{bar}");
     watch.key(b"\x1b[B");
-    watch.until("q quit");
+    watch.until("q Quit");
     watch.key(b"\r");
     assert!(watch.until("Cache hit").contains("Model  gamma"));
     assert_eq!(
@@ -755,10 +758,10 @@ fn explorer_keeps_header_and_report_columns_through_refresh() {
     let script = format!("while test -f \"$HOME/pending\"; do :; done\n{SESSIONS}");
     for (width, height) in [WIDE, NARROW, COMPACT] {
         let mut watch = Watch::start(&script, &[]);
-        watch.until("q quit");
+        watch.until("q Quit");
         watch.resize(width, height);
         watch.key(b"1");
-        let end = if height == WIDE.1 { "q quit" } else { "$5.00" };
+        let end = if height == WIDE.1 { "q Quit" } else { "$5.00" };
         let before = watch.until(end);
         let pending = watch.home.0.join("pending");
         fs::write(&pending, "").unwrap();
@@ -914,7 +917,10 @@ fn watch_marks_only_the_active_sort_column() {
                     .split('|')
                     .any(|cell| cell.contains(active) && cell.contains('↓'))
             );
-            assert!(frame.contains(" | s sort | "));
+            assert!(
+                frame
+                    .contains(" | Enter Details | s Sort | ↑↓ PgUp/Dn | r Refresh | q/Ctrl+C Quit")
+            );
             assert!(!frame.contains("s updated") && !frame.contains("s cost"));
         }
         assert_eq!(
@@ -1033,7 +1039,7 @@ fi"#;
     let failed = watch.until(": failed");
     assert!(failed.contains("Error:"));
     assert!(failed.contains("Loading"));
-    assert!(failed.contains("r retry") && failed.contains("q quit"));
+    assert!(failed.contains("r Retry") && failed.contains("q Quit"));
     assert!(!failed.contains("no sessions"));
     watch.key(b"r");
     let retry = watch.until("no sessions in window yet");
@@ -1429,16 +1435,18 @@ while [ -e "$HOME/pricing" ]; do :; done"#,
 fn stacked_paging_keeps_every_session_visible_across_model_counts() {
     let report = r#"printf '[{"agent":"codex","period":"z","totalCost":1},{"agent":"codex","period":"y","totalCost":2},{"agent":"codex","period":"x","totalCost":3},{"agent":"codex","period":"w","totalCost":4,"modelBreakdowns":[{"modelName":"first","cost":2},{"modelName":"last","cost":2}]},{"agent":"codex","period":"v","totalCost":5},{"agent":"codex","period":"u","totalCost":6},{"agent":"codex","period":"t","totalCost":7},{"agent":"codex","period":"r","totalCost":9},{"agent":"codex","period":"s","totalCost":8}]'"#;
     let mut watch = Watch::start(report, &[]);
-    let initial = watch.until("q quit");
+    let initial = watch.until("q Quit");
     let frame = initial.rsplit("\x1b[2J").next().unwrap();
     assert!(frame.lines().next().unwrap().contains("[1 Explorer]"));
-    assert!(frame.lines().last().unwrap().contains("Enter details"));
+    assert!(frame.lines().last().unwrap().contains("Enter Details"));
+    assert!(frame.contains("s Sort  r Refresh  q Quit"));
     assert!(frame.lines().nth(1).unwrap().starts_with("$45.00"));
     watch.resize(80, 24);
     watch.key(b"1");
-    let first = watch.until("q quit");
+    let first = watch.until("q Quit");
     watch.key(b"\x1b[6~");
-    let next = watch.until("q quit");
+    let next = watch.until("q Quit");
+    assert!(first.contains("Enter Details") && first.contains("s Sort  r Refresh  q Quit"));
     assert!(first.contains("1–3 of 9") && next.contains("4–6 of 9"));
     assert!(next.contains("first") && next.contains("last"));
     watch.quit(b"q");

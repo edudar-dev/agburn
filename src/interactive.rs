@@ -441,7 +441,7 @@ impl View {
             .full(self.theme.details(agent_name(row.key.agent)));
             *scroll = (*scroll).min(details.len().saturating_sub(available));
             self.detail_page = available;
-            let banner = format!("{status} | agburn Details | Esc back | ↑↓ PgUp/Dn | q quit");
+            let banner = format!("{status} | agburn Details | Esc Back | ↑↓ PgUp/Dn | q Quit");
             let banner = self.theme.banner(clip(&banner, width), &status);
             return std::iter::once(banner)
                 .chain(notice)
@@ -569,11 +569,11 @@ impl View {
         }
         let position = self.position();
         let action = if parent.is_some() {
-            " | ←/Esc back"
+            " | ←/Esc Back"
         } else if self.screen == Screen::Explorer
             && self.rows.get(self.selected).is_some_and(|row| row.kids > 0)
         {
-            " | → children"
+            " | → Children"
         } else {
             ""
         };
@@ -583,7 +583,7 @@ impl View {
             Screen::Table => ("Table", format!(" | m {models}")),
         };
         let mut banner = format!(
-            "{status} | agburn {view}{position}{model}{action} | 1 Explorer | 2 Dashboard | 3 Table | Enter details | s sort | ↑↓ PgUp/Dn | r refresh | q/Ctrl+C quit"
+            "{status} | agburn {view}{position}{model}{action} | 1 Explorer | 2 Dashboard | 3 Table | Enter Details | s Sort | ↑↓ PgUp/Dn | r Refresh | q/Ctrl+C Quit"
         );
         if banner.width() > width {
             if self.refreshed.is_some() {
@@ -595,7 +595,7 @@ impl View {
                 ""
             };
             let hints = format!(
-                "{view}{position}{action} | 1 Explorer 2 Dashboard 3 Table{model} Enter s ↑↓ Pg r q quit"
+                "{view}{position}{action} | 1 Explorer 2 Dashboard 3 Table{model} Enter s ↑↓ Pg r q Quit"
             );
             banner = format!("{status} agburn {hints}");
             if banner.width() > width {
@@ -603,12 +603,12 @@ impl View {
             }
             if banner.width() > width {
                 banner = format!(
-                    "{status} {view}{position}{action} | 1 Explorer 2 Dashboard 3 Table{model} q quit"
+                    "{status} {view}{position}{action} | 1 Explorer 2 Dashboard 3 Table{model} q Quit"
                 );
             }
             if banner.width() > width {
                 banner =
-                    format!("{status} {view}{position}{action} | 1/2/3{model} Enter s ↑↓ r q quit");
+                    format!("{status} {view}{position}{action} | 1/2/3{model} Enter s ↑↓ r q Quit");
             }
         }
         let maximum = self.rows.iter().map(Row::total_cost).fold(0.0, f64::max);
@@ -687,7 +687,7 @@ impl View {
             status = state;
             if self.refreshed.is_none() && indicator.is_none() {
                 status = "Failed".to_owned();
-                banner = format!("Failed  r retry  q quit  {tab}");
+                banner = format!("Failed  r Retry  q Quit  {tab}");
             }
             if full && self.refreshed.is_some() {
                 let scope = self.summary.scope(&opts.window);
@@ -710,9 +710,9 @@ impl View {
                     "→ Subagents"
                 };
                 let keys = format!(
-                    "↑ Prev  ↓ Next  Enter details  {navigation}  s Sort  r Refresh  q quit"
+                    "↑ Prev  ↓ Next  Enter Details  {navigation}  s Sort  r Refresh  q Quit"
                 );
-                let compact = format!("↑↓  Enter details  {navigation}  s Sort  r Refresh  q quit");
+                let compact = format!("↑↓  Enter Details  {navigation}  s Sort  r Refresh  q Quit");
                 let keys = if keys.width() > width {
                     &compact
                 } else {
