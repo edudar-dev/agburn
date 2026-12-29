@@ -124,7 +124,7 @@ fn list(
     lines.extend(rows.iter().map(|row| {
         let mut cells = session_cells(row, Some(offset));
         if let Some(now) = refreshed {
-            cells[TOTAL_COLUMN] = format!("${:.3}", super::round_cost(row.total_cost()));
+            cells[TOTAL_COLUMN] = super::watch_usd(row.total_cost());
             if let Some((hours, minutes)) = cells[DURATION_COLUMN].split_once("h0")
                 && minutes.ends_with('m')
             {
@@ -365,7 +365,7 @@ impl<'a> Inspector<'a> {
                 |t| t.with_timezone(&self.offset).format("%H:%M").to_string(),
             )
         };
-        let amount = |v| format!("${:.3}", super::round_cost(v));
+        let amount = super::watch_usd;
         let tokens = |count| {
             let value = super::fmt_tokens(count);
             match value.strip_suffix(".0k") {
@@ -561,7 +561,7 @@ fn model_fields(row: &Row, width: usize, layout: Layout) -> Vec<Line> {
             };
             let prefix = if usage.is_unpriced { "≥" } else { "" };
             let amount = match layout {
-                Layout::Preview => format!("${:.3}", super::round_cost(cost)),
+                Layout::Preview => super::watch_usd(cost),
                 Layout::Full => super::fmt_usd(cost),
             };
             format!("{prefix}{amount}")

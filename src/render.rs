@@ -46,10 +46,15 @@ pub fn fmt_tokens(n: u64) -> String {
 
 /// Format a USD cost rounded to 6 decimals, displaying 2 or 3 decimal places.
 pub fn fmt_usd(amount: f64) -> String {
-    let formatted = format!("${:.PRETTY_COST_DECIMALS$}", round_cost(amount));
+    let formatted = watch_usd(amount);
     formatted
         .strip_suffix('0')
         .map_or(formatted.clone(), ToString::to_string)
+}
+
+/// Show three decimals in watch, after applying the report's six-decimal rounding.
+pub fn watch_usd(amount: f64) -> String {
+    format!("${:.PRETTY_COST_DECIMALS$}", round_cost(amount))
 }
 
 /// Format elapsed seconds using the compact pretty/JSON display units.

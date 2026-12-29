@@ -390,6 +390,17 @@ fn dashboard_uses_no_token_share_for_free_sessions() {
 }
 
 #[test]
+fn report_total_rounds_like_its_only_session() {
+    let report = r#"echo '[{"agent":"codex","period":"sample","totalCost":0.0004999}]'"#;
+    let mut watch = Watch::start(report, &[]);
+    let frame = watch.until("q Quit");
+    let mut rows = frame.rsplit("\x1b[2J").next().unwrap().lines();
+    assert!(rows.nth(1).unwrap().starts_with("$0.001  1 session"));
+    assert!(rows.any(|row| row.starts_with("> ") && row.contains("$0.001")));
+    watch.quit(b"q");
+}
+
+#[test]
 fn dashboard_shows_empty_window_only_after_success() {
     let mut watch = Watch::start("echo '[]'", &["--today"]);
     watch.until("no sessions");
