@@ -38,6 +38,7 @@ const DIVIDER: &str = " │ ";
 const HEADER_LINES: usize = 2;
 const STATE_COLUMNS: usize = 13;
 const STATUS_LINES: usize = 1;
+const FULL_HEADER_HEIGHT: usize = 9;
 const INPUT_POLL: Duration = Duration::from_millis(50);
 const FRAME_INTERVAL: Duration = Duration::from_millis(150);
 const REFRESH_LABEL: &str = "Refreshing ";
@@ -161,6 +162,13 @@ fn aligned(left: &str, right: &str, width: usize) -> String {
 }
 
 impl View {
+    fn report_space(&self, height: usize) -> (usize, bool) {
+        let remaining = height.saturating_sub(STATUS_LINES + usize::from(!self.message.is_empty()));
+        // Keep the sole remaining row for the selected child.
+        let show_parent = self.roots.is_some() && remaining > 1;
+        (remaining - usize::from(show_parent), show_parent)
+    }
+
     fn contributions(&self, root: &SessionKey) -> Option<Vec<Row>> {
         let mut rows: Vec<_> = self.children.get(root)?.values().cloned().collect();
         sort_by_updated(&mut rows);
@@ -414,7 +422,7 @@ impl View {
         let message = self.message.replace(char::is_control, " ");
         let notice =
             (!message.is_empty()).then(|| self.theme.banner(clip(&message, width), &message));
-        let available = height.saturating_sub(STATUS_LINES + usize::from(notice.is_some()));
+        let (available, show_parent) = self.report_space(height);
         let status = match (indicator, self.refreshed) {
             (Some(cell), Some(last)) => {
                 format!("{REFRESH_LABEL}{cell} {}", last.format("%H:%M:%S %Z"))
@@ -426,9 +434,8 @@ impl View {
         let selected = self.refreshed.zip(self.rows.get(self.selected));
         let parent = self.roots.as_ref().map(|roots| &roots.rows[roots.selected]);
         let parent_header = parent
-            .filter(|_| available > 1)
+            .filter(|_| show_parent)
             .map(|root| self.theme.banner(&child_header(root, width), ""));
-        let available = available - usize::from(parent_header.is_some());
         if let Some(scroll) = &mut self.details
             && let Some((last, row)) = selected
         {
@@ -452,7 +459,6 @@ impl View {
                 .join("\r\n");
         }
         let explorer = self.screen == Screen::Explorer;
-        const FULL_HEADER_HEIGHT: usize = 9;
         let full = available >= FULL_HEADER_HEIGHT;
         let available = available.saturating_sub(if full { 3 } else { 0 });
         let side = explorer && selected.is_some() && width >= SIDE_BY_SIDE;
@@ -511,7 +517,9 @@ impl View {
         let available = available - below - summary.len();
         // On short terminals give the separator's line to the selected session.
         let expanded = self.screen == Screen::Table && self.by_model;
-        let headers = if (explorer && full)
+        let headers = if self.refreshed.is_none() && indicator.is_some() {
+            HEADER_LINES.min(available)
+        } else if (explorer && full)
             || (self.screen == Screen::Dashboard && self.refreshed.is_some())
         {
             usize::from(available >= HEADER_LINES)
@@ -549,7 +557,7 @@ impl View {
                 }
             }
             None if indicator.is_some() => WatchList {
-                text: "Loading sessions…".to_owned(),
+                text: "Loading first report…\nCollecting usage and session details".to_owned(),
                 ..WatchList::default()
             },
             None => WatchList::default(),
@@ -630,7 +638,12 @@ impl View {
                 } else {
                     line.to_owned()
                 };
-                self.theme.banner(clip(&line, list_width), "")
+                let line = clip(&line, list_width);
+                if table.numbers.is_some() {
+                    self.theme.report_header(line)
+                } else {
+                    self.theme.banner(line, "")
+                }
             })
             .chain(body)
             .take(available)
@@ -693,20 +706,30 @@ impl View {
                     scope
                 };
                 let line = aligned(&label, range, width);
-                header.push(self.theme.banner(&line, ""));
+                header.push(self.theme.summary(&line));
                 header.push(self.summary.strip(self.theme, width));
                 let navigation = if parent.is_some() {
-                    "← Back"
+                    "Esc Parent"
                 } else if action.is_empty() {
                     &model
                 } else {
                     "→ Subagents"
                 };
-                let keys = format!(
-                    "↑ Prev  ↓ Next  Enter Details  {navigation}  s Sort  r Refresh  q Quit"
-                );
-                let compact = format!("↑↓  Enter Details  {navigation}  s Sort  r Refresh  q Quit");
-                let minimal = format!("↑↓ Enter {navigation} s r q Quit");
+                let navigation = if navigation.is_empty() {
+                    String::new()
+                } else {
+                    format!("{navigation}  ")
+                };
+                let refresh = if indicator.is_some() {
+                    ""
+                } else {
+                    "r Refresh  "
+                };
+                let keys =
+                    format!("↑ Prev  ↓ Next  Enter Details  {navigation}s Sort  {refresh}q Quit");
+                let compact = format!("↑↓  Enter Details  {navigation}s Sort  {refresh}q Quit");
+                let retry = if indicator.is_some() { "" } else { "r " };
+                let minimal = format!("↑↓ Enter {navigation}s {retry}q Quit");
                 let keys = if keys.width() <= width {
                     &keys
                 } else if compact.width() <= width {
@@ -715,7 +738,7 @@ impl View {
                     &minimal
                 };
                 list.resize(available + below, String::new());
-                list.push(self.theme.banner(clip(keys, width), ""));
+                list.push(self.theme.actions(clip(keys, width), width));
             }
             if full && self.refreshed.is_none() && !model.is_empty() {
                 list.push(self.theme.banner(clip(&model, width), ""));
@@ -748,12 +771,18 @@ impl View {
 }
 
 /// Update just the indicator, leaving the viewport and table untouched.
-fn draw_indicator(theme: Theme, cell: char) -> io::Result<()> {
+fn draw_indicator(view: &View, cell: char) -> io::Result<()> {
     let column = REFRESH_LABEL.len() as u16;
     let (width, height) = terminal::size()?;
     if width > column && height > 0 {
         let cell = cell.to_string();
-        let indicator = theme.banner(&cell, &cell);
+        let indicator = if view.details.is_none()
+            && view.report_space(usize::from(height)).0 >= FULL_HEADER_HEIGHT
+        {
+            format!("{}\x1b[0m", view.theme.status(&cell))
+        } else {
+            view.theme.banner(&cell, &cell)
+        };
         execute!(io::stdout(), MoveTo(column, 0), Print(indicator))?;
     }
     Ok(())
@@ -871,7 +900,7 @@ fn event_loop(
         } else if let Some(cell) = indicator
             && indicator != previous
         {
-            draw_indicator(view.theme, cell)?;
+            draw_indicator(view, cell)?;
         }
         previous = indicator;
         if event::poll(INPUT_POLL)? {

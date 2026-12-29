@@ -219,12 +219,23 @@ fi"#;
     watch.key(b"2");
     watch.until_count("(untitled)", 2);
     watch.key(b"r");
-    let refreshed = watch.until("$13.00");
+    let mut refreshed = watch.until("$13.00");
+    // Drain this frame before switching views, even when the PTY splits the write.
+    if !refreshed
+        .rsplit("\x1b[2J")
+        .next()
+        .unwrap()
+        .contains("q Quit")
+    {
+        refreshed.push_str(&watch.until("q Quit"));
+    }
     let refreshed = refreshed.rsplit("\x1b[2J").next().unwrap();
     assert!(!refreshed.contains("Refreshing") && !refreshed.contains("Error:"));
     watch.key(b"3");
-    let table = watch.until("new-model");
-    assert!(table.contains("↓ TOTAL") && !table.contains("old-model"));
+    let table = watch.until("q Quit");
+    assert!(
+        table.contains("new-model") && table.contains("↓ TOTAL") && !table.contains("old-model")
+    );
     assert!(table.find("$8.00").unwrap() < table.find("> codex").unwrap());
     assert!(
         table
@@ -232,14 +243,15 @@ fi"#;
             .any(|line| line.starts_with("> ") && line.contains("$5.00"))
     );
     watch.key(b"1");
-    let explorer = watch.until("Cache hit");
+    let explorer = watch.until("q Quit");
     assert!(
         explorer
             .lines()
             .any(|line| line.starts_with("> ") && line.contains("$5.00"))
     );
     watch.key(b"\x1b[C");
-    let child = watch.until("Cache hit");
+    // The model name follows Cache hit and can arrive in a separate PTY read.
+    let child = watch.until("q Quit");
     assert!(
         child.contains("new-model") && child.contains("CHILD $3.00"),
         "{child}"
@@ -390,12 +402,23 @@ fn dashboard_uses_no_token_share_for_free_sessions() {
 }
 
 #[test]
+fn report_total_rounds_like_its_only_session() {
+    let report = r#"echo '[{"agent":"codex","period":"sample","totalCost":0.0004999}]'"#;
+    let mut watch = Watch::start(report, &[]);
+    let frame = watch.until("q Quit");
+    let mut rows = frame.rsplit("\x1b[2J").next().unwrap().lines();
+    assert!(rows.nth(1).unwrap().starts_with("$0.001  1 session"));
+    assert!(rows.any(|row| row.starts_with("> ") && row.contains("$0.001")));
+    watch.quit(b"q");
+}
+
+#[test]
 fn dashboard_shows_empty_window_only_after_success() {
     let mut watch = Watch::start("echo '[]'", &["--today"]);
     watch.until("no sessions");
     watch.key(b"2");
     let frame = watch.until("no sessions");
-    assert!(frame.contains("0 sessions") && frame.contains("$0.00"));
+    assert!(frame.contains("0 sessions") && frame.contains("$0.000"));
     watch.quit(b"q");
 }
 
@@ -435,6 +458,17 @@ echo '[{"agent":"codex","period":"root","totalCost":4},
     }
     assert!(watch.select(b"\x1b[6~", "$3.00").contains("50.0%"));
     watch.select(b"\x1b[5~", "$2.00");
+    watch.resize(120, 2);
+    watch.key(b"\x1b[B");
+    let short = watch.until("$3.000");
+    assert!(
+        short
+            .lines()
+            .any(|line| line.starts_with("> ") && line.contains("$3.000"))
+    );
+    assert!(!short.contains("3 children"));
+    watch.key(b"\x1b[A");
+    watch.until("$2.000");
     watch.resize(120, 24);
     watch.key(b"\r");
     let details = watch.until("Cache hit");
@@ -549,14 +583,14 @@ fn table_bar_covers_only_the_total_with_a_wide_id() {
 
 #[test]
 fn watch_uses_terminal_theme_and_resets_before_leaving() {
-    for (colors, surface) in [("0;15", "255;255;255"), ("15;0", "27;20;18")] {
+    for (colors, background) in [("0;15", "255;244;241"), ("15;0", "16;9;8")] {
         let mut watch = Watch::terminal(REPORT, &[], "", colors);
         let frame = watch.until("Cache hit");
         let (_, latest) = frame.rsplit_once("\x1b[2J").unwrap();
         let banner = latest.lines().next().unwrap();
         assert!(banner.contains("agburn") && banner.contains("\x1b[38;2;"));
-        assert!(banner.contains(&format!("\x1b[48;2;{surface}m")));
-        assert!(frame.contains("> \x1b[") && frame.contains("codex"));
+        assert!(banner.contains(&format!("\x1b[48;2;{background}m")));
+        assert!(frame.contains("▸ \x1b[") && frame.contains("codex"));
         watch.quit(b"q");
     }
 }
@@ -569,8 +603,8 @@ echo '[{"agent":"codex","period":"c7a129be-parent","firstActivity":"2025-01-02T1
     const WIDTH: u16 = 120;
     const HEIGHT: u16 = 26;
     for (colors, accent, track) in [
-        ("0;15", "139;55;34", "207;197;194"),
-        ("15;0", "248;145;119", "65;56;53"),
+        ("0;15", "144;49;26", "209;197;194"),
+        ("15;0", "240;150;127", "51;43;42"),
     ] {
         let mut watch = Watch::terminal(REPORT, &[], "", colors);
         watch.until("q Quit");
@@ -582,7 +616,7 @@ echo '[{"agent":"codex","period":"c7a129be-parent","firstActivity":"2025-01-02T1
             .next()
             .unwrap()
             .lines()
-            .filter_map(|line| line.split_once('│').map(|(_, panel)| panel))
+            .filter_map(|line| line.rsplit_once('│').map(|(_, panel)| panel))
             .collect();
         let identity = lines
             .iter()
@@ -618,8 +652,8 @@ fn explorer_paints_pane_edges_and_unused_rows_across_resize() {
     const BREAKPOINT: u16 = 120;
     const LIST_COLUMNS: usize = 79;
     for (colors, background, surface, selection) in [
-        ("0;15", "253;245;242", "255;255;255", "255;231;223"),
-        ("15;0", "15;10;8", "27;20;18", "54;32;26"),
+        ("0;15", "255;244;241", "255;255;255", "239;210;202"),
+        ("15;0", "16;9;8", "28;20;18", "47;29;25"),
     ] {
         let mut watch = Watch::terminal(SESSIONS, &[], "", colors);
         watch.until("q Quit");
@@ -634,7 +668,10 @@ fn explorer_paints_pane_edges_and_unused_rows_across_resize() {
             watch.key(b"1");
             let frame = watch.until("q Quit");
             let frame = frame.rsplit("\x1b[2J").next().unwrap();
-            let rows: Vec<_> = frame.lines().filter(|line| line.contains('│')).collect();
+            let rows: Vec<_> = frame
+                .lines()
+                .filter(|line| line.contains('│') && line.contains(&inspector))
+                .collect();
             if width < BREAKPOINT {
                 assert!(rows.is_empty());
                 let title = frame
@@ -645,7 +682,7 @@ fn explorer_paints_pane_edges_and_unused_rows_across_resize() {
                 continue;
             }
             for row in &rows {
-                let (left, right) = row.split_once('│').unwrap();
+                let (left, right) = row.rsplit_once('│').unwrap();
                 assert!(
                     left.ends_with(' ') && left.rfind(&list) > left.rfind("\x1b[0m"),
                     "{left:?}"
@@ -659,10 +696,11 @@ fn explorer_paints_pane_edges_and_unused_rows_across_resize() {
             } else {
                 assert!(last.contains("codex"));
             }
-            let selected = rows.iter().find(|line| line.contains("> ")).unwrap();
+            let selected = rows.iter().find(|line| line.contains("▸ ")).unwrap();
             let tint = format!("\x1b[48;2;{selection}m");
             assert!(selected.starts_with(&tint));
-            assert!(selected.contains(&format!("${tint}1.00")), "{selected}");
+            assert!(selected.contains("▸ ") && selected.contains("\x1b[1;38;2;"));
+            assert!(selected.contains("1.000"), "{selected}");
         }
         watch.quit(b"q");
     }
@@ -670,7 +708,7 @@ fn explorer_paints_pane_edges_and_unused_rows_across_resize() {
 
 #[test]
 fn views_share_the_report_header_and_highlight_only_the_active_tab() {
-    for (colors, accent) in [("0;15", "139;55;34"), ("15;0", "248;145;119")] {
+    for (colors, accent) in [("0;15", "144;49;26"), ("15;0", "240;150;127")] {
         let mut watch = Watch::terminal(SESSIONS, &[], "", colors);
         watch.until("q Quit");
         for width in [60, 120, 160] {
@@ -687,19 +725,25 @@ fn views_share_the_report_header_and_highlight_only_the_active_tab() {
                 let header = lines.next().unwrap();
                 let active = format!("\x1b[1;48;2;{accent}m");
                 assert_eq!(header.matches(&active).count(), 1);
-                assert!(header.split_once(&active).unwrap().1.contains(tab));
                 assert!(
-                    lines
-                        .next()
+                    header
+                        .split_once(&active)
                         .unwrap()
-                        .contains("$15.00  5 sessions · all time")
+                        .1
+                        .contains(&format!(" {tab} "))
                 );
+                let summary = lines.next().unwrap();
+                assert!(summary.contains(&format!("\x1b[1;38;2;{accent}m$15.000")));
+                assert!(summary.contains("5 sessions · all time"));
+                let footer = frame.lines().last().unwrap();
+                assert!(footer.contains(&format!("\x1b[1;38;2;{accent}m↑")));
                 assert_eq!(
                     lines.next().unwrap().matches('━').count(),
                     usize::from(width)
                 );
-                assert!(frame.contains("> ") && frame.contains("Enter Details"));
-                assert_eq!(frame.contains("m MODEL off"), key == b"3");
+                let cursor = if key == b"3" { "> " } else { "▸ " };
+                assert!(frame.contains(cursor) && frame.contains(" Details"));
+                assert_eq!(frame.contains(" MODEL off"), key == b"3");
             }
         }
         watch.quit(b"q");
@@ -750,7 +794,7 @@ echo '[{"agent":"codex","period":"first","lastActivity":"2025-01-02T00:00:00Z","
     watch.key(b"\x1b[B");
     let frame = watch.until("q Quit");
     let single = frame.lines().find(|line| line.contains("gamma")).unwrap();
-    assert!(single.contains("169;158;155mModel") && single.contains("240;229;226mgamma"));
+    assert!(single.contains("168;160;158mModel") && single.contains("238;230;228mgamma"));
     assert!(!frame.contains("alpha"));
     watch.resize(80, 24);
     watch.key(b"\x1b[A");
@@ -791,7 +835,7 @@ fn explorer_and_table_share_selection_sort_and_model_preference() {
     let list = watch.until("q Quit");
     assert!(list.contains("TOTAL ↓"));
     for frame in [dashboard, table, list] {
-        assert!(frame.contains("$15.00  5 sessions · all time"));
+        assert!(frame.contains("$15.000  5 sessions · all time"));
         assert!(
             frame
                 .lines()
@@ -888,8 +932,11 @@ fn explorer_places_the_inspector_by_width_during_refresh() {
         assert!(frame.lines().all(|line| line.width() <= usize::from(width)));
         let cursor = frame.lines().find(|line| line.starts_with("> ")).unwrap();
         assert!(cursor.contains("$1.00") && cursor.contains("(untitled)") && cursor.contains("●"));
-        assert_eq!(cursor.contains("│"), width >= 120);
-        if let Some((left, _)) = cursor.split_once('│') {
+        let pane = cursor
+            .rsplit_once(" │ ")
+            .filter(|(left, _)| left.contains("$1.00"));
+        assert_eq!(pane.is_some(), width >= 120);
+        if let Some((left, _)) = pane {
             assert!((65..=72).contains(&(left.width() * 100 / usize::from(width))));
         }
         assert!(frame.contains("Started") && frame.contains("Child") && frame.contains("Output"));
@@ -924,7 +971,7 @@ fn full_details_wrap_wide_titles_and_return_to_the_same_session() {
     );
     assert!(details.lines().all(|line| line.width() <= 60));
     watch.key(b"\x1b[D");
-    assert!(watch.until("Cache hit").contains("> codex  界"));
+    assert!(watch.until("Cache hit").contains("> codex        界"));
     watch.key(b"\r");
     watch.until("Cache hit");
     watch.key(b"\x1b");
@@ -933,7 +980,7 @@ fn full_details_wrap_wide_titles_and_return_to_the_same_session() {
         list.lines()
             .any(|line| line.starts_with("> ") && line.contains("界") && line.contains("$2.00"))
     );
-    watch.resize(80, 23);
+    watch.resize(80, 17);
     watch.key(b"\x1b[A");
     watch.until("Cache hit");
     watch.key(b"\x1b[B");
@@ -1167,11 +1214,63 @@ fi"#;
 }
 
 #[test]
+fn pending_refresh_hides_the_refresh_key_in_narrow_footers() {
+    let script = format!("while test -f \"$HOME/pending\"; do :; done\n{SESSIONS}");
+    let mut watch = Watch::start(&script, &[]);
+    watch.until("q Quit");
+    fs::write(watch.home.0.join("pending"), "").unwrap();
+    watch.key(b"r");
+    watch.until("q Quit");
+    for width in [40, 48] {
+        watch.resize(width, 24);
+        watch.key(b"1");
+        let frame = watch.until("q Quit");
+        let frame = frame.rsplit("\x1b[2J").next().unwrap();
+        assert!(frame.contains("Refreshing"));
+        let footer = frame.lines().last().unwrap();
+        assert!(!footer.split_whitespace().any(|key| key == "r"), "{footer}");
+    }
+    watch.quit(b"q");
+}
+
+#[test]
+fn animated_status_keeps_the_header_style_in_both_themes() {
+    let script = r#"while ! test -f "$HOME/done"; do :; done"#;
+    for (colors, background, accent) in [
+        ("0;15", "255;244;241", "144;49;26"),
+        ("15;0", "16;9;8", "240;150;127"),
+    ] {
+        let mut watch = Watch::terminal(script, &[], "", colors);
+        let initial = watch.until("Loading first report");
+        let style = format!("\x1b[48;2;{background}m\x1b[1;38;2;{accent}m");
+        assert!(initial.contains(&format!("{style}Refreshing ")));
+        watch.resize(24, 22);
+        watch.key(b"1");
+        let narrow = watch.until("Loading first report");
+        assert!(
+            narrow.contains(&format!("{style}Refreshing ")),
+            "{narrow:?}"
+        );
+        let cursor = crossterm::cursor::MoveTo("Refreshing ".len() as u16, 0);
+        let tick = watch.until(&cursor.to_string());
+        let tick = tick.split_once(&cursor.to_string()).unwrap().1;
+        let tick = if tick.contains("\x1b[0m") {
+            tick.to_owned()
+        } else {
+            format!("{tick}{}", watch.until("\x1b[0m"))
+        };
+        assert!(tick.starts_with(&style), "{tick:?}");
+        watch.quit(b"q");
+    }
+}
+
+#[test]
 fn refresh_during_collection_is_ignored_and_quit_reaps_child() {
     let script = r#"echo $$ >> "$HOME/pid"
 while [ -e "$HOME/pid" ]; do :; done"#;
     let mut watch = Watch::start(script, &[]);
-    let pending = watch.until("Loading");
+    let pending = watch.until("Collecting usage and session details");
+    assert!(pending.contains("Loading first report"));
     assert!(pending.contains("Refreshing"));
     assert!(!pending.contains("no sessions"));
     let indicator = crossterm::cursor::MoveTo("Refreshing ".len() as u16, 0);
@@ -1558,13 +1657,18 @@ fn stacked_paging_keeps_every_session_visible_across_model_counts() {
     assert!(frame.lines().next().unwrap().contains("[1 Explorer]"));
     assert!(frame.lines().last().unwrap().contains("Enter Details"));
     assert!(frame.contains("s Sort  r Refresh  q Quit"));
-    assert!(frame.lines().nth(1).unwrap().starts_with("$45.00"));
-    watch.resize(80, 24);
+    assert!(frame.lines().nth(1).unwrap().starts_with("$45.000"));
+    watch.resize(80, 18);
     watch.key(b"1");
     let first = watch.until("q Quit");
     watch.key(b"\x1b[6~");
     let next = watch.until("q Quit");
     assert!(first.contains("Enter Details") && first.contains("s Sort  r Refresh  q Quit"));
+    assert!(
+        first
+            .lines()
+            .any(|line| line.contains("Main") && line.contains("Child"))
+    );
     assert!(first.contains("1–3 of 9") && next.contains("4–6 of 9"));
     assert!(next.contains("first") && next.contains("last"));
     watch.quit(b"q");

@@ -1,7 +1,7 @@
 use super::Theme;
 use agburn::{
     aggregate::Row,
-    render::{Emphasis, WatchList, agent_name, clip, fmt_usd},
+    render::{Emphasis, WatchList, agent_name, clip, fmt_usd, watch_usd},
     timestamps::Timestamp,
 };
 use std::collections::BTreeMap;
@@ -93,7 +93,7 @@ impl Summary {
             agburn::window::WindowMode::Since(date) => format!("since {}", date.date_naive()),
             agburn::window::WindowMode::None => "all time".to_owned(),
         };
-        format!("{}  {} · {scope}", fmt_usd(self.total), self.sessions())
+        format!("{}  {} · {scope}", watch_usd(self.total), self.sessions())
     }
 
     pub(super) fn strip(&self, theme: Theme, width: usize) -> String {
