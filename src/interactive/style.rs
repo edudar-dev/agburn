@@ -221,7 +221,7 @@ impl Theme {
         } else {
             palette.background
         };
-        let ink = rgb(name, palette.ink, INK_CHROMA);
+        let [ink, normal, picked] = agent_colors(name, palette);
         let mut out = format!("\x1b[48;2;{base}m\x1b[38;2;{}m", palette.accent);
         let (marker, body) = line.split_at(clip(line, 2).len());
         if selected && list.numbers.is_some() && marker.width() == 2 {
@@ -272,7 +272,7 @@ impl Theme {
         }
         let _ = write!(out, "\x1b[38;2;{ink}m");
         if !bar.is_empty() {
-            let fill = rgb(name, palette.bar, BAR_CHROMA);
+            let fill = if selected { picked } else { normal };
             let _ = write!(out, "\x1b[48;2;{fill}m{bar}\x1b[48;2;{base}m");
         }
         let _ = write!(out, "{tail}\x1b[38;2;{text}m{rest}\x1b[0m");
@@ -280,7 +280,7 @@ impl Theme {
     }
 
     pub(super) fn inspector(self, name: &'static str) -> impl Fn(&str, Emphasis) -> String {
-        let ink = self.0.map(|palette| rgb(name, palette.ink, INK_CHROMA));
+        let ink = self.0.map(|palette| agent_colors(name, palette)[0].clone());
         move |text, style| {
             let Some(palette) = self.0 else {
                 return text.to_owned();
@@ -317,7 +317,7 @@ impl Theme {
             if !agent {
                 return self.banner(&line, "");
             }
-            let ink = rgb(name, palette.ink, INK_CHROMA);
+            let [ink, ..] = agent_colors(name, palette);
             format!(
                 "\x1b[48;2;{}m\x1b[38;2;{ink}m{line}\x1b[0m",
                 palette.surface
@@ -341,14 +341,7 @@ fn hue(name: &str) -> u32 {
 const INK_CHROMA: u8 = 60;
 const BAR_CHROMA: u8 = 32;
 
-fn rgb(name: &str, base: u8, chroma: u8) -> String {
-    // Map the prototype's perceptual blue to the terminal's RGB hue wheel.
-    let angle = match hue(name) {
-        236 => 205,
-        353 => 340,
-        67 => 36,
-        angle => angle,
-    };
+fn rgb(angle: u32, base: u8, chroma: u8) -> String {
     let high = base + chroma;
     let step = ((angle % 60) * u32::from(chroma) / 60) as u8;
     let rise = base + step;
@@ -362,6 +355,39 @@ fn rgb(name: &str, base: u8, chroma: u8) -> String {
         _ => (high, base, fall),
     };
     format!("{r};{g};{b}")
+}
+
+/// Map the approved agent hue to the terminal ink and its two tinted tracks.
+fn agent_colors(name: &str, palette: Palette) -> [String; 3] {
+    // The supported hues use the reference's sRGB swatches. The two fills
+    // composite 19% ink over the base and selection colors respectively.
+    let angle = hue(name);
+    let swatches = match (angle, palette.ink == DARK.ink) {
+        (236, true) => ["129;199;242", "37;45;52", "63;61;66"],
+        (236, false) => ["0;89;128", "207;215;220", "194;187;188"],
+        (353, true) => ["237;165;195", "58;39;44", "83;55;57"],
+        (353, false) => ["122;58;87", "230;209;212", "217;181;180"],
+        (67, true) => ["230;178;124", "57;41;30", "82;57;44"],
+        (67, false) => ["117;70;3", "229;211;196", "216;183;164"],
+        _ => {
+            let ink = rgb(angle, palette.ink, INK_CHROMA);
+            let bar = rgb(angle, palette.bar, BAR_CHROMA);
+            return [ink, bar.clone(), bar];
+        }
+    };
+    swatches.map(str::to_owned)
+}
+
+#[test]
+fn agent_colors_match_the_terracotta_palette() {
+    assert_eq!(
+        agent_colors("codex", DARK),
+        ["129;199;242", "37;45;52", "63;61;66"]
+    );
+    assert_eq!(
+        agent_colors("codex", LIGHT),
+        ["0;89;128", "207;215;220", "194;187;188"]
+    );
 }
 
 #[test]
