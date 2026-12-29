@@ -321,7 +321,7 @@ impl<'a> Inspector<'a> {
     }
 
     pub fn preview(&self, height: usize, paint: impl Fn(String, bool) -> String) -> Vec<String> {
-        self.fields(height, MAX_MODELS)
+        self.fields(height, MAX_MODELS, Placement::Beside)
             .into_iter()
             .map(|parts| {
                 let agent = parts
@@ -343,7 +343,7 @@ impl<'a> Inspector<'a> {
             Placement::Beside => self.row.models().len().clamp(1, MAX_MODELS),
             Placement::Below => MAX_MODELS,
         };
-        self.fields(height, needed)
+        self.fields(height, needed, placement)
             .into_iter()
             .map(|parts| {
                 parts
@@ -354,7 +354,7 @@ impl<'a> Inspector<'a> {
             .collect()
     }
 
-    fn fields(&self, height: usize, needed: usize) -> Vec<Line> {
+    fn fields(&self, height: usize, needed: usize, placement: Placement) -> Vec<Line> {
         use Emphasis::*;
         let row = self.row;
         let cells = session_cells(row, Some(self.offset));
@@ -401,28 +401,43 @@ impl<'a> Inspector<'a> {
         const GROUP_GAPS: usize = 4;
         const IDENTITY: usize = 2;
         let fixed = IDENTITY + groups.iter().map(|group| group.len()).sum::<usize>() + 1;
-        let spacious = height >= fixed + needed + GROUP_GAPS;
+        const GRID_WIDTH: usize = 80;
+        let grid = matches!(placement, Placement::Below) && self.width >= GRID_WIDTH;
+        let spacious = !grid && height >= fixed + needed + GROUP_GAPS;
         let margin = usize::from(spacious && self.width >= MIN_PANEL);
         let width = self.width - margin * 2;
         let mut lines = vec![
             vec![(cells[TITLE_COLUMN].clone(), Bold)],
             pair(&cells[AGENT], id, Agent, Muted, width),
         ];
+        let field_width = if grid { (width - GAP * 2) / 3 } else { width };
         for group in groups {
             if spacious {
                 lines.push(vec![]);
             }
+            let mut fields = Vec::new();
             for (label, value, role) in group {
-                if matches!(role, Action) && row.kids == 0 {
-                    lines.push(vec![]);
-                    continue;
-                }
                 let style = if matches!(role, Action) {
                     Action
                 } else {
                     Muted
                 };
-                lines.push(pair(label, value, style, role, width));
+                let field = if matches!(role, Action) && row.kids == 0 {
+                    pair("Children", "0".into(), Muted, Text, field_width)
+                } else {
+                    pair(label, value, style, role, field_width)
+                };
+                if grid {
+                    if !fields.is_empty() {
+                        fields.push((" ".repeat(GAP), Text));
+                    }
+                    fields.extend(pad(field, field_width, 0));
+                } else {
+                    lines.push(field);
+                }
+            }
+            if grid {
+                lines.push(fields);
             }
         }
         if spacious {

@@ -946,7 +946,7 @@ fn full_details_wrap_wide_titles_and_return_to_the_same_session() {
         list.lines()
             .any(|line| line.starts_with("> ") && line.contains("界") && line.contains("$2.00"))
     );
-    watch.resize(80, 23);
+    watch.resize(80, 17);
     watch.key(b"\x1b[A");
     watch.until("Cache hit");
     watch.key(b"\x1b[B");
@@ -1572,12 +1572,17 @@ fn stacked_paging_keeps_every_session_visible_across_model_counts() {
     assert!(frame.lines().last().unwrap().contains("Enter Details"));
     assert!(frame.contains("s Sort  r Refresh  q Quit"));
     assert!(frame.lines().nth(1).unwrap().starts_with("$45.000"));
-    watch.resize(80, 24);
+    watch.resize(80, 18);
     watch.key(b"1");
     let first = watch.until("q Quit");
     watch.key(b"\x1b[6~");
     let next = watch.until("q Quit");
     assert!(first.contains("Enter Details") && first.contains("s Sort  r Refresh  q Quit"));
+    assert!(
+        first
+            .lines()
+            .any(|line| line.contains("Main") && line.contains("Child"))
+    );
     assert!(first.contains("1–3 of 9") && next.contains("4–6 of 9"));
     assert!(next.contains("first") && next.contains("last"));
     watch.quit(b"q");

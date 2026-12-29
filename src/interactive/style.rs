@@ -165,6 +165,7 @@ impl Theme {
             return line.to_owned();
         };
         let mut out = format!("\x1b[48;2;{}m", palette.surface);
+        let line = line.replace("Enter Details", "↵ Details");
         for (index, action) in line.split("  ").enumerate() {
             if index != 0 {
                 out.push_str("  ");

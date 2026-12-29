@@ -549,7 +549,7 @@ impl View {
                 }
             }
             None if indicator.is_some() => WatchList {
-                text: "Loading sessions…".to_owned(),
+                text: "Loading first report…\nCollecting usage and session details".to_owned(),
                 ..WatchList::default()
             },
             None => WatchList::default(),
@@ -701,7 +701,7 @@ impl View {
                 header.push(self.theme.summary(&line));
                 header.push(self.summary.strip(self.theme, width));
                 let navigation = if parent.is_some() {
-                    "← Back"
+                    "Esc Parent"
                 } else if action.is_empty() {
                     &model
                 } else {
@@ -712,8 +712,13 @@ impl View {
                 } else {
                     format!("{navigation}  ")
                 };
+                let refresh = if indicator.is_some() {
+                    ""
+                } else {
+                    "r Refresh  "
+                };
                 let keys =
-                    format!("↑ Prev  ↓ Next  Enter Details  {navigation}s Sort  r Refresh  q Quit");
+                    format!("↑ Prev  ↓ Next  Enter Details  {navigation}s Sort  {refresh}q Quit");
                 let compact = format!("↑↓  Enter Details  {navigation}  s Sort  r Refresh  q Quit");
                 let minimal = format!("↑↓ Enter {navigation} s r q Quit");
                 let keys = if keys.width() <= width {
