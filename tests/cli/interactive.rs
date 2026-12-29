@@ -1191,6 +1191,30 @@ fi"#;
 }
 
 #[test]
+fn animated_status_keeps_the_header_style_in_both_themes() {
+    let script = r#"while ! test -f "$HOME/done"; do :; done"#;
+    for (colors, background, accent) in [
+        ("0;15", "255;244;241", "144;49;26"),
+        ("15;0", "16;9;8", "240;150;127"),
+    ] {
+        let mut watch = Watch::terminal(script, &[], "", colors);
+        let initial = watch.until("Loading first report");
+        let style = format!("\x1b[48;2;{background}m\x1b[1;38;2;{accent}m");
+        assert!(initial.contains(&format!("{style}Refreshing ")));
+        let cursor = crossterm::cursor::MoveTo("Refreshing ".len() as u16, 0);
+        let tick = watch.until(&cursor.to_string());
+        let tick = tick.split_once(&cursor.to_string()).unwrap().1;
+        let tick = if tick.contains("\x1b[0m") {
+            tick.to_owned()
+        } else {
+            format!("{tick}{}", watch.until("\x1b[0m"))
+        };
+        assert!(tick.starts_with(&style), "{tick:?}");
+        watch.quit(b"q");
+    }
+}
+
+#[test]
 fn refresh_during_collection_is_ignored_and_quit_reaps_child() {
     let script = r#"echo $$ >> "$HOME/pid"
 while [ -e "$HOME/pid" ]; do :; done"#;

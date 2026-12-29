@@ -106,6 +106,14 @@ impl Theme {
         )
     }
 
+    /// Paint the animated cell with the same style as the surrounding status.
+    pub(super) fn status(self, text: &str) -> String {
+        let Some(palette) = self.0 else {
+            return text.to_owned();
+        };
+        format!("{}\x1b[1;38;2;{}m{text}", self.background(), palette.accent)
+    }
+
     pub(super) fn active_tab(self, tab: &str) -> String {
         if self.0.is_some() {
             format!(" {tab} ")
@@ -133,9 +141,8 @@ impl Theme {
             palette.accent, palette.background
         );
         format!(
-            "{}\x1b[1;38;2;{}m{status}\x1b[22;38;2;{}m{inactive}{active}{}\x1b[38;2;{}m{after}{}\x1b[38;2;{}m{clock}\x1b[0m",
-            self.background(),
-            palette.accent,
+            "{}\x1b[22;38;2;{}m{inactive}{active}{}\x1b[38;2;{}m{after}{}\x1b[38;2;{}m{clock}\x1b[0m",
+            self.status(status),
             palette.muted,
             self.background(),
             palette.muted,

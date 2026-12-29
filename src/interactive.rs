@@ -38,6 +38,7 @@ const DIVIDER: &str = " │ ";
 const HEADER_LINES: usize = 2;
 const STATE_COLUMNS: usize = 13;
 const STATUS_LINES: usize = 1;
+const FULL_HEADER_HEIGHT: usize = 9;
 const INPUT_POLL: Duration = Duration::from_millis(50);
 const FRAME_INTERVAL: Duration = Duration::from_millis(150);
 const REFRESH_LABEL: &str = "Refreshing ";
@@ -161,6 +162,14 @@ fn aligned(left: &str, right: &str, width: usize) -> String {
 }
 
 impl View {
+    fn report_height(&self, height: usize) -> usize {
+        height.saturating_sub(
+            STATUS_LINES
+                + usize::from(!self.message.is_empty())
+                + usize::from(self.roots.is_some()),
+        )
+    }
+
     fn contributions(&self, root: &SessionKey) -> Option<Vec<Row>> {
         let mut rows: Vec<_> = self.children.get(root)?.values().cloned().collect();
         sort_by_updated(&mut rows);
@@ -414,7 +423,7 @@ impl View {
         let message = self.message.replace(char::is_control, " ");
         let notice =
             (!message.is_empty()).then(|| self.theme.banner(clip(&message, width), &message));
-        let available = height.saturating_sub(STATUS_LINES + usize::from(notice.is_some()));
+        let available = self.report_height(height);
         let status = match (indicator, self.refreshed) {
             (Some(cell), Some(last)) => {
                 format!("{REFRESH_LABEL}{cell} {}", last.format("%H:%M:%S %Z"))
@@ -426,9 +435,8 @@ impl View {
         let selected = self.refreshed.zip(self.rows.get(self.selected));
         let parent = self.roots.as_ref().map(|roots| &roots.rows[roots.selected]);
         let parent_header = parent
-            .filter(|_| available > 1)
+            .filter(|_| available > 0)
             .map(|root| self.theme.banner(&child_header(root, width), ""));
-        let available = available - usize::from(parent_header.is_some());
         if let Some(scroll) = &mut self.details
             && let Some((last, row)) = selected
         {
@@ -452,7 +460,6 @@ impl View {
                 .join("\r\n");
         }
         let explorer = self.screen == Screen::Explorer;
-        const FULL_HEADER_HEIGHT: usize = 9;
         let full = available >= FULL_HEADER_HEIGHT;
         let available = available.saturating_sub(if full { 3 } else { 0 });
         let side = explorer && selected.is_some() && width >= SIDE_BY_SIDE;
@@ -764,12 +771,18 @@ impl View {
 }
 
 /// Update just the indicator, leaving the viewport and table untouched.
-fn draw_indicator(theme: Theme, cell: char) -> io::Result<()> {
+fn draw_indicator(view: &View, cell: char) -> io::Result<()> {
     let column = REFRESH_LABEL.len() as u16;
     let (width, height) = terminal::size()?;
     if width > column && height > 0 {
         let cell = cell.to_string();
-        let indicator = theme.banner(&cell, &cell);
+        let indicator = if view.details.is_none()
+            && view.report_height(usize::from(height)) >= FULL_HEADER_HEIGHT
+        {
+            format!("{}\x1b[0m", view.theme.status(&cell))
+        } else {
+            view.theme.banner(&cell, &cell)
+        };
         execute!(io::stdout(), MoveTo(column, 0), Print(indicator))?;
     }
     Ok(())
@@ -887,7 +900,7 @@ fn event_loop(
         } else if let Some(cell) = indicator
             && indicator != previous
         {
-            draw_indicator(view.theme, cell)?;
+            draw_indicator(view, cell)?;
         }
         previous = indicator;
         if event::poll(INPUT_POLL)? {
