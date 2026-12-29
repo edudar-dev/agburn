@@ -162,12 +162,11 @@ fn aligned(left: &str, right: &str, width: usize) -> String {
 }
 
 impl View {
-    fn report_height(&self, height: usize) -> usize {
-        height.saturating_sub(
-            STATUS_LINES
-                + usize::from(!self.message.is_empty())
-                + usize::from(self.roots.is_some()),
-        )
+    fn report_space(&self, height: usize) -> (usize, bool) {
+        let remaining = height.saturating_sub(STATUS_LINES + usize::from(!self.message.is_empty()));
+        // Keep the sole remaining row for the selected child.
+        let show_parent = self.roots.is_some() && remaining > 1;
+        (remaining - usize::from(show_parent), show_parent)
     }
 
     fn contributions(&self, root: &SessionKey) -> Option<Vec<Row>> {
@@ -423,7 +422,7 @@ impl View {
         let message = self.message.replace(char::is_control, " ");
         let notice =
             (!message.is_empty()).then(|| self.theme.banner(clip(&message, width), &message));
-        let available = self.report_height(height);
+        let (available, show_parent) = self.report_space(height);
         let status = match (indicator, self.refreshed) {
             (Some(cell), Some(last)) => {
                 format!("{REFRESH_LABEL}{cell} {}", last.format("%H:%M:%S %Z"))
@@ -435,7 +434,7 @@ impl View {
         let selected = self.refreshed.zip(self.rows.get(self.selected));
         let parent = self.roots.as_ref().map(|roots| &roots.rows[roots.selected]);
         let parent_header = parent
-            .filter(|_| available > 0)
+            .filter(|_| show_parent)
             .map(|root| self.theme.banner(&child_header(root, width), ""));
         if let Some(scroll) = &mut self.details
             && let Some((last, row)) = selected
@@ -778,7 +777,7 @@ fn draw_indicator(view: &View, cell: char) -> io::Result<()> {
     if width > column && height > 0 {
         let cell = cell.to_string();
         let indicator = if view.details.is_none()
-            && view.report_height(usize::from(height)) >= FULL_HEADER_HEIGHT
+            && view.report_space(usize::from(height)).0 >= FULL_HEADER_HEIGHT
         {
             format!("{}\x1b[0m", view.theme.status(&cell))
         } else {

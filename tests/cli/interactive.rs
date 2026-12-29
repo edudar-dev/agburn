@@ -446,6 +446,17 @@ echo '[{"agent":"codex","period":"root","totalCost":4},
     }
     assert!(watch.select(b"\x1b[6~", "$3.00").contains("50.0%"));
     watch.select(b"\x1b[5~", "$2.00");
+    watch.resize(120, 2);
+    watch.key(b"\x1b[B");
+    let short = watch.until("$3.000");
+    assert!(
+        short
+            .lines()
+            .any(|line| line.starts_with("> ") && line.contains("$3.000"))
+    );
+    assert!(!short.contains("3 children"));
+    watch.key(b"\x1b[A");
+    watch.until("$2.000");
     watch.resize(120, 24);
     watch.key(b"\r");
     let details = watch.until("Cache hit");
