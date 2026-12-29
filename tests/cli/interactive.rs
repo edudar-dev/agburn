@@ -1184,7 +1184,8 @@ fn refresh_during_collection_is_ignored_and_quit_reaps_child() {
     let script = r#"echo $$ >> "$HOME/pid"
 while [ -e "$HOME/pid" ]; do :; done"#;
     let mut watch = Watch::start(script, &[]);
-    let pending = watch.until("Loading");
+    let pending = watch.until("Collecting usage and session details");
+    assert!(pending.contains("Loading first report"));
     assert!(pending.contains("Refreshing"));
     assert!(!pending.contains("no sessions"));
     let indicator = crossterm::cursor::MoveTo("Refreshing ".len() as u16, 0);

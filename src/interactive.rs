@@ -511,7 +511,9 @@ impl View {
         let available = available - below - summary.len();
         // On short terminals give the separator's line to the selected session.
         let expanded = self.screen == Screen::Table && self.by_model;
-        let headers = if (explorer && full)
+        let headers = if self.refreshed.is_none() && indicator.is_some() {
+            HEADER_LINES.min(available)
+        } else if (explorer && full)
             || (self.screen == Screen::Dashboard && self.refreshed.is_some())
         {
             usize::from(available >= HEADER_LINES)
