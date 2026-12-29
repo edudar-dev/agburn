@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+- CLI: share the report header, spend strip and contextual shortcuts across interactive
+  watch views. Dashboard shows agent shares as bars. Table shows its model toggle in the footer.
+- CLI: fit whole columns to the available terminal width in interactive Table.
+
 - CLI: use sentence case for shortcut labels across interactive watch views.
 - CLI: keep Explorer's tabs and report in place during manual and automatic refreshes.
 - CLI: group Explorer's inspector fields and show short IDs and times. Enter opens

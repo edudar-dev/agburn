@@ -375,6 +375,24 @@ pub fn watch_model_table(
 
 pub const PIPE_SEPARATOR: &str = " | ";
 
+/// Terminal columns available to the interactive table, excluding the cursor.
+pub struct TableLayout {
+    pub width: usize,
+    pub show_pct: bool,
+}
+
+impl TableLayout {
+    /// Fit complete session columns to the terminal.
+    pub fn sessions(&self, rows: &[Row], offset: FixedOffset, order: WatchOrder) -> WatchList {
+        format_sessions(rows, Some(offset), Some(order), PrettyTable::watch(self))
+    }
+
+    /// Fit model groups to the terminal using the same columns as the session rows.
+    pub fn models(&self, rows: &[Row], offset: FixedOffset, order: WatchOrder) -> WatchList {
+        format_models(rows, Some(offset), Some(order), PrettyTable::watch(self))
+    }
+}
+
 /// Render model rows with their layout. Watch supplies an active sort order.
 pub fn render_models(
     rows: &[Row],
@@ -382,6 +400,20 @@ pub fn render_models(
     display_offset: Option<FixedOffset>,
     separator: &'static str,
     order: Option<WatchOrder>,
+) -> WatchList {
+    format_models(
+        rows,
+        display_offset,
+        order,
+        PrettyTable::new(show_pct, separator),
+    )
+}
+
+fn format_models(
+    rows: &[Row],
+    display_offset: Option<FixedOffset>,
+    order: Option<WatchOrder>,
+    mut table: PrettyTable,
 ) -> WatchList {
     let mut lines = Vec::new();
     let mut starts = Vec::with_capacity(rows.len());
@@ -407,10 +439,10 @@ pub fn render_models(
         }
         lines.push(session);
     }
-    let mut table = PrettyTable::new(show_pct, separator);
     for line in &lines {
         table.fit(line);
     }
+    table.fit_terminal();
     let mut out = table.start(rows.is_empty(), order);
     for line in lines {
         table.write(&mut out, &line, order);
@@ -430,13 +462,27 @@ pub fn render_sessions(
     display_offset: Option<FixedOffset>,
     order: Option<WatchOrder>,
 ) -> WatchList {
-    let mut table = PrettyTable::new(show_pct, PIPE_SEPARATOR);
+    format_sessions(
+        rows,
+        display_offset,
+        order,
+        PrettyTable::new(show_pct, PIPE_SEPARATOR),
+    )
+}
+
+fn format_sessions(
+    rows: &[Row],
+    display_offset: Option<FixedOffset>,
+    order: Option<WatchOrder>,
+    mut table: PrettyTable,
+) -> WatchList {
     table.widths[MODEL_COLUMN] = 0;
     if order.is_some() {
         for row in rows {
             table.fit(&session_cells(row, display_offset));
         }
     }
+    table.fit_terminal();
     let mut out = table.start(rows.is_empty(), order);
     for row in rows {
         table.write(&mut out, &session_cells(row, display_offset), order);
@@ -473,6 +519,7 @@ type PrettyCells = [String; PRETTY_COLUMNS];
 struct PrettyTable {
     widths: [usize; PRETTY_COLUMNS],
     separator: &'static str,
+    terminal_width: Option<usize>,
 }
 
 impl PrettyTable {
@@ -481,7 +528,58 @@ impl PrettyTable {
         if !show_pct {
             widths[SHARE_COLUMN] = 0;
         }
-        Self { widths, separator }
+        Self {
+            widths,
+            separator,
+            terminal_width: None,
+        }
+    }
+
+    fn watch(layout: &TableLayout) -> Self {
+        Self {
+            terminal_width: Some(layout.width),
+            ..Self::new(layout.show_pct, PIPE_SEPARATOR)
+        }
+    }
+
+    /// Retain the active sort and model costs before secondary columns.
+    fn fit_terminal(&mut self) {
+        let Some(width) = self.terminal_width else {
+            return;
+        };
+        const STARTED: usize = 2;
+        for column in [DURATION_COLUMN, STARTED, ID_COLUMN] {
+            if self.column(TOTAL_COLUMN).end <= width {
+                break;
+            }
+            self.widths[column] = 0;
+        }
+        const AGENT: usize = 0;
+        let model_width = self.widths[MODEL_COLUMN];
+        for column in [AGENT, MODEL_COLUMN, UPDATED_COLUMN] {
+            if self.widths[MODEL_COLUMN] > 0 {
+                let without_model = self.column(TOTAL_COLUMN).end - self.widths[MODEL_COLUMN];
+                self.widths[MODEL_COLUMN] = width
+                    .saturating_sub(without_model)
+                    .min(model_width)
+                    .max(PRETTY_HEADER[MODEL_COLUMN].len());
+            }
+            if self.column(TOTAL_COLUMN).end <= width {
+                break;
+            }
+            self.widths[column] = 0;
+        }
+        if self.column(TOTAL_COLUMN).end > width {
+            self.widths.fill(0);
+            return;
+        }
+        for column in TOTAL_COLUMN + 1..PRETTY_COLUMNS {
+            if self.column(column).end > width {
+                self.widths[column..].fill(0);
+                return;
+            }
+        }
+        self.widths[TITLE_COLUMN] = width - self.column(TITLE_COLUMN).start;
     }
 
     fn fit(&mut self, line: &PrettyCells) {
@@ -538,14 +636,17 @@ impl PrettyTable {
             if width == 0 {
                 continue;
             }
-            if index > 0 {
+            if index > 0 && self.widths[..index].iter().any(|&width| width > 0) {
                 out.push_str(self.separator);
             }
             let value = cell.as_ref();
-            if index == TITLE_COLUMN {
+            if index == TITLE_COLUMN && self.terminal_width.is_some() {
+                out.push_str(&explorer::shorten(value.to_owned(), width));
+            } else if index == TITLE_COLUMN {
                 out.push_str(value);
             } else if index == MODEL_COLUMN || (index == ID_COLUMN && order.is_some()) {
                 // Rust's format widths count characters, not terminal columns.
+                let value = clip(value, width);
                 let padding = width.saturating_sub(value.width());
                 let _ = write!(out, "{value}{:padding$}", "");
             } else if index < DURATION_COLUMN {

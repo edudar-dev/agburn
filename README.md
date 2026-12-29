@@ -125,11 +125,13 @@ in Explorer. Follow the example above to trace a $20 report.
 | `r` | Refresh now unless a refresh is underway |
 | `q` / Ctrl+C | Quit |
 
-Explorer shows the combined cost of the selected root sessions. The colored strip
-shows how that cost divides among agents. A dot beside an update time means the
+All three views show the combined cost of the selected root sessions. The colored strip
+shows how that cost divides among agents. Dashboard compares their shares with bars.
+A dot beside an update time means the
 session had activity within five minutes of the last successful refresh. The session
 may have ended. At 120 columns and wider the inspector sits beside the list. On
 narrower terminals it appears below the list when height permits.
+Table drops columns that do not fit.
 The inspector shows a short session ID and local times. Press Enter for the full ID,
 dates and duration.
 

@@ -1,7 +1,7 @@
 use super::Theme;
 use agburn::{
     aggregate::Row,
-    render::{WatchList, agent_name, clip, fmt_usd},
+    render::{Emphasis, WatchList, agent_name, clip, fmt_usd},
     timestamps::Timestamp,
 };
 use std::collections::BTreeMap;
@@ -47,7 +47,8 @@ fn scope_tracks_the_cutoff_of_each_report() {
     for cutoff in [first, next] {
         let summary = Summary::new(&[], Some(cutoff), None).unwrap();
         assert!(
-            summary.lines(Theme::terminal(), 80, 1)[0].contains(&cutoff.date_naive().to_string())
+            summary.lines(Theme::terminal(), 80, 1, &summary.compact_headline())[0]
+                .contains(&cutoff.date_naive().to_string())
         );
     }
 }
@@ -119,8 +120,12 @@ impl Summary {
         format!("{} {noun}", self.count)
     }
 
-    fn headline(&self) -> String {
-        let mut text = format!("  {}   {}   ", self.sessions(), fmt_usd(self.total));
+    pub(super) fn compact_headline(&self) -> String {
+        format!("  {}   {}", self.sessions(), fmt_usd(self.total))
+    }
+
+    fn headline(&self, label: &str) -> String {
+        let mut text = format!("{label}   ");
         match self.cutoff {
             Some(cutoff) => text.push_str(&format!("since {}", cutoff.format("%Y-%m-%d %H:%M:%S"))),
             None => text.push_str("all time"),
@@ -132,11 +137,17 @@ impl Summary {
     }
 
     /// Fit the summary above the list, leaving room for its selected row.
-    pub(super) fn lines(&self, theme: Theme, width: usize, height: usize) -> Vec<String> {
+    pub(super) fn lines(
+        &self,
+        theme: Theme,
+        width: usize,
+        height: usize,
+        label: &str,
+    ) -> Vec<String> {
         if height == 0 {
             return Vec::new();
         }
-        let mut lines = vec![theme.banner(clip(&self.headline(), width), "")];
+        let mut lines = vec![theme.banner(clip(&self.headline(label), width), "")];
         let name_width = self.agents.keys().map(|name| name.len()).max().unwrap_or(0);
         let amount_width = self
             .agents
@@ -165,7 +176,19 @@ impl Summary {
             let percent = format!("{percent:.1}%");
             let line =
                 format!("  {name:<name_width$}  {amount:>amount_width$}  {percent:>PERCENT$}");
-            lines.push(theme.session(clip(&line, width), &columns, name, share));
+            let mut styled = theme.session(clip(&line, width), &columns, name, share);
+            let track = width.saturating_sub(line.len() + GAP);
+            if track > 0 && self.total > 0.0 && self.agents.values().all(|&cost| cost >= 0.0) {
+                let filled = ((cost / self.total).min(1.0) * track as f64).round() as usize;
+                let paint = theme.inspector(name);
+                styled.push_str("  ");
+                styled.push_str(&paint(&"█".repeat(filled), Emphasis::Agent));
+                styled.push_str(&paint(
+                    &"░".repeat(track.saturating_sub(filled)),
+                    Emphasis::Track,
+                ));
+            }
+            lines.push(styled);
         }
         lines
     }

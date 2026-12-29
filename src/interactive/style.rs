@@ -105,23 +105,23 @@ impl Theme {
         )
     }
 
-    pub(super) fn explorer_tab(self) -> &'static str {
+    pub(super) fn active_tab(self, tab: &str) -> String {
         if self.0.is_some() {
-            "1 Explorer"
+            tab.to_owned()
         } else {
-            "[1 Explorer]"
+            format!("[{tab}]")
         }
     }
 
-    pub(super) fn tabs(self, line: &str, status: &str) -> String {
+    pub(super) fn tabs(self, line: &str, status: &str, tab: &str) -> String {
         let Some(palette) = self.0 else {
             return line.to_owned();
         };
-        let Some((before, after)) = line.split_once("1 Explorer") else {
+        let Some((before, after)) = line.split_once(tab) else {
             return self.banner(line, status);
         };
         let active = format!(
-            "\x1b[1;48;2;{}m\x1b[38;2;{}m1 Explorer\x1b[0m",
+            "\x1b[1;48;2;{}m\x1b[38;2;{}m{tab}\x1b[0m",
             palette.accent, palette.background
         );
         format!(
