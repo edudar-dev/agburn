@@ -219,12 +219,23 @@ fi"#;
     watch.key(b"2");
     watch.until_count("(untitled)", 2);
     watch.key(b"r");
-    let refreshed = watch.until("$13.00");
+    let mut refreshed = watch.until("$13.00");
+    // Drain this frame before switching views, even when the PTY splits the write.
+    if !refreshed
+        .rsplit("\x1b[2J")
+        .next()
+        .unwrap()
+        .contains("q Quit")
+    {
+        refreshed.push_str(&watch.until("q Quit"));
+    }
     let refreshed = refreshed.rsplit("\x1b[2J").next().unwrap();
     assert!(!refreshed.contains("Refreshing") && !refreshed.contains("Error:"));
     watch.key(b"3");
-    let table = watch.until("new-model");
-    assert!(table.contains("↓ TOTAL") && !table.contains("old-model"));
+    let table = watch.until("q Quit");
+    assert!(
+        table.contains("new-model") && table.contains("↓ TOTAL") && !table.contains("old-model")
+    );
     assert!(table.find("$8.00").unwrap() < table.find("> codex").unwrap());
     assert!(
         table
@@ -232,14 +243,15 @@ fi"#;
             .any(|line| line.starts_with("> ") && line.contains("$5.00"))
     );
     watch.key(b"1");
-    let explorer = watch.until("Cache hit");
+    let explorer = watch.until("q Quit");
     assert!(
         explorer
             .lines()
             .any(|line| line.starts_with("> ") && line.contains("$5.00"))
     );
     watch.key(b"\x1b[C");
-    let child = watch.until("Cache hit");
+    // The model name follows Cache hit and can arrive in a separate PTY read.
+    let child = watch.until("q Quit");
     assert!(
         child.contains("new-model") && child.contains("CHILD $3.00"),
         "{child}"
