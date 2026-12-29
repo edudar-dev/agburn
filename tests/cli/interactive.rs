@@ -1191,6 +1191,26 @@ fi"#;
 }
 
 #[test]
+fn pending_refresh_hides_the_refresh_key_in_narrow_footers() {
+    let script = format!("while test -f \"$HOME/pending\"; do :; done\n{SESSIONS}");
+    let mut watch = Watch::start(&script, &[]);
+    watch.until("q Quit");
+    fs::write(watch.home.0.join("pending"), "").unwrap();
+    watch.key(b"r");
+    watch.until("q Quit");
+    for width in [40, 48] {
+        watch.resize(width, 24);
+        watch.key(b"1");
+        let frame = watch.until("q Quit");
+        let frame = frame.rsplit("\x1b[2J").next().unwrap();
+        assert!(frame.contains("Refreshing"));
+        let footer = frame.lines().last().unwrap();
+        assert!(!footer.split_whitespace().any(|key| key == "r"), "{footer}");
+    }
+    watch.quit(b"q");
+}
+
+#[test]
 fn animated_status_keeps_the_header_style_in_both_themes() {
     let script = r#"while ! test -f "$HOME/done"; do :; done"#;
     for (colors, background, accent) in [

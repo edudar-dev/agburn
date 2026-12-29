@@ -728,8 +728,9 @@ impl View {
                 };
                 let keys =
                     format!("↑ Prev  ↓ Next  Enter Details  {navigation}s Sort  {refresh}q Quit");
-                let compact = format!("↑↓  Enter Details  {navigation}  s Sort  r Refresh  q Quit");
-                let minimal = format!("↑↓ Enter {navigation} s r q Quit");
+                let compact = format!("↑↓  Enter Details  {navigation}s Sort  {refresh}q Quit");
+                let retry = if indicator.is_some() { "" } else { "r " };
+                let minimal = format!("↑↓ Enter {navigation}s {retry}q Quit");
                 let keys = if keys.width() <= width {
                     &keys
                 } else if compact.width() <= width {
