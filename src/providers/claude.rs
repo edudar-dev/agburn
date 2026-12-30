@@ -1,6 +1,6 @@
 use std::collections::HashSet;
 use std::fs::File;
-use std::io::{BufRead, BufReader};
+use std::io::BufReader;
 use std::path::{Component, Path, PathBuf};
 use std::sync::Mutex;
 use std::thread;
@@ -8,6 +8,7 @@ use std::thread;
 use serde_json::{Map, Value};
 
 use crate::metadata::{Agent, Metadata, SessionKey, SessionMetadata};
+use crate::providers::Scan;
 use crate::providers::{collect_jsonl_files, stale};
 use crate::timestamps::{Timestamp, parse_timestamp};
 
@@ -34,18 +35,34 @@ struct SessionScan {
 /// Collect Claude Code session metadata from `~/.claude/projects` and
 /// `~/.config/claude/projects`, returning any degraded-metadata warnings.
 pub fn collect_claude(home: &Path, since: Option<Timestamp>, meta: &mut Metadata) -> Vec<String> {
+    scan_claude(home, since, meta, Scan::default())
+}
+
+/// Stop collecting when the refresh is cancelled.
+pub fn scan_claude(
+    home: &Path,
+    since: Option<Timestamp>,
+    meta: &mut Metadata,
+    scan: Scan,
+) -> Vec<String> {
     let mut warnings = Vec::new();
     let mut raw_paths = Vec::new();
     for root in ROOTS {
+        if scan.cancelled() {
+            return warnings;
+        }
         let base = home.join(root);
         if base.is_dir() {
-            collect_jsonl_files("claude", &base, &mut raw_paths, &mut warnings);
+            collect_jsonl_files("claude", &base, &mut raw_paths, &mut warnings, scan);
         }
     }
 
     let mut discovered = Vec::with_capacity(raw_paths.len());
     let mut active_keys = Vec::new();
     for path in raw_paths {
+        if scan.cancelled() {
+            return warnings;
+        }
         let Some(session_id) = path
             .file_stem()
             .and_then(|stem| stem.to_str())
@@ -79,15 +96,29 @@ pub fn collect_claude(home: &Path, since: Option<Timestamp>, meta: &mut Metadata
         });
     }
 
-    let active_roots: HashSet<SessionKey> =
-        active_keys.iter().map(|key| meta.root_of(key)).collect();
-    discovered.retain(|entry| active_roots.contains(&meta.root_of(&entry.key)));
-    read_sessions(&discovered, meta, &mut warnings);
+    if scan.cancelled() {
+        return warnings;
+    }
+    let active_roots: HashSet<SessionKey> = active_keys
+        .iter()
+        .take_while(|_| !scan.cancelled())
+        .map(|key| meta.root_of(key))
+        .collect();
+    discovered
+        .retain(|entry| !scan.cancelled() && active_roots.contains(&meta.root_of(&entry.key)));
+    if !scan.cancelled() {
+        read_sessions(&discovered, meta, &mut warnings, scan);
+    }
     warnings
 }
 
 /// Merge scans in discovery order so duplicate IDs retain title precedence.
-fn read_sessions(entries: &[DiscoveredFile], meta: &mut Metadata, warnings: &mut Vec<String>) {
+fn read_sessions(
+    entries: &[DiscoveredFile],
+    meta: &mut Metadata,
+    warnings: &mut Vec<String>,
+    scan: Scan,
+) {
     let readers = thread::available_parallelism()
         .map_or(1, usize::from)
         .min(MAX_READERS)
@@ -95,8 +126,8 @@ fn read_sessions(entries: &[DiscoveredFile], meta: &mut Metadata, warnings: &mut
     // File sizes vary widely. Let each reader claim another file as it finishes.
     let mut results = vec![None; entries.len()];
     let remaining = Mutex::new(entries.iter().zip(&mut results));
-    let scan = || {
-        loop {
+    let read_next = || {
+        while !scan.cancelled() {
             let next = match remaining.lock() {
                 Ok(mut queue) => queue.next(),
                 Err(_) => return,
@@ -105,20 +136,20 @@ fn read_sessions(entries: &[DiscoveredFile], meta: &mut Metadata, warnings: &mut
                 return;
             };
             let mut notices = Vec::new();
-            let record = read_session(entry, &mut notices);
+            let record = read_session(entry, &mut notices, scan);
             *result = Some((record, notices));
         }
     };
     thread::scope(|scope| {
         let mut workers = Vec::new();
         for _ in 1..readers {
-            match thread::Builder::new().spawn_scoped(scope, scan) {
+            match thread::Builder::new().spawn_scoped(scope, read_next) {
                 Ok(worker) => workers.push(worker),
                 // The caller drains the same queue even if the OS limits threads.
                 Err(_) => break,
             }
         }
-        scan();
+        read_next();
         for worker in workers {
             if worker.join().is_err() {
                 warnings.push("claude: reader failed, retrying unfinished files".into());
@@ -126,12 +157,15 @@ fn read_sessions(entries: &[DiscoveredFile], meta: &mut Metadata, warnings: &mut
         }
     });
     for (entry, result) in entries.iter().zip(results) {
+        if scan.cancelled() {
+            return;
+        }
         let record = match result {
             Some((record, notices)) => {
                 warnings.extend(notices);
                 record
             }
-            None => read_session(entry, warnings),
+            None => read_session(entry, warnings, scan),
         };
         if let Some(record) = record {
             meta.record(entry.key.clone(), record);
@@ -158,7 +192,11 @@ fn parent_at(path: &Path, subagent_idx: usize) -> Option<String> {
     }
 }
 
-fn read_session(entry: &DiscoveredFile, warnings: &mut Vec<String>) -> Option<SessionMetadata> {
+fn read_session(
+    entry: &DiscoveredFile,
+    warnings: &mut Vec<String>,
+    scan: Scan,
+) -> Option<SessionMetadata> {
     let path = &entry.path;
     let file = match File::open(path) {
         Ok(file) => file,
@@ -169,14 +207,14 @@ fn read_session(entry: &DiscoveredFile, warnings: &mut Vec<String>) -> Option<Se
     };
     let mut reader = BufReader::new(file);
     let mut buf = Vec::new();
-    let mut scan = SessionScan::default();
+    let mut session = SessionScan::default();
     loop {
         buf.clear();
-        match reader.read_until(b'\n', &mut buf) {
+        match scan.read_line(&mut reader, &mut buf) {
             Ok(0) => break,
             Ok(_) => {
                 let line = String::from_utf8_lossy(&buf);
-                scan_line(&line, &mut scan);
+                scan_line(&line, &mut session);
             }
             Err(err) => {
                 warnings.push(format!("claude: failed to read {}: {err}", path.display()));
@@ -189,16 +227,17 @@ fn read_session(entry: &DiscoveredFile, warnings: &mut Vec<String>) -> Option<Se
         None
     } else {
         Some(
-            scan.custom
-                .or(scan.ai)
-                .or(scan.prompt)
+            session
+                .custom
+                .or(session.ai)
+                .or(session.prompt)
                 .unwrap_or_else(|| UNTITLED.to_string()),
         )
     };
     Some(SessionMetadata {
         title,
-        started: scan.first,
-        updated: scan.last,
+        started: session.first,
+        updated: session.last,
         parent_id: None,
     })
 }

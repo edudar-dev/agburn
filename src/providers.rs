@@ -3,7 +3,10 @@ pub mod claude;
 pub mod codex;
 
 use std::fs;
+use std::io::{self, BufRead};
 use std::path::{Path, PathBuf};
+use std::sync::Arc;
+use std::sync::atomic::{AtomicBool, Ordering};
 
 use chrono::{DateTime, Utc};
 
@@ -13,14 +16,63 @@ pub use antigravity::{HostDirs, collect_antigravity};
 pub use claude::collect_claude;
 pub use codex::collect_codex;
 
+/// Cancellation shared by the refresh and its metadata readers.
+#[derive(Clone, Copy, Default)]
+pub struct Scan<'a>(pub Option<&'a Arc<AtomicBool>>);
+
+impl Scan<'_> {
+    pub fn cancelled(self) -> bool {
+        self.0.is_some_and(|flag| flag.load(Ordering::Acquire))
+    }
+
+    fn read_all(self, reader: &mut dyn BufRead, contents: &mut Vec<u8>) -> io::Result<()> {
+        if self.0.is_none() {
+            return reader.read_to_end(contents).map(|_| ());
+        }
+        while !self.cancelled() {
+            let bytes = reader.fill_buf()?;
+            if bytes.is_empty() {
+                break;
+            }
+            contents.extend_from_slice(bytes);
+            let count = bytes.len();
+            reader.consume(count);
+        }
+        Ok(())
+    }
+
+    // A single JSONL record can span many buffers. Never return a partial
+    // record on cancellation, even if it happens to contain valid JSON.
+    fn read_line(self, reader: &mut dyn BufRead, line: &mut Vec<u8>) -> io::Result<usize> {
+        if self.0.is_none() {
+            return reader.read_until(b'\n', line);
+        }
+        while !self.cancelled() {
+            let bytes = match reader.fill_buf() {
+                Err(err) if err.kind() == io::ErrorKind::Interrupted => continue,
+                result => result?,
+            };
+            let end = bytes.iter().position(|&byte| byte == b'\n');
+            let count = end.map_or(bytes.len(), |index| index + 1);
+            line.extend_from_slice(&bytes[..count]);
+            reader.consume(count);
+            if count == 0 || end.is_some() {
+                return Ok(line.len());
+            }
+        }
+        Ok(0)
+    }
+}
+
 pub(crate) fn collect_jsonl_files(
     provider: &str,
     dir: &Path,
     paths: &mut Vec<PathBuf>,
     warnings: &mut Vec<String>,
+    scan: Scan,
 ) {
     let is_jsonl = |path: &Path| path.extension().is_some_and(|ext| ext == "jsonl");
-    collect_files(provider, dir, &is_jsonl, paths, warnings);
+    collect_files(provider, dir, &is_jsonl, paths, warnings, scan);
 }
 
 /// Recursively collect the files under `dir` that `is_wanted` accepts.
@@ -30,7 +82,11 @@ pub(crate) fn collect_files(
     is_wanted: &dyn Fn(&Path) -> bool,
     paths: &mut Vec<PathBuf>,
     warnings: &mut Vec<String>,
+    scan: Scan,
 ) {
+    if scan.cancelled() {
+        return;
+    }
     let entries = match fs::read_dir(dir) {
         Ok(entries) => entries,
         Err(err) => {
@@ -42,6 +98,9 @@ pub(crate) fn collect_files(
         }
     };
     for entry_result in entries {
+        if scan.cancelled() {
+            return;
+        }
         let entry = match entry_result {
             Ok(entry) => entry,
             Err(err) => {
@@ -64,7 +123,7 @@ pub(crate) fn collect_files(
             }
         };
         if file_type.is_dir() {
-            collect_files(provider, &path, is_wanted, paths, warnings);
+            collect_files(provider, &path, is_wanted, paths, warnings, scan);
         } else if is_wanted(&path) {
             paths.push(path);
         }

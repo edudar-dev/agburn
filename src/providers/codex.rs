@@ -6,6 +6,7 @@ use std::path::Path;
 use serde_json::{Map, Value};
 
 use crate::metadata::{Agent, Metadata, SessionKey, SessionMetadata};
+use crate::providers::Scan;
 use crate::providers::{collect_files, stale};
 use crate::timestamps::{Timestamp, parse_timestamp};
 
@@ -23,11 +24,24 @@ struct SessionHeader {
 /// `~/.codex/{sessions,archived_sessions}/**/*.jsonl{,.zst}`, returning any
 /// degraded-metadata warnings.
 pub fn collect_codex(home: &Path, since: Option<Timestamp>, meta: &mut Metadata) -> Vec<String> {
+    scan_codex(home, since, meta, Scan::default())
+}
+
+/// Stop collecting when the refresh is cancelled.
+pub fn scan_codex(
+    home: &Path,
+    since: Option<Timestamp>,
+    meta: &mut Metadata,
+    scan: Scan,
+) -> Vec<String> {
     let mut warnings = Vec::new();
+    if scan.cancelled() {
+        return warnings;
+    }
     let index = home.join(".codex/session_index.jsonl");
     match fs::metadata(&index) {
         Ok(stat) if stat.is_dir() => {}
-        Ok(_) => read_index(&index, meta, &mut warnings),
+        Ok(_) => read_index(&index, meta, &mut warnings, scan),
         Err(err) if err.kind() == ErrorKind::NotFound => {
             if fs::symlink_metadata(&index).is_ok() {
                 warnings.push(format!("codex: failed to open {}: {err}", index.display()));
@@ -41,16 +55,22 @@ pub fn collect_codex(home: &Path, since: Option<Timestamp>, meta: &mut Metadata)
 
     let mut paths = Vec::new();
     for dir in ROLLOUT_DIRS {
+        if scan.cancelled() {
+            return warnings;
+        }
         let dir = home.join(dir);
         if dir.is_dir() {
-            collect_files("codex", &dir, &is_rollout, &mut paths, &mut warnings);
+            collect_files("codex", &dir, &is_rollout, &mut paths, &mut warnings, scan);
         }
     }
 
     let mut headers = Vec::with_capacity(paths.len());
     let mut active_keys = Vec::new();
     for path in paths {
-        let Some(header) = read_header(&path, &mut warnings) else {
+        if scan.cancelled() {
+            return warnings;
+        }
+        let Some(header) = read_header(&path, &mut warnings, scan) else {
             continue;
         };
         if let Some(parent_id) = header.parent_id {
@@ -66,13 +86,20 @@ pub fn collect_codex(home: &Path, since: Option<Timestamp>, meta: &mut Metadata)
         headers.push((path, header.key, header.start));
     }
 
-    let active_roots: HashSet<SessionKey> = active_keys.iter().map(|k| meta.root_of(k)).collect();
+    let active_roots: HashSet<SessionKey> = active_keys
+        .iter()
+        .take_while(|_| !scan.cancelled())
+        .map(|k| meta.root_of(k))
+        .collect();
     for (path, key, start) in headers {
+        if scan.cancelled() {
+            return warnings;
+        }
         if active_roots.contains(&meta.root_of(&key)) {
             let last_activity = if is_compressed(&path) {
-                read_compressed_tail_timestamp(&path, &mut warnings)
+                read_compressed_tail_timestamp(&path, &mut warnings, scan)
             } else {
-                read_tail_timestamp(&path, &mut warnings)
+                read_tail_timestamp(&path, &mut warnings, scan)
             };
             let end = last_activity.or(start);
             let record = SessionMetadata {
@@ -106,7 +133,7 @@ fn open_rollout(path: &Path) -> io::Result<Box<dyn BufRead>> {
     })
 }
 
-fn read_index(path: &Path, meta: &mut Metadata, warnings: &mut Vec<String>) {
+fn read_index(path: &Path, meta: &mut Metadata, warnings: &mut Vec<String>, scan: Scan) {
     let Ok(file) = File::open(path)
         .map_err(|e| warnings.push(format!("codex: failed to open {}: {e}", path.display())))
     else {
@@ -116,7 +143,7 @@ fn read_index(path: &Path, meta: &mut Metadata, warnings: &mut Vec<String>) {
     let mut buf = Vec::new();
     loop {
         buf.clear();
-        match reader.read_until(b'\n', &mut buf) {
+        match scan.read_line(&mut reader, &mut buf) {
             Ok(0) => break,
             Ok(_) => {
                 let line = String::from_utf8_lossy(&buf);
@@ -147,12 +174,12 @@ fn read_index(path: &Path, meta: &mut Metadata, warnings: &mut Vec<String>) {
     }
 }
 
-fn read_header(path: &Path, warnings: &mut Vec<String>) -> Option<SessionHeader> {
+fn read_header(path: &Path, warnings: &mut Vec<String>, scan: Scan) -> Option<SessionHeader> {
     let mut reader = open_rollout(path)
         .map_err(|e| warnings.push(format!("codex: failed to open {}: {e}", path.display())))
         .ok()?;
     let mut buf = Vec::new();
-    if let Err(err) = reader.read_until(b'\n', &mut buf) {
+    if let Err(err) = scan.read_line(&mut reader, &mut buf) {
         warnings.push(format!("codex: failed to read {}: {err}", path.display()));
         return None;
     }
@@ -191,7 +218,7 @@ fn extract_parent_id(payload: &Map<String, Value>) -> Option<String> {
         .map(str::to_string)
 }
 
-fn read_tail_timestamp(path: &Path, warnings: &mut Vec<String>) -> Option<Timestamp> {
+fn read_tail_timestamp(path: &Path, warnings: &mut Vec<String>, scan: Scan) -> Option<Timestamp> {
     let mut file = File::open(path)
         .map_err(|e| warnings.push(format!("codex: failed to open {}: {e}", path.display())))
         .ok()?;
@@ -200,7 +227,7 @@ fn read_tail_timestamp(path: &Path, warnings: &mut Vec<String>) -> Option<Timest
         .map_err(|e| warnings.push(format!("codex: failed to seek {}: {e}", path.display())))
         .ok()?;
     let mut carry = Vec::new();
-    while pos > 0 {
+    while pos > 0 && !scan.cancelled() {
         let read_start = pos.saturating_sub(TAIL_CHUNK_BYTES);
         let mut buf = vec![0u8; (pos - read_start) as usize];
         if let Err(err) = file
@@ -212,10 +239,10 @@ fn read_tail_timestamp(path: &Path, warnings: &mut Vec<String>) -> Option<Timest
         }
         buf.extend_from_slice(&carry);
         if read_start == 0 {
-            return scan_lines_rev(&buf);
+            return scan_lines_rev(&buf, scan);
         }
         if let Some(first_nl) = buf.iter().position(|&b| b == b'\n') {
-            if let Some(ts) = scan_lines_rev(&buf[first_nl + 1..]) {
+            if let Some(ts) = scan_lines_rev(&buf[first_nl + 1..], scan) {
                 return Some(ts);
             }
             carry = buf[..first_nl].to_vec();
@@ -229,19 +256,27 @@ fn read_tail_timestamp(path: &Path, warnings: &mut Vec<String>) -> Option<Timest
 
 /// Zstandard streams cannot be read backwards, so the whole rollout is decompressed.
 /// A damaged file still yields the newest timestamp before the damage.
-fn read_compressed_tail_timestamp(path: &Path, warnings: &mut Vec<String>) -> Option<Timestamp> {
+fn read_compressed_tail_timestamp(
+    path: &Path,
+    warnings: &mut Vec<String>,
+    scan: Scan,
+) -> Option<Timestamp> {
     let mut reader = open_rollout(path)
         .map_err(|e| warnings.push(format!("codex: failed to open {}: {e}", path.display())))
         .ok()?;
     let mut contents = Vec::new();
-    if let Err(err) = reader.read_to_end(&mut contents) {
+    let result = scan.read_all(&mut reader, &mut contents);
+    if let Err(err) = result {
         warnings.push(format!("codex: failed to read {}: {err}", path.display()));
     }
-    scan_lines_rev(&contents)
+    scan_lines_rev(&contents, scan)
 }
 
-fn scan_lines_rev(slice: &[u8]) -> Option<Timestamp> {
+fn scan_lines_rev(slice: &[u8], scan: Scan) -> Option<Timestamp> {
     for line_bytes in slice.rsplit(|&b| b == b'\n') {
+        if scan.cancelled() {
+            return None;
+        }
         if line_bytes.iter().all(u8::is_ascii_whitespace) {
             continue;
         }

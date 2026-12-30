@@ -123,7 +123,7 @@ in Explorer. Follow the example above to trace a $20 report.
 | `s` | Sort the selected report by last update or total cost, highest first |
 | `m` | Toggle model breakdowns in Table. Start expanded with `--by-model`. |
 | `r` | Refresh now unless a refresh is underway |
-| `q` / Ctrl+C | Quit |
+| `q` / Ctrl+C | Quit and cancel the active refresh |
 
 All three views show the combined cost of the selected root sessions. The colored strip
 shows how that cost divides among agents. Dashboard compares their shares with bars.

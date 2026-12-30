@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Watch: stop scanning session files when you quit with q or Ctrl+C.
+
 - CLI: always display three decimal places for costs in pretty and watch output.
 - CLI: preserve large finite costs that overflow during rounding in reports and watch.
 - CLI: fold Antigravity workers spawned through Telra or Tether into their caller's
