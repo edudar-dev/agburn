@@ -483,15 +483,17 @@ fn format_sessions(
     mut table: PrettyTable,
 ) -> WatchList {
     table.widths[MODEL_COLUMN] = 0;
-    if order.is_some() {
-        for row in rows {
-            table.fit(&session_cells(row, display_offset));
-        }
+    let lines: Vec<_> = rows
+        .iter()
+        .map(|row| session_cells(row, display_offset))
+        .collect();
+    for line in &lines {
+        table.fit(line);
     }
     table.fit_terminal();
     let mut out = table.start(rows.is_empty(), order);
-    for row in rows {
-        table.write(&mut out, &session_cells(row, display_offset), order);
+    for line in lines {
+        table.write(&mut out, &line, order);
     }
     let starts = if order.is_some() {
         (0..rows.len()).collect()

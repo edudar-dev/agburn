@@ -378,6 +378,8 @@ fn render_pretty_handles_empty_pct_and_r14_sanitization() {
 
 #[test]
 fn render_pretty_aligns_column_headers_with_rows() {
+    const LARGE_COST: f64 = 123.45;
+    const EXTREME_COST: f64 = 1e308;
     let row = build_titled_row(
         Agent::Claude,
         "abcdef123456",
@@ -387,13 +389,18 @@ fn render_pretty_aligns_column_headers_with_rows() {
         (Some("2026-11-30T10:00:00Z"), Some("2026-11-30T11:05:00Z")),
     );
     let utc = FixedOffset::east_opt(0).unwrap();
-    for show_pct in [false, true] {
-        let pretty = render_pretty(std::slice::from_ref(&row), show_pct, Some(utc));
-        let lines: Vec<&str> = pretty.lines().collect();
-        assert_eq!(lines.len(), 3);
-        let header_pipes: Vec<usize> = lines[0].match_indices('|').map(|(i, _)| i).collect();
-        let row_pipes: Vec<usize> = lines[2].match_indices('|').map(|(i, _)| i).collect();
-        assert_eq!(header_pipes, row_pipes, "show_pct={show_pct}");
+    for cost in [LARGE_COST, EXTREME_COST] {
+        let wide = build_row(Agent::Codex, "wide", cost, 0, None, None);
+        for show_pct in [false, true] {
+            let pretty = render_pretty(&[row.clone(), wide.clone()], show_pct, Some(utc));
+            let lines: Vec<&str> = pretty.lines().collect();
+            assert_eq!(lines.len(), 4);
+            let header_pipes: Vec<usize> = lines[0].match_indices('|').map(|(i, _)| i).collect();
+            for line in &lines[2..] {
+                let row_pipes: Vec<usize> = line.match_indices('|').map(|(i, _)| i).collect();
+                assert_eq!(header_pipes, row_pipes, "show_pct={show_pct}, {line}");
+            }
+        }
     }
 }
 
