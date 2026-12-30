@@ -219,6 +219,11 @@ fn cancel_after_start(script: &str) {
             {
                 break pid;
             }
+            // Without this, a helper that never starts surfaces only as the deadline.
+            if worker.is_finished() {
+                let outcome = worker.join().unwrap();
+                panic!("pricing worker finished before writing its PID: {outcome:?}");
+            }
             assert!(std::time::Instant::now() < deadline);
             std::thread::yield_now();
         };
