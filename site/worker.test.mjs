@@ -1,7 +1,9 @@
 // Installer routes with a stubbed `fetch`; no network.
 import assert from "node:assert/strict";
+import { readdirSync, readFileSync } from "node:fs";
 import { beforeEach, mock, test } from "node:test";
 
+import { ICON } from "./icon.js";
 import worker from "./worker.js";
 
 const REPO_URL = "https://github.com/edudar-dev/agburn";
@@ -46,7 +48,7 @@ test("both home routes show the watch preview before the published installers", 
     const response = await worker.fetch(new Request("https://agburn.edudar.dev" + path));
     assert.equal(response.status, 200);
     const page = await response.text();
-    assert.doesNotMatch(page, /<script|<link|<img|url\(|OpenCode|Gemini CLI/i);
+    assert.doesNotMatch(page, /<script|<link[^>]*href="(?!data:)|<img|url\(|OpenCode|Gemini CLI/i);
     const preview = page.split("curl -fsSL")[0];
     assert.doesNotMatch(preview, /Unreleased/);
     assert.match(preview, /agburn --watch/);
@@ -60,6 +62,22 @@ test("both home routes show the watch preview before the published installers", 
     assert.match(preview, /70\.0%/);
   }
   assert.equal(fetch.mock.callCount(), 0);
+});
+
+const ICONS = new URL("../assets/icons/", import.meta.url);
+const shapes = (svg) => Array.from(svg.matchAll(/<(?:rect|polygon)[^>]*>/g), ([shape]) => shape);
+
+test("the inlined icon has the shapes of the icon file", () => {
+  assert.deepEqual(shapes(ICON), shapes(readFileSync(new URL("agburn.svg", ICONS), "utf8")));
+});
+
+test("every icon file is a standalone SVG in the brand's colors", () => {
+  const brand = ["#341912", "#E09582", "#F3E9E6"];
+  for (const file of readdirSync(ICONS)) {
+    const svg = readFileSync(new URL(file, ICONS), "utf8");
+    assert.match(svg, /^<svg xmlns="http:\/\/www\.w3\.org\/2000\/svg"/, file);
+    for (const [color] of svg.matchAll(/#[0-9A-Fa-f]{6}/g)) assert.ok(brand.includes(color), file + " " + color);
+  }
 });
 
 for (const file of ["install.sh", "install.ps1"]) {

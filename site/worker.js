@@ -1,3 +1,5 @@
+import { FAVICON, ICON } from "./icon.js";
+
 const RELEASES = "https://github.com/edudar-dev/agburn/releases";
 const CACHE_SECONDS = 300;
 const CACHED = { "cache-control": `public, max-age=${CACHE_SECONDS}` };
@@ -69,6 +71,7 @@ const HTML = `<!doctype html>
   <meta name="viewport" content="width=device-width, initial-scale=1" />
   <title>agburn — Per-session cost &amp; token usage for AI coding agents</title>
   <meta name="description" content="CLI that joins ccusage cost and token data with session titles and activity times across Claude Code, Codex CLI, and Antigravity." />
+  <link rel="icon" href="${FAVICON}">
   <style>
     :root {
       color-scheme: dark;
@@ -128,6 +131,7 @@ const HTML = `<!doctype html>
     body { margin: 0; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; background: var(--bg); color: var(--text); line-height: 1.6; }
     main { max-width: 880px; margin: 0 auto; padding: 36px 24px 80px; }
     header { margin-bottom: 36px; }
+    .icon { width: 48px; height: 48px; }
     h1 { font-size: 40px; line-height: 1.15; margin: 0 0 12px; letter-spacing: -0.02em; }
     .lead { font-size: 18px; color: var(--muted); margin: 0; }
     .links { display: flex; gap: 12px; flex-wrap: wrap; margin-top: 22px; }
@@ -153,6 +157,7 @@ const HTML = `<!doctype html>
 <body>
   <main>
     <header>
+      ${ICON}
       <h1>agburn</h1>
       <p class="lead">Per-session cost and token usage across your local AI coding agents.</p>
       <div class="links">
