@@ -3,6 +3,7 @@ import assert from "node:assert/strict";
 import { readdirSync, readFileSync } from "node:fs";
 import { beforeEach, mock, test } from "node:test";
 
+import { edition } from "./edition.js";
 import { ICON } from "./icon.js";
 import { childCost, SESSIONS, totalCost } from "./sample.js";
 import worker from "./worker.js";
@@ -69,6 +70,20 @@ test("the watch preview offers every view, session and subagent before the insta
     for (const child of children) assert.ok(preview.includes(child.title), child.title);
   }
   assert.match(preview, /agburn --watch/);
+});
+
+test("the layout numbers its index and gives each row its sections", () => {
+  const page = edition({
+    name: "sample", hue: 35, icon: "<svg></svg>", favicon: "data:,", tagline: "a tagline", description: "", banner: "",
+    links: "", index: [["first", "First"], ["second", "Second"]],
+    rows: [{ content: '<section id="first"></section>' }, { id: "second", content: "<section></section>" }], footer: "",
+  });
+
+  assert.match(page, /<title>sample: a tagline<\/title>/);
+  assert.match(page, /href="#first"><b>01<\/b> First</);
+  assert.match(page, /href="#second"><b>02<\/b> Second</);
+  assert.match(page, /<div class="row">\s*<section id="first">/);
+  assert.match(page, /<div class="row" id="second">/);
 });
 
 test("every label on the page names a control, and no id repeats", async () => {
