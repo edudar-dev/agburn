@@ -5,8 +5,9 @@ use agburn::pricing::{
     process::{run_cancellable, run_sessions},
 };
 use std::fs;
+use std::io::Write;
 use std::os::unix::fs::PermissionsExt;
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 use std::process::{Command, Stdio};
 use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
 use std::time::Duration;
@@ -29,7 +30,7 @@ impl Helper {
         ));
         fs::create_dir(&directory).unwrap();
         let helper = Self(directory);
-        fs::write(helper.path(), format!("#!/bin/sh\n{body}\n")).unwrap();
+        write_from_child_process(&helper.path(), &format!("#!/bin/sh\n{body}\n"));
         fs::set_permissions(helper.path(), fs::Permissions::from_mode(0o700)).unwrap();
         helper
     }
@@ -53,6 +54,25 @@ impl Drop for Helper {
     fn drop(&mut self) {
         fs::remove_dir_all(&self.0).unwrap();
     }
+}
+
+/// Linux refuses to execute a file that any process holds open for writing. A test
+/// thread that spawns while this process has the script open passes the descriptor to
+/// its child until that child calls exec, so only a separate process may open it.
+fn write_from_child_process(path: &Path, content: &str) {
+    let mut writer = Command::new("/bin/sh")
+        .args(["-c", r#"cat > "$1""#, "sh"])
+        .arg(path)
+        .stdin(Stdio::piped())
+        .spawn()
+        .unwrap();
+    writer
+        .stdin
+        .take()
+        .unwrap()
+        .write_all(content.as_bytes())
+        .unwrap();
+    assert!(writer.wait().unwrap().success());
 }
 
 #[test]
