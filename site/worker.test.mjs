@@ -196,6 +196,19 @@ for (const file of ["install.sh", "install.ps1"]) {
   });
 }
 
+test("caches only GitHub's successes and redirects at the edge", async () => {
+  const options = [];
+  mock.method(globalThis, "fetch", async (url, init) => {
+    options.push(init.cf);
+    return init.redirect === "manual" ? redirectTo(TAGGED_URL + "install.sh")() : installer();
+  });
+
+  await worker.fetch(new Request("https://agburn.edudar.dev/install.sh"));
+
+  const edgeCache = { cacheEverything: true, cacheTtlByStatus: { "200-399": 300, "400-599": -1 } };
+  assert.deepEqual(options, [edgeCache, edgeCache]);
+});
+
 for (const [failure, lookup, reason] of [
   ["a request error", unreachable, /connection reset/],
   ["a response without a redirect", missing, /HTTP 404/],
