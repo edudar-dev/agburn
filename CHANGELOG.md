@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- CLI: always display three decimal places for costs in pretty and watch output.
 - CLI: preserve large finite costs that overflow during rounding in reports and watch.
 - CLI: fold Antigravity workers spawned through Telra or Tether into their caller's
   session when the spawn result identifies the worker's session.

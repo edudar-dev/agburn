@@ -46,22 +46,15 @@ pub fn fmt_tokens(n: u64) -> String {
     }
 }
 
-/// Display 2 or 3 decimal places, or scientific notation for extreme costs.
+/// Display USD with three decimal places, using scientific notation for extreme costs.
 pub fn fmt_usd(amount: f64) -> String {
-    let mut formatted = watch_usd(amount);
-    if !formatted.contains('e') && formatted.ends_with('0') {
-        formatted.pop();
-    }
-    formatted
-}
-
-/// Show three decimals in watch, keeping extreme costs compact enough for the terminal.
-pub fn watch_usd(amount: f64) -> String {
     if amount.is_finite() && amount.abs() >= COST_SCALING_LIMIT {
-        return format!("${amount:e}");
+        return format!("${amount:.PRETTY_COST_DECIMALS$e}");
     }
     format!("${:.PRETTY_COST_DECIMALS$}", round_cost(amount))
 }
+
+pub use fmt_usd as watch_usd;
 
 /// Format elapsed seconds using the compact pretty/JSON display units.
 pub fn fmt_duration(seconds: Option<u64>) -> String {

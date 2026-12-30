@@ -249,8 +249,8 @@ fn build_titled_row(
 #[test]
 fn watch_preserves_large_finite_costs() {
     const SESSION_COST: f64 = 1e308;
-    assert_eq!(watch_usd(SESSION_COST), "$1e308");
-    assert_eq!(fmt_usd(SESSION_COST), "$1e308");
+    assert_eq!(watch_usd(SESSION_COST), "$1.000e308");
+    assert_eq!(fmt_usd(SESSION_COST), "$1.000e308");
 }
 
 #[test]
@@ -267,11 +267,11 @@ fn fmt_tokens_and_fmt_usd_cover_boundaries() {
     assert_eq!(fmt_tokens(999_999), "1000.0k");
     assert_eq!(fmt_tokens(1_000_000), "1.00M");
     assert_eq!(fmt_tokens(1_250_000), "1.25M");
-    assert_eq!(fmt_usd(0.0), "$0.00");
-    assert_eq!(fmt_usd(-0.0), "$0.00");
+    assert_eq!(fmt_usd(0.0), "$0.000");
+    assert_eq!(fmt_usd(-0.0), "$0.000");
     assert_eq!(fmt_usd(0.0049999), "$0.005");
     assert_eq!(fmt_usd(0.005), "$0.005");
-    assert_eq!(fmt_usd(12.5), "$12.50");
+    assert_eq!(fmt_usd(12.5), "$12.500");
     assert_eq!(fmt_usd(1.234), "$1.234");
 }
 
@@ -365,7 +365,7 @@ fn render_pretty_handles_empty_pct_and_r14_sanitization() {
     assert_eq!(p_lines.len(), 3);
     assert_eq!(
         p_lines[2],
-        "claude      | abcdef12 | 11-30 10:00 | 11-30 11:05 |  1h05m |  $12.50 |  $12.50 |   $0.00 | 100.0% |    0 |    1.5k |      500 |   1.20M |    25% | Café RedLink Next  Tab🚀"
+        "claude      | abcdef12 | 11-30 10:00 | 11-30 11:05 |  1h05m | $12.500 | $12.500 |  $0.000 | 100.0% |    0 |    1.5k |      500 |   1.20M |    25% | Café RedLink Next  Tab🚀"
     );
 
     let jsonl = render_jsonl(std::slice::from_ref(&row), false, Some(utc)).unwrap();
@@ -478,9 +478,9 @@ fn watch_model_breakdown_preserves_known_costs_and_scales_bars() {
         let small = entry("small");
         let other = entry("(unattributed)");
         assert!(large < small && small < other);
-        assert!(lines[large].contains("≥$4.00"));
-        assert!(lines[small].contains("$2.00"));
-        assert!(lines[other].contains("$1.00"));
+        assert!(lines[large].contains("≥$4.000"));
+        assert!(lines[small].contains("$2.000"));
+        assert!(lines[other].contains("$1.000"));
         let filled = |index: usize| lines[index].matches('█').count();
         assert!(filled(other) > 0);
         let tracked = lines[large].matches('░').count();
@@ -505,7 +505,7 @@ fn watch_model_breakdown_preserves_known_costs_and_scales_bars() {
     assert!(
         lines
             .iter()
-            .any(|line| line.starts_with("free") && line.ends_with("$0.00"))
+            .any(|line| line.starts_with("free") && line.ends_with("$0.000"))
     );
 }
 
@@ -533,7 +533,7 @@ fn watch_model_breakdown_fits_narrow_unicode_and_zero_costs() {
                 .all(|line| line.width() <= 18 && !line.contains('█'))
         );
         assert_eq!(
-            lines.iter().filter(|line| line.contains("$0.00")).count(),
+            lines.iter().filter(|line| line.contains("$0.000")).count(),
             expected
         );
     }
@@ -557,7 +557,7 @@ fn pretty_by_model_inlines_single_entries_and_marks_missing_usage() {
     let lines: Vec<_> = out.lines().collect();
     assert_eq!(lines.len(), 5);
     let model = lines[0].find("MODEL").unwrap();
-    let total = lines[0].find("TOTAL").unwrap();
+    let total = lines[2].find("$").unwrap();
     assert!(lines[0].contains("DUR  MODEL"));
     assert!(!out.contains(['|', '\x1b']));
     assert_eq!(lines[2][model..total].trim(), "model-a");
@@ -591,9 +591,9 @@ fn pretty_by_model_aligns_cost_ordered_details_with_and_without_share() {
         assert_eq!(lines[2][model..].split("  ").next(), Some("2 models"));
         assert_eq!(lines[2][total_end..kids_end].contains('%'), show_pct);
         for (line, name, cost) in [
-            (lines[3], "long-model-name", "$4.00"),
-            (lines[4], "short", "$2.00"),
-            (lines[5], "(unattributed)", "$1.00"),
+            (lines[3], "long-model-name", "$4.000"),
+            (lines[4], "short", "$2.000"),
+            (lines[5], "(unattributed)", "$1.000"),
         ] {
             assert!(line[..model].trim().is_empty());
             assert!(line[model..].starts_with(&format!("  {name}")));
@@ -610,8 +610,8 @@ fn pretty_by_model_aligns_cost_ordered_details_with_and_without_share() {
             assert!(lines[3][..end].ends_with(value), "{column} {out}");
         }
         assert_eq!(
-            lines[3].find("$4.00").unwrap(),
-            model + "  long-model-name    ".len()
+            lines[3].find("$4.000").unwrap(),
+            model + "  long-model-name   ".len()
         );
     }
 }
@@ -637,7 +637,7 @@ fn pretty_by_model_aligns_unicode_names_by_terminal_width() {
     let total_end = header.find("TOTAL").unwrap() + "TOTAL".len();
     for line in out.lines().skip(2) {
         let (prefix, _) = line.split_once('$').unwrap();
-        assert_eq!(prefix.width() + "$1.00".len(), total_end, "{line}");
+        assert_eq!(prefix.width() + "$1.000".len(), total_end, "{line}");
     }
 }
 
@@ -647,7 +647,7 @@ fn pretty_by_model_shows_no_cost_for_an_unpriced_model() {
     let lines: Vec<_> = out.lines().collect();
     assert_eq!(lines.len(), 4);
     let total_end = lines[0].find("TOTAL").unwrap() + "TOTAL".len();
-    assert!(lines[2][..total_end].ends_with("$0.00"));
+    assert!(lines[2][..total_end].ends_with("$0.000"));
     let model = lines[0].find("MODEL").unwrap();
     assert!(lines[3][model..].starts_with("  model-a"));
     assert!(lines[3][..total_end].ends_with('-'));
