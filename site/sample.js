@@ -19,6 +19,14 @@ export const SESSIONS = [
     started: "09:19", hit: "97%", model: "claude-opus-5" },
 ];
 
+// The receipts add one Antigravity session, which the watch preview leaves out.
+export const RECEIPTS = [
+  { ...SESSIONS[0], label: "Codex CLI", files: "~/.codex/" },
+  { ...SESSIONS[2], label: "Claude Code", files: "~/.claude/projects/" },
+  { agent: "antigravity", label: "Antigravity", files: "~/.gemini/antigravity*/", title: "Draft release notes",
+    id: "a40c7de3", main: 2.5, duration: "26m", children: [{ title: "Collect changes", cost: 1 }] },
+];
+
 export const childCost = ({ children }) => children.reduce((sum, { cost }) => sum + cost, 0);
 export const totalCost = (session) => session.main + childCost(session);
 export const usd = (cost) => `$${cost.toFixed(3)}`;

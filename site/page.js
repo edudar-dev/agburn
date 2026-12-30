@@ -1,6 +1,7 @@
 // The landing page's own copy, laid out by the shared edition.
 import { edition } from "./edition.js";
-import { howItWorks, howStyles } from "./how.js";
+import { flameStyles } from "./flames.js";
+import { howItWorks, howStyles, wholeBill } from "./how.js";
 import { FAVICON, ICON } from "./icon.js";
 import { watch, watchStyles } from "./watch.js";
 
@@ -125,12 +126,12 @@ export const landingPage = (tag) =>
     tagline: "what every coding-agent session cost",
     description: "A CLI that shows the cost and tokens of every Claude Code, Codex and Antigravity session, with its subagents folded in.",
     banner: `<h2 class="headline">See what every session <em>burned.</em></h2>`,
-    styles: howStyles + watchStyles + STYLES,
+    styles: flameStyles + howStyles + watchStyles + STYLES,
     links: LINKS,
     index: [["how", "How it works"], ["watch", "Watch"], ["install", "Install"], ["quick-start", "Quick start"], ["platforms", "Platforms"]],
     version: tag ? `<a class="version" href="${REPOSITORY}/releases/tag/${tag}">${tag}</a>` : "",
     rows: [
-      { content: howItWorks },
+      { content: `${howItWorks}\n${wholeBill}` },
       { content: watch },
       { content: `${INSTALL}\n${QUICK_START}` },
       { id: "platforms", content: PLATFORMS },
