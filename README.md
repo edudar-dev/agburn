@@ -22,8 +22,9 @@ Supported agents: **Claude Code**, **Codex CLI**, **Antigravity** (IDE and CLI).
 
 `agburn` is a native Rust binary distributed with a sibling `ccusage` executable
 (`ccusage.exe` on Windows), so prebuilt installs require no Node.js, Bun, or Python
-runtime. Prebuilt releases target `macos-arm64`, `macos-x64`, `linux-x64`, `linux-arm64`,
-and `windows-x64`.
+runtime. Only the npm package's launcher needs Node.js 18 or newer. Prebuilt releases target
+`macos-arm64` and `macos-x64` (macOS 14 or later), `linux-x64` and `linux-arm64` (glibc 2.39
+or later), and `windows-x64`.
 
 **npm / Bun:**
 
@@ -317,8 +318,13 @@ actual binary compatibility against the rendered formula's requirements.
 One zero-dependency Cloudflare Worker, `agburn-site`, serves `https://agburn.edudar.dev` from
 the modules in `site/`; `site/worker.js` is its entry point.
 
-- `/` and `/index.html` serve the landing page. It runs no client script and loads nothing
-  from other hosts.
+- `/` and `/index.html` serve the landing page. `page.js` holds its copy, `edition.js` the
+  newspaper layout shared with the other edudar.dev tools, `watch.js` the watch preview and
+  `sample.js` the synthetic report it shows. Pickers are radio buttons and CSS: the page runs
+  no client script and loads nothing from other hosts.
+- Colors are the shared edudar.dev `oklch` tokens at agburn's hue, 35, and follow the
+  system's light or dark theme. `assets/icons/` holds the icon variants; the page inlines
+  `agburn.svg`.
 - `/install.sh` and `/install.ps1` serve the latest release's installers, cached for five
   minutes. The tag comes from GitHub's redirect for a latest download and is named in
   `x-agburn-release`. If GitHub names no tag, the Worker follows that redirect instead of

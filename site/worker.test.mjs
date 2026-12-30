@@ -42,8 +42,8 @@ function loggedText() {
   return logged.mock.calls.map((call) => call.arguments.join(" ")).join("\n");
 }
 
-async function homePage(path = "/") {
-  mock.method(globalThis, "fetch", unreachable);
+async function homePage(path = "/", lookup = unreachable) {
+  mock.method(globalThis, "fetch", async () => lookup());
   const response = await worker.fetch(new Request("https://agburn.edudar.dev" + path));
   assert.equal(response.status, 200);
   return response.text();
@@ -69,7 +69,33 @@ test("the watch preview offers every view, session and subagent before the insta
     assert.ok(preview.includes(title), title);
     for (const child of children) assert.ok(preview.includes(child.title), child.title);
   }
-  assert.match(preview, /agburn --watch/);
+});
+
+test("the page links to the latest release, or leaves out the version when GitHub names no tag", async () => {
+  const version = /<a class="version" href="([^"]+)">([^<]+)</;
+  const [, href, tag] = (await homePage("/", redirectTo(TAGGED_URL + "install.sh"))).match(version);
+
+  assert.deepEqual([href, tag], [REPO_URL + "/releases/tag/v9.9.9", "v9.9.9"]);
+  assert.doesNotMatch(await homePage(), version);
+});
+
+test("the install picker offers every channel", async () => {
+  const page = await homePage();
+
+  for (const command of [
+    "curl -fsSL https://agburn.edudar.dev/install.sh | sh", "irm https://agburn.edudar.dev/install.ps1 | iex",
+    "brew install edudar-dev/agburn/agburn", "npm install -g @edudar.dev/agburn", "bun add -g @edudar.dev/agburn",
+    "uv tool install agburn", "pip install agburn", "shasum -a 256 --ignore-missing -c SHA256SUMS.txt",
+  ]) assert.ok(page.includes(`<pre><code>${command}</code></pre>`), command);
+});
+
+test("the page links to README sections that exist", async () => {
+  const readme = readFileSync(new URL("../README.md", import.meta.url), "utf8");
+  const anchors = Array.from(readme.matchAll(/^#+ (.+)$/gm), ([, heading]) =>
+    heading.toLowerCase().replace(/[^\w\s-]/g, "").replaceAll(" ", "-"));
+
+  assert.match(await homePage(), /#data-sources--privacy"/);
+  assert.ok(anchors.includes("data-sources--privacy"));
 });
 
 test("the layout numbers its index and gives each row its sections", () => {
@@ -84,6 +110,14 @@ test("the layout numbers its index and gives each row its sections", () => {
   assert.match(page, /href="#second"><b>02<\/b> Second</);
   assert.match(page, /<div class="row">\s*<section id="first">/);
   assert.match(page, /<div class="row" id="second">/);
+});
+
+test("every index entry on the page leads to a section", async () => {
+  const page = await homePage();
+  const entries = Array.from(page.matchAll(/<a href="#([^"]+)"><b>/g), ([, id]) => id);
+
+  assert.deepEqual(entries, ["how", "watch", "install", "quick-start", "platforms"]);
+  for (const id of entries) assert.match(page, new RegExp(` id="${id}"`));
 });
 
 test("every label on the page names a control, and no id repeats", async () => {

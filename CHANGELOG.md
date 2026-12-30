@@ -5,6 +5,7 @@
 - Website: find the latest installers without GitHub's rate-limited API, and stop caching
   errors.
 - Website: show the current watch views, with sessions and subagents to pick from.
+- Website: use the edudar.dev tools' shared layout, with an install picker and quick start.
 
 ## 0.6.0 — 2026-12-30
 
