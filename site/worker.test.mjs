@@ -1,7 +1,10 @@
 // Installer routes with a stubbed `fetch`; no network.
 import assert from "node:assert/strict";
+import { readdirSync, readFileSync } from "node:fs";
 import { beforeEach, mock, test } from "node:test";
 
+import { ICON } from "./icon.js";
+import { childCost, SESSIONS, totalCost } from "./sample.js";
 import worker from "./worker.js";
 
 const REPO_URL = "https://github.com/edudar-dev/agburn";
@@ -38,28 +41,67 @@ function loggedText() {
   return logged.mock.calls.map((call) => call.arguments.join(" ")).join("\n");
 }
 
-test("both home routes show the watch preview before the published installers", async () => {
-  const fetch = mock.method(globalThis, "fetch", () => {
-    throw new Error("unexpected network request");
-  });
-  for (const path of ["/", "/index.html"]) {
-    const response = await worker.fetch(new Request("https://agburn.edudar.dev" + path));
-    assert.equal(response.status, 200);
-    const page = await response.text();
-    assert.doesNotMatch(page, /<script|<link|<img|url\(|OpenCode|Gemini CLI/i);
-    const preview = page.split("curl -fsSL")[0];
-    assert.doesNotMatch(preview, /Unreleased/);
-    assert.match(preview, /agburn --watch/);
-    for (const view of ["Explorer", "Dashboard", "Table"]) {
-      assert.match(preview, new RegExp('type="radio" name="view" value="' + view + '"'));
-    }
-    assert.match(preview, /Refactor billing export/);
-    assert.match(preview, /gpt-5\.4-mini/);
-    assert.match(preview, /Audit rounding/);
-    assert.match(preview, /Check fixtures/);
-    assert.match(preview, /70\.0%/);
+async function homePage(path = "/") {
+  mock.method(globalThis, "fetch", unreachable);
+  const response = await worker.fetch(new Request("https://agburn.edudar.dev" + path));
+  assert.equal(response.status, 200);
+  return response.text();
+}
+
+test("both home routes serve the same page", async () => {
+  assert.equal(await homePage("/index.html"), await homePage("/"));
+});
+
+test("the page runs no script and loads nothing from other hosts", async () => {
+  const page = await homePage();
+
+  assert.doesNotMatch(page, /<script|<img|<iframe|@import|\son\w+=/i);
+  assert.doesNotMatch(page, /(?:src|<link[^>]*href)="(?!data:)/);
+  assert.doesNotMatch(page, /url\((?!#)/);
+});
+
+test("the watch preview offers every view, session and subagent before the installers", async () => {
+  const [preview] = (await homePage()).split("curl -fsSL");
+
+  for (const view of ["explorer", "dashboard", "table"]) assert.match(preview, new RegExp(`for="view-${view}"`));
+  for (const { title, children } of SESSIONS) {
+    assert.ok(preview.includes(title), title);
+    for (const child of children) assert.ok(preview.includes(child.title), child.title);
   }
-  assert.equal(fetch.mock.callCount(), 0);
+  assert.match(preview, /agburn --watch/);
+});
+
+test("every label on the page names a control, and no id repeats", async () => {
+  const page = await homePage();
+  const ids = Array.from(page.matchAll(/\sid="([^"]+)"/g), ([, id]) => id);
+
+  assert.equal(new Set(ids).size, ids.length);
+  for (const [, target] of page.matchAll(/<label[^>]*for="([^"]+)"/g)) assert.ok(ids.includes(target), target);
+});
+
+test("the sample's breakdowns add up to its totals", () => {
+  assert.equal(SESSIONS.reduce((sum, session) => sum + totalCost(session), 0), 20);
+  for (const session of SESSIONS.filter(({ models }) => models)) {
+    assert.equal(session.models.reduce((sum, [, cost]) => sum + cost, 0), totalCost(session));
+    assert.equal(session.children.reduce((sum, { share }) => sum + Number.parseFloat(share), 0), 100);
+    assert.equal(childCost(session), 4);
+  }
+});
+
+const ICONS = new URL("../assets/icons/", import.meta.url);
+const shapes = (svg) => Array.from(svg.matchAll(/<(?:rect|polygon)[^>]*>/g), ([shape]) => shape);
+
+test("the inlined icon has the shapes of the icon file", () => {
+  assert.deepEqual(shapes(ICON), shapes(readFileSync(new URL("agburn.svg", ICONS), "utf8")));
+});
+
+test("every icon file is a standalone SVG in the brand's colors", () => {
+  const brand = ["#341912", "#E09582", "#F3E9E6"];
+  for (const file of readdirSync(ICONS)) {
+    const svg = readFileSync(new URL(file, ICONS), "utf8");
+    assert.match(svg, /^<svg xmlns="http:\/\/www\.w3\.org\/2000\/svg"/, file);
+    for (const [color] of svg.matchAll(/#[0-9A-Fa-f]{6}/g)) assert.ok(brand.includes(color), file + " " + color);
+  }
 });
 
 for (const file of ["install.sh", "install.ps1"]) {

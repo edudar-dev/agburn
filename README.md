@@ -1,3 +1,5 @@
+<img src="https://raw.githubusercontent.com/edudar-dev/agburn/main/assets/icons/agburn.svg" alt="" width="64" height="64">
+
 # agburn
 
 See which coding sessions cost the most and what their subagents spent.

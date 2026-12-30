@@ -4,6 +4,7 @@
 
 - Website: find the latest installers without GitHub's rate-limited API, and stop caching
   errors.
+- Website: show the current watch views, with sessions and subagents to pick from.
 
 ## 0.6.0 — 2026-12-30
 
