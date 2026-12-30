@@ -5,7 +5,9 @@ use agburn::pricing::process::{PricingError, run_cancellable, run_sessions};
 use agburn::pricing::session::{
     PricedSession, normalize_focused_sessions, normalize_unified_sessions,
 };
-use agburn::providers::{HostDirs, collect_antigravity, collect_claude, collect_codex};
+use agburn::providers::{
+    HostDirs, Scan, antigravity::scan_antigravity, claude::scan_claude, codex::scan_codex,
+};
 use agburn::render::{
     OutputFormat, render_csv, render_csv_by_model, render_json, render_json_by_model, render_jsonl,
     render_jsonl_by_model, render_pretty, render_pretty_by_model,
@@ -297,7 +299,7 @@ struct Collected {
 fn collect_sessions(
     opts: &CliOptions,
     now: DateTime<Local>,
-    cancelled: Option<&AtomicBool>,
+    cancelled: Option<&std::sync::Arc<AtomicBool>>,
 ) -> Result<Collected, PricingError> {
     let cutoff = cutoff_at(&opts.window, now);
     let limit = effective_limit(opts.limit, &opts.window);
@@ -321,17 +323,21 @@ fn collect_sessions(
         None => normalize_unified_sessions(&raw)?,
     };
     sessions.retain(|session| selected_agent.is_none_or(|agent| session.key.agent == agent));
+    let scan = Scan(cancelled);
     let mut meta = Metadata::default();
     let mut warnings = Vec::new();
     if matches!(opts.agent, AgentFilter::All | AgentFilter::Claude) {
-        warnings.extend(collect_claude(&home, cutoff, &mut meta));
+        warnings.extend(scan_claude(&home, cutoff, &mut meta, scan));
     }
     if matches!(opts.agent, AgentFilter::All | AgentFilter::Codex) {
-        warnings.extend(collect_codex(&home, cutoff, &mut meta));
+        warnings.extend(scan_codex(&home, cutoff, &mut meta, scan));
     }
     if matches!(opts.agent, AgentFilter::All | AgentFilter::Antigravity) {
         let hosts = resolve_host_dirs();
-        warnings.extend(collect_antigravity(&home, &hosts, cutoff, &mut meta));
+        warnings.extend(scan_antigravity(&home, &hosts, cutoff, &mut meta, scan));
+    }
+    if scan.cancelled() {
+        return Err(PricingError::Report("metadata collection cancelled".into()));
     }
     Ok(Collected {
         sessions,

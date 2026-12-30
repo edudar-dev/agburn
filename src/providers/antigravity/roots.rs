@@ -2,7 +2,7 @@ use std::collections::HashSet;
 use std::fs;
 use std::path::{Path, PathBuf};
 
-use super::read_dir_sorted;
+use super::{Scan, read_dir_sorted};
 
 const T3CODE_PROFILE_SETS: [&str; 2] = ["userdata", "dev"];
 const TILDE_PREFIXES: &[&str] = &["~/"];
@@ -26,6 +26,7 @@ pub(super) fn data_roots(
     home: &Path,
     hosts: &HostDirs,
     warnings: &mut Vec<String>,
+    scan: Scan,
 ) -> Vec<PathBuf> {
     let config_home = hosts
         .xdg_config_home
@@ -36,7 +37,7 @@ pub(super) fn data_roots(
         .clone()
         .unwrap_or_else(|| home.join("AppData/Roaming"));
 
-    let mut roots = subdirs(&home.join(".gemini"), warnings);
+    let mut roots = subdirs(&home.join(".gemini"), warnings, scan);
     roots.retain(|dir| {
         dir.file_name()
             .and_then(|name| name.to_str())
@@ -56,10 +57,10 @@ pub(super) fn data_roots(
             app_data.join("orca"),
         ]);
     for orca in orca_dirs {
-        roots.extend(subdirs(&orca.join("agy-sessions"), warnings));
+        roots.extend(subdirs(&orca.join("agy-sessions"), warnings, scan));
     }
     // Orca on Windows uses this when its data folder is on another drive.
-    roots.extend(subdirs(&home.join(".gemini/sessions"), warnings));
+    roots.extend(subdirs(&home.join(".gemini/sessions"), warnings, scan));
 
     let t3code_homes = hosts
         .t3code_home
@@ -71,7 +72,7 @@ pub(super) fn data_roots(
         for profile_set in T3CODE_PROFILE_SETS {
             let profiles = t3code.join(profile_set).join("providers/antigravity");
             roots.extend(
-                subdirs(&profiles, warnings)
+                subdirs(&profiles, warnings, scan)
                     .into_iter()
                     .map(|profile| profile.join("antigravity-acp")),
             );
@@ -81,17 +82,19 @@ pub(super) fn data_roots(
     let mut seen = HashSet::new();
     roots.retain(|root| {
         // A path that cannot be canonicalized is still read, under its own name.
-        root.is_dir() && seen.insert(fs::canonicalize(root).unwrap_or_else(|_| root.clone()))
+        !scan.cancelled()
+            && root.is_dir()
+            && seen.insert(fs::canonicalize(root).unwrap_or_else(|_| root.clone()))
     });
     roots
 }
 
-fn subdirs(dir: &Path, warnings: &mut Vec<String>) -> Vec<PathBuf> {
+fn subdirs(dir: &Path, warnings: &mut Vec<String>, scan: Scan) -> Vec<PathBuf> {
     if !dir.is_dir() {
         return Vec::new();
     }
-    let mut paths = read_dir_sorted(dir, warnings);
-    paths.retain(|path| path.is_dir());
+    let mut paths = read_dir_sorted(dir, warnings, scan);
+    paths.retain(|path| !scan.cancelled() && path.is_dir());
     paths
 }
 

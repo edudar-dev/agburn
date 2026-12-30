@@ -1339,6 +1339,58 @@ fn animated_status_keeps_the_header_style_in_both_themes() {
 }
 
 #[test]
+fn quit_during_metadata_restores_terminal() {
+    for key in [b"q", b"\x03"] {
+        let home = TempDir::new("metadata");
+        let index = home.0.join(".codex/session_index.jsonl");
+        fs::create_dir_all(index.parent().unwrap()).unwrap();
+        assert!(
+            std::process::Command::new("mkfifo")
+                .arg(&index)
+                .status()
+                .unwrap()
+                .success()
+        );
+        let mut watch = Watch::terminal_for((home, "codex"), "echo '[]'", &[], "1", "0;15");
+        // The first write proves pricing finished and the index reader opened.
+        // Keep a single line unfinished until the reader closes the pipe.
+        let until = deadline();
+        let mut writer = loop {
+            let flags = rustix::fs::OFlags::WRONLY | rustix::fs::OFlags::NONBLOCK;
+            match rustix::fs::open(&index, flags, rustix::fs::Mode::empty()) {
+                Ok(fd) => break File::from(fd),
+                Err(rustix::io::Errno::NXIO) => {
+                    assert!(
+                        watch.child.try_wait().unwrap().is_none(),
+                        "watch exited before reading index"
+                    );
+                    assert!(
+                        std::time::Instant::now() < until,
+                        "waiting for index reader"
+                    );
+                    std::thread::yield_now();
+                }
+                Err(err) => panic!("opening index: {err}"),
+            }
+        };
+        const INDEX_CHUNK: usize = 8192;
+        let chunk = [b' '; INDEX_CHUNK];
+        writer.write_all(b" ").unwrap();
+        rustix::fs::fcntl_setfl(&writer, rustix::fs::OFlags::empty()).unwrap();
+        let feed = std::thread::spawn(move || {
+            loop {
+                if let Err(error) = writer.write_all(&chunk) {
+                    assert_eq!(error.kind(), std::io::ErrorKind::BrokenPipe);
+                    return;
+                }
+            }
+        });
+        watch.quit(key);
+        feed.join().unwrap();
+    }
+}
+
+#[test]
 fn refresh_during_collection_is_ignored_and_quit_reaps_child() {
     let script = r#"echo $$ >> "$HOME/pid"
 while [ -e "$HOME/pid" ]; do :; done"#;
