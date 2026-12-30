@@ -161,10 +161,10 @@ lines show SHARE.
 
 ```text
 AGENT        ID        STARTED      UPDATED         DUR  MODEL        TOTAL
-claude       3f9c2a1b  11-30 09:12  11-30 11:40   2h28m  2 models     $4.00
-                                                           model-a    $3.00
-                                                           model-b    $1.00
-codex        8d71e0c4  11-29 16:03  11-29 16:41     38m  model-c      $2.87
+claude       3f9c2a1b  11-30 09:12  11-30 11:40   2h28m  2 models     $4.000
+                                                           model-a    $3.000
+                                                           model-b    $1.000
+codex        8d71e0c4  11-29 16:03  11-29 16:41     38m  model-c      $2.870
 ```
 
 `(unattributed)` covers usage ccusage did not assign to a model. It appears inline
@@ -176,8 +176,10 @@ session (`model`, `cost`, token counts, `cache_pct`; `cost` is `null` without a 
 CSV writes one line per session and model with a `model` column after `id`; cost and tokens
 are that model's, and `main_cost`, `child_cost` and `share_pct` are empty.
 
-Pretty costs show up to three decimal places, with at least two: `$0.005` or `$12.50`.
+Pretty and watch costs show three decimal places, including trailing zeros (`$12.500`).
 Costs are rounded to six decimals first; JSON, JSONL and CSV keep that precision.
+For costs too large to scale safely for rounding, pretty and watch use scientific
+notation (e.g. `$1.000e308`) and machine-readable reports preserve the original value.
 
 Time windows select trees by latest activity; costs and tokens cover the whole tree's
 lifetime. Stale Claude/Codex files in active trees are read to preserve titles and spans.

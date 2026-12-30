@@ -17,6 +17,8 @@ const SECONDS_PER_HOUR: u64 = 3600;
 const SECONDS_PER_DAY: u64 = 86400;
 const SHORT_ID_CHARS: usize = 8;
 const COST_ROUND_FACTOR: f64 = 1_000_000.0;
+// At this magnitude every representable cost is already a whole dollar.
+const COST_SCALING_LIMIT: f64 = f64::MAX / COST_ROUND_FACTOR;
 
 const TOKENS_PER_THOUSAND: u64 = 1_000;
 const TOKENS_PER_MILLION: u64 = 1_000_000;
@@ -44,18 +46,15 @@ pub fn fmt_tokens(n: u64) -> String {
     }
 }
 
-/// Format a USD cost rounded to 6 decimals, displaying 2 or 3 decimal places.
+/// Display USD with three decimal places, using scientific notation for extreme costs.
 pub fn fmt_usd(amount: f64) -> String {
-    let formatted = watch_usd(amount);
-    formatted
-        .strip_suffix('0')
-        .map_or(formatted.clone(), ToString::to_string)
-}
-
-/// Show three decimals in watch, after applying the report's six-decimal rounding.
-pub fn watch_usd(amount: f64) -> String {
+    if amount.is_finite() && amount.abs() >= COST_SCALING_LIMIT {
+        return format!("${amount:.PRETTY_COST_DECIMALS$e}");
+    }
     format!("${:.PRETTY_COST_DECIMALS$}", round_cost(amount))
 }
+
+pub use fmt_usd as watch_usd;
 
 /// Format elapsed seconds using the compact pretty/JSON display units.
 pub fn fmt_duration(seconds: Option<u64>) -> String {
@@ -484,15 +483,17 @@ fn format_sessions(
     mut table: PrettyTable,
 ) -> WatchList {
     table.widths[MODEL_COLUMN] = 0;
-    if order.is_some() {
-        for row in rows {
-            table.fit(&session_cells(row, display_offset));
-        }
+    let lines: Vec<_> = rows
+        .iter()
+        .map(|row| session_cells(row, display_offset))
+        .collect();
+    for line in &lines {
+        table.fit(line);
     }
     table.fit_terminal();
     let mut out = table.start(rows.is_empty(), order);
-    for row in rows {
-        table.write(&mut out, &session_cells(row, display_offset), order);
+    for line in lines {
+        table.write(&mut out, &line, order);
     }
     let starts = if order.is_some() {
         (0..rows.len()).collect()
@@ -767,6 +768,9 @@ pub fn agent_name(agent: Agent) -> &'static str {
 }
 
 fn round_cost(value: f64) -> f64 {
+    if value.abs() >= COST_SCALING_LIMIT {
+        return value;
+    }
     let rounded = (value * COST_ROUND_FACTOR).round() / COST_ROUND_FACTOR;
     if rounded == 0.0 { 0.0 } else { rounded }
 }

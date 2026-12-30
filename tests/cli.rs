@@ -768,7 +768,7 @@ printf '[{"agent":"codex","period":"kept","totalCost":2,"modelBreakdowns":[{"mod
     assert_eq!(out.status.code(), Some(0), "{out:?}");
     let stdout = String::from_utf8(out.stdout).unwrap();
     assert!(
-        stdout.contains("model-a") && stdout.contains("$2.00"),
+        stdout.contains("model-a") && stdout.contains("$2.000"),
         "{stdout}"
     );
     assert!(!stdout.contains("other"), "{stdout}");

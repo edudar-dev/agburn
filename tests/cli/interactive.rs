@@ -207,29 +207,29 @@ else
 fi"#;
     let mut watch = Watch::start(script, &["--by-model"]);
     watch.until("Cache hit");
-    watch.select(b"s", "$5.00");
-    watch.select(b"\x1b[C", "$3.00");
+    watch.select(b"s", "$5.000");
+    watch.select(b"\x1b[C", "$3.000");
     watch.key(b"r");
     watch.until("Refreshing");
     watch.key(b"2");
     // The pending child frame can also contain two untitled rows.
-    let dashboard = watch.until("$1.00");
+    let dashboard = watch.until("$1.000");
     assert!(dashboard.contains("Refreshing") && dashboard.contains("2 sessions"));
-    assert!(dashboard.contains("$6.00") && dashboard.contains("TOTAL ↓"));
+    assert!(dashboard.contains("$6.000") && dashboard.contains("TOTAL ↓"));
     assert!(
         dashboard
             .lines()
-            .any(|line| line.starts_with("> ") && line.contains("$5.00"))
+            .any(|line| line.starts_with("> ") && line.contains("$5.000"))
     );
     fs::remove_file(watch.home.0.join("pending")).unwrap();
     watch.until(": failed");
     watch.key(b"3");
     let failed = watch.until("old-model");
-    assert!(failed.contains("Error:") && failed.contains("$5.00"));
+    assert!(failed.contains("Error:") && failed.contains("$5.000"));
     watch.key(b"2");
     watch.until_count("(untitled)", 2);
     watch.key(b"r");
-    let mut refreshed = watch.until("$13.00");
+    let mut refreshed = watch.until("$13.000");
     // Drain this frame before switching views, even when the PTY splits the write.
     if !refreshed
         .rsplit("\x1b[2J")
@@ -246,24 +246,24 @@ fi"#;
     assert!(
         table.contains("new-model") && table.contains("↓ TOTAL") && !table.contains("old-model")
     );
-    assert!(table.find("$8.00").unwrap() < table.find("> codex").unwrap());
+    assert!(table.find("$8.000").unwrap() < table.find("> codex").unwrap());
     assert!(
         table
             .lines()
-            .any(|line| line.starts_with("> ") && line.contains("$5.00"))
+            .any(|line| line.starts_with("> ") && line.contains("$5.000"))
     );
     watch.key(b"1");
     let explorer = watch.until("q Quit");
     assert!(
         explorer
             .lines()
-            .any(|line| line.starts_with("> ") && line.contains("$5.00"))
+            .any(|line| line.starts_with("> ") && line.contains("$5.000"))
     );
     watch.key(b"\x1b[C");
     // The model name follows Cache hit and can arrive in a separate PTY read.
     let child = watch.until("q Quit");
     assert!(
-        child.contains("new-model") && child.contains("CHILD $3.00"),
+        child.contains("new-model") && child.contains("CHILD $3.000"),
         "{child}"
     );
     assert_eq!(
@@ -287,15 +287,15 @@ echo '[{"agent":"codex","period":"a","totalCost":1,"lastActivity":"2025-01-04T00
     watch.key(b"3");
     let table = watch.until("q Quit");
     for frame in [explorer, table] {
-        for cost in ["$1.00", "$2.00", "$3.00", "$4.00"] {
+        for cost in ["$1.000", "$2.000", "$3.000", "$4.000"] {
             assert!(frame.contains(cost), "{frame}");
         }
-        assert!(!frame.contains("$50.00"));
+        assert!(!frame.contains("$50.000"));
     }
     watch.key(b"2");
     let dashboard = watch.until("q Quit");
     assert!(
-        dashboard.contains("4 sessions") && dashboard.contains("$10.00"),
+        dashboard.contains("4 sessions") && dashboard.contains("$10.000"),
         "{dashboard}"
     );
     assert!(dashboard.contains("[2 Dashboard]") && dashboard.contains("Enter Details"));
@@ -320,12 +320,12 @@ echo '[{"agent":"codex","period":"a","totalCost":1,"lastActivity":"2025-01-04T00
     watch.key(b"s");
     let failed = watch.until("q Quit");
     let failed = failed.rsplit("\x1b[2J").next().unwrap();
-    assert!(failed.contains("Error:") && failed.contains("$10.00"));
+    assert!(failed.contains("Error:") && failed.contains("$10.000"));
     assert!(
         failed.contains("TOTAL ↓")
             && failed
                 .lines()
-                .any(|line| line.starts_with("> codex") && line.contains("$1.00"))
+                .any(|line| line.starts_with("> codex") && line.contains("$1.000"))
     );
     watch.quit(b"q");
 }
@@ -339,12 +339,12 @@ fn dashboard_keeps_selection_and_summary_on_small_pages_and_detail_return() {
     watch.resize(60, 5);
     watch.key(b"\x1b[B");
     let mut frame = watch.until("2 of 5");
-    if !frame.contains("$2.00") {
-        frame.push_str(&watch.until("$2.00"));
+    if !frame.contains("$2.000") {
+        frame.push_str(&watch.until("$2.000"));
     }
     let frame = frame.rsplit("\x1b[2J").next().unwrap();
     assert!(
-        frame.contains("$15.00") && frame.contains("> codex"),
+        frame.contains("$15.000") && frame.contains("> codex"),
         "{frame}"
     );
     assert!(frame.lines().all(|line| line.width() <= 60));
@@ -353,10 +353,10 @@ fn dashboard_keeps_selection_and_summary_on_small_pages_and_detail_return() {
     watch.until("Cache hit");
     watch.key(b"\x1b");
     let back = watch.until_count("(untitled)", 5);
-    assert!(back.contains("Dashboard") && back.contains("$15.00"));
+    assert!(back.contains("Dashboard") && back.contains("$15.000"));
     assert!(
         back.lines()
-            .any(|line| line.starts_with("> ") && line.contains("$2.00"))
+            .any(|line| line.starts_with("> ") && line.contains("$2.000"))
     );
     watch.quit(b"q");
 }
@@ -381,7 +381,7 @@ fi"#
     assert!(
         frame.contains("Error: selected cost sum is not finite")
             && frame.contains("1 session")
-            && frame.contains("$2.00"),
+            && frame.contains("$2.000"),
         "{frame}"
     );
     watch.quit(b"q");
@@ -396,6 +396,7 @@ fn dashboard_scales_large_finite_costs_before_filling_the_bar() {
     watch.key(b"2");
     let frame = watch.until("q Quit");
     let bar = frame.lines().find(|line| line.contains("100.0%")).unwrap();
+    assert!(bar.contains("$1.000e308"));
     assert!(bar.contains('█') && bar.width() <= 120);
     watch.quit(b"q");
 }
@@ -407,7 +408,7 @@ fn dashboard_uses_no_token_share_for_free_sessions() {
     watch.until("Cache hit");
     watch.key(b"2");
     let frame = watch.until("TOTAL");
-    assert!(frame.contains("1 session") && frame.contains("$0.00") && frame.contains("0.0%"));
+    assert!(frame.contains("1 session") && frame.contains("$0.000") && frame.contains("0.0%"));
     watch.quit(b"q");
 }
 
@@ -453,21 +454,21 @@ echo '[{"agent":"codex","period":"root","totalCost":4},
     let mut watch = Watch::start(script, &["-n", "4"]);
     assert!(!watch.until("Cache hit").contains("→"));
     watch.resize(80, 5);
-    watch.select(b"s", "$11.00");
-    let root = watch.select(b"\x1b[B", "$10.00");
+    watch.select(b"s", "$11.000");
+    let root = watch.select(b"\x1b[B", "$10.000");
     assert!(root.contains("3–4 of 4 end") && root.contains("→ Children"));
-    let child = watch.select(b"\x1b[C", "$2.00");
+    let child = watch.select(b"\x1b[C", "$2.000");
     for field in [
         "Review changes",
         "3 children",
-        "CHILD $6.00",
-        "TOTAL $10.00",
+        "CHILD $6.000",
+        "TOTAL $10.000",
         "33.3%",
     ] {
         assert!(child.contains(field), "{child}");
     }
-    assert!(watch.select(b"\x1b[6~", "$3.00").contains("50.0%"));
-    watch.select(b"\x1b[5~", "$2.00");
+    assert!(watch.select(b"\x1b[6~", "$3.000").contains("50.0%"));
+    watch.select(b"\x1b[5~", "$2.000");
     watch.resize(120, 2);
     watch.key(b"\x1b[B");
     let short = watch.until("$3.000");
@@ -491,13 +492,13 @@ echo '[{"agent":"codex","period":"root","totalCost":4},
     let worker = watch.until("q Quit");
     assert!(worker.contains("alpha") && worker.contains("beta") && !worker.contains("gamma"));
     watch.resize(80, 5);
-    let back = watch.select(b"\x1b[D", "$10.00");
+    let back = watch.select(b"\x1b[D", "$10.000");
     assert!(child.contains("←/Esc Back"));
     assert!(back.contains("3–4 of 4 end") && back.contains("TOTAL ↓"));
-    watch.select(b"\x1b[C", "$2.00");
-    watch.select(b"\x1b", "$10.00");
-    watch.select(b"\x1b[C", "$2.00");
-    watch.select(b"2", "$10.00");
+    watch.select(b"\x1b[C", "$2.000");
+    watch.select(b"\x1b", "$10.000");
+    watch.select(b"\x1b[C", "$2.000");
+    watch.select(b"2", "$10.000");
     let calls = fs::read_to_string(watch.home.0.join("calls")).unwrap();
     assert_eq!(calls, "run\n");
     watch.quit(b"q");
@@ -563,7 +564,7 @@ echo '[{"agent":"codex","period":"parent","totalCost":0.555},{"agent":"codex","p
         let costs = if key.is_empty() {
             &["$0.555", "$0.445"][..]
         } else {
-            &["$1.00", "$0.555", "$0.445"][..]
+            &["$1.000", "$0.555", "$0.445"][..]
         };
         let ends = costs.iter().map(|&cost| {
             let line = details.lines().find(|line| line.contains(cost)).unwrap();
@@ -574,7 +575,7 @@ echo '[{"agent":"codex","period":"parent","totalCost":0.555},{"agent":"codex","p
     }
     watch.key(b"2");
     let dashboard = watch.until("TOTAL");
-    assert!(dashboard.contains("1 session") && dashboard.contains("$1.00"));
+    assert!(dashboard.contains("1 session") && dashboard.contains("$1.000"));
     watch.quit(b"q");
 }
 
@@ -586,7 +587,7 @@ fn table_bar_covers_only_the_total_with_a_wide_id() {
     for key in [b"3", b"m"] {
         watch.key(key);
         let frame = watch.until("(untitled)");
-        assert!(frame.contains("m  $2.00\x1b[48;2;"), "{frame}");
+        assert!(frame.contains("m $2.000\x1b[48;2;"), "{frame}");
     }
     watch.quit(b"q");
 }
@@ -842,13 +843,13 @@ fn compact_hints_keep_views_and_quit_visible() {
         .find(|word| word.contains(':'))
         .unwrap();
     watch.key(b"r");
-    let pending = watch.until("$5.00");
+    let pending = watch.until("$5.000");
     let pending = pending.rsplit("\x1b[2J").next().unwrap();
     assert!(
         pending.contains("Refreshing") && pending.contains(timestamp),
         "{pending}"
     );
-    watch.until("$5.00");
+    watch.until("$5.000");
     watch.quit(b"q");
 }
 
@@ -912,7 +913,7 @@ fn explorer_and_table_share_selection_sort_and_model_preference() {
         assert!(
             frame
                 .lines()
-                .any(|line| line.starts_with("> ") && line.contains("$2.00"))
+                .any(|line| line.starts_with("> ") && line.contains("$2.000"))
         );
     }
     watch.key(b"m3");
@@ -932,7 +933,7 @@ fn explorer_keeps_header_and_report_columns_through_refresh() {
         watch.until("q Quit");
         watch.resize(width, height);
         watch.key(b"1");
-        let end = if height == WIDE.1 { "q Quit" } else { "$5.00" };
+        let end = if height == WIDE.1 { "q Quit" } else { "$5.000" };
         let before = watch.until(end);
         let pending = watch.home.0.join("pending");
         fs::write(&pending, "").unwrap();
@@ -961,7 +962,7 @@ fn explorer_keeps_header_and_report_columns_through_refresh() {
             let mut positions = vec![
                 column(header, "Explorer"),
                 column(header, clock),
-                column(row, "$1.00"),
+                column(row, "$1.000"),
             ];
             if height == WIDE.1 {
                 positions.extend([column(header, "Dashboard"), column(header, "Table")]);
@@ -996,7 +997,7 @@ fn explorer_places_the_inspector_by_width_during_refresh() {
         watch.key(b"1");
         let frame = watch.until("Cache hit");
         let frame = frame.rsplit("\x1b[2J").next().unwrap();
-        assert!(frame.contains("5 sessions") && frame.contains("$15.00"));
+        assert!(frame.contains("5 sessions") && frame.contains("$15.000"));
         assert!(frame.contains("1–") && frame.contains("of 5"));
         if width >= 80 {
             assert!(frame.contains("updated within 5m"));
@@ -1004,10 +1005,10 @@ fn explorer_places_the_inspector_by_width_during_refresh() {
         assert!(frame.contains("Refreshing"), "{frame}");
         assert!(frame.lines().all(|line| line.width() <= usize::from(width)));
         let cursor = frame.lines().find(|line| line.starts_with("> ")).unwrap();
-        assert!(cursor.contains("$1.00") && cursor.contains("(untitled)") && cursor.contains("●"));
+        assert!(cursor.contains("$1.000") && cursor.contains("(untitled)") && cursor.contains("●"));
         let pane = cursor
             .rsplit_once(" │ ")
-            .filter(|(left, _)| left.contains("$1.00"));
+            .filter(|(left, _)| left.contains("$1.000"));
         assert_eq!(pane.is_some(), width >= 120);
         if let Some((left, _)) = pane {
             assert!((65..=72).contains(&(left.width() * 100 / usize::from(width))));
@@ -1040,7 +1041,7 @@ fn full_details_wrap_wide_titles_and_return_to_the_same_session() {
     let details = watch.until("Cache hit");
     let details = details.rsplit("\x1b[2J").next().unwrap();
     assert!(
-        details.contains("last word") && details.contains("codex") && details.contains("$2.00")
+        details.contains("last word") && details.contains("codex") && details.contains("$2.000")
     );
     assert!(details.lines().all(|line| line.width() <= 60));
     watch.key(b"\x1b[D");
@@ -1051,7 +1052,7 @@ fn full_details_wrap_wide_titles_and_return_to_the_same_session() {
     let list = watch.until("Cache hit");
     assert!(
         list.lines()
-            .any(|line| line.starts_with("> ") && line.contains("界") && line.contains("$2.00"))
+            .any(|line| line.starts_with("> ") && line.contains("界") && line.contains("$2.000"))
     );
     watch.resize(80, 17);
     watch.key(b"\x1b[A");
@@ -1084,7 +1085,7 @@ fn watch_marks_only_the_active_sort_column() {
                 .unwrap();
             let row = frame
                 .lines()
-                .find(|line| line.contains("$2.00") && line.contains(" | "))
+                .find(|line| line.contains("$2.000") && line.contains(" | "))
                 .unwrap();
             assert_eq!(pipe_columns(header), pipe_columns(row));
             assert_eq!(header.contains("SHARE"), args.contains(&"-p"));
@@ -1134,10 +1135,10 @@ fn watch_model_pipes_align_across_toggles() {
             let total_end = header[..header.find("TOTAL").unwrap()].width() + "TOTAL".len();
             assert_eq!(pipe_columns(&header).len(), pipe_columns(&plain).len() + 1);
             for (name, cost) in [
-                ("solo", "$2.00"),
-                ("2 models", "$5.00"),
-                ("  long-model", "$4.00"),
-                ("  short", "$1.00"),
+                ("solo", "$2.000"),
+                ("2 models", "$5.000"),
+                ("  long-model", "$4.000"),
+                ("  short", "$1.000"),
             ] {
                 let row = frame
                     .lines()
@@ -1160,9 +1161,9 @@ fn watch_model_pipes_align_across_toggles() {
         )
         .unwrap();
         watch.key(b"m");
-        watch.until_count("$2.00", 2);
+        watch.until_count("$2.000", 2);
         watch.key(b"m");
-        let narrow = watch.until("$4.00");
+        let narrow = watch.until("$4.000");
         let narrow_header = header(&narrow);
         assert!(narrow_header.trim_end().ends_with("TOTAL"));
         let row = narrow
@@ -1170,7 +1171,7 @@ fn watch_model_pipes_align_across_toggles() {
             .find(|line| line.contains("long-model"))
             .unwrap();
         assert_eq!(pipe_columns(row), pipe_columns(&narrow_header));
-        assert!(row.trim_end().ends_with("$4.00"));
+        assert!(row.trim_end().ends_with("$4.000"));
         watch.quit(b"q");
     }
 }
@@ -1189,7 +1190,7 @@ fn very_narrow_table_never_prints_a_partial_price() {
         .unwrap();
     let row = frame.lines().find(|line| line.starts_with("> ")).unwrap();
     assert!(
-        header.contains("TOTAL") && row.contains("$123.45"),
+        header.contains("TOTAL") && row.contains("$123.450"),
         "{frame}"
     );
     assert_eq!(pipe_columns(header), pipe_columns(row));
@@ -1228,7 +1229,7 @@ fn narrow_table_keeps_cost_and_sort_with_wide_model_names() {
         .unwrap();
     let row = frame.lines().find(|line| line.starts_with("> ")).unwrap();
     assert_eq!(pipe_columns(header), pipe_columns(row));
-    assert!(header.ends_with("TOTAL") && row.ends_with("$2.00"));
+    assert!(header.ends_with("TOTAL") && row.ends_with("$2.000"));
     assert!(row.width() <= 60);
     watch.quit(b"q");
 }
@@ -1260,7 +1261,7 @@ touch "$HOME/once"
     watch.key(b"r");
     assert!(watch.until("failed").contains("Error:"));
     watch.key(b"m");
-    watch.until("$2.00");
+    watch.until("$2.000");
     watch.quit(b"\x03");
 }
 
@@ -1380,19 +1381,19 @@ fn sorting_only_reorders_selected_rows() {
     let limit = 2;
     let mut watch = Watch::start(SESSIONS, &["-n", &limit.to_string()]);
     let original = watch.until("Cache hit");
-    assert!(original.find("$1.00").unwrap() < original.find("$2.00").unwrap());
+    assert!(original.find("$1.000").unwrap() < original.find("$2.000").unwrap());
     watch.key(b"s");
     let by_cost = watch.until("Cache hit");
-    assert!(by_cost.find("$2.00").unwrap() < by_cost.find("$1.00").unwrap());
-    assert!(by_cost.contains("$3.00"));
+    assert!(by_cost.find("$2.000").unwrap() < by_cost.find("$1.000").unwrap());
+    assert!(by_cost.contains("$3.000"));
     assert!(
         !by_cost
             .lines()
-            .any(|line| line.contains("codex") && line.contains("$3.00"))
+            .any(|line| line.contains("codex") && line.contains("$3.000"))
     );
     watch.key(b"s");
     let by_update = watch.until("Cache hit");
-    assert!(by_update.find("$1.00").unwrap() < by_update.find("$2.00").unwrap());
+    assert!(by_update.find("$1.000").unwrap() < by_update.find("$2.000").unwrap());
     watch.quit(b"q");
 }
 
@@ -1410,16 +1411,16 @@ fn scroll_keeps_header_and_clamps_at_both_ends() {
         },
     )
     .unwrap();
-    assert!(watch.select(b"\x1b[B", "$2.00").contains("1–2 of 5 top"));
-    let middle = watch.select(b"\x1b[6~", "$4.00");
-    assert!(middle.contains("3–4 of 5") && !middle.contains("$1.00"));
+    assert!(watch.select(b"\x1b[B", "$2.000").contains("1–2 of 5 top"));
+    let middle = watch.select(b"\x1b[6~", "$4.000");
+    assert!(middle.contains("3–4 of 5") && !middle.contains("$1.000"));
     for _ in 0..2 {
-        assert!(watch.select(b"\x1b[B", "$5.00").contains("4–5 of 5 end"));
+        assert!(watch.select(b"\x1b[B", "$5.000").contains("4–5 of 5 end"));
     }
-    watch.select(b"\x1b[A", "$4.00");
-    watch.select(b"\x1b[5~", "$2.00");
-    watch.select(b"\x1b[A", "$1.00");
-    watch.select(b"\x1b[A", "$1.00");
+    watch.select(b"\x1b[A", "$4.000");
+    watch.select(b"\x1b[5~", "$2.000");
+    watch.select(b"\x1b[A", "$1.000");
+    watch.select(b"\x1b[A", "$1.000");
     assert_eq!(
         fs::read_to_string(watch.home.0.join("runs")).unwrap(),
         "run\n"
@@ -1451,16 +1452,16 @@ touch "$HOME/first"
     .unwrap();
     watch.key(b"r");
     watch.until(": failed");
-    for cost in ["$2.00", "$3.00", "$4.00", "$5.00"] {
+    for cost in ["$2.000", "$3.000", "$4.000", "$5.000"] {
         watch.key(b"\x1b[B");
         watch.until(cost);
     }
     watch.key(b"r");
-    let retry = watch.until("$5.00");
+    let retry = watch.until("$5.000");
     assert!(retry.contains("> codex"));
     assert!(retry.contains("Refreshing"));
     assert!(retry.contains(": failed"));
-    assert!(!retry.contains("$4.00"));
+    assert!(!retry.contains("$4.000"));
     watch.quit(b"q");
 }
 
@@ -1490,17 +1491,17 @@ fi"#,
         },
     )
     .unwrap();
-    watch.select(b"\x1b[B", "$2.00");
-    watch.select(b"\x1b[6~", "$4.00");
-    watch.select(b"\x1b[B", "$5.00");
+    watch.select(b"\x1b[B", "$2.000");
+    watch.select(b"\x1b[6~", "$4.000");
+    watch.select(b"\x1b[B", "$5.000");
     watch.key(b"r");
-    let frame = watch.until("$6.00");
+    let frame = watch.until("$6.000");
     assert!(frame.contains("Refreshing"));
     assert_eq!(frame.matches("4–5 of 5 end").count(), 2, "{frame}");
-    assert!(frame.contains("$4.00"));
-    assert!(!frame.contains("$1.00"));
+    assert!(frame.contains("$4.000"));
+    assert!(!frame.contains("$1.000"));
     watch.key(b"r");
-    let shorter = watch.until("$2.00");
+    let shorter = watch.until("$2.000");
     assert!(shorter.contains("> codex") && shorter.contains("1 of 1 all"));
     watch.quit(b"q");
 }
@@ -1515,16 +1516,16 @@ printf '[{"agent":"codex","period":"abcdefgh-c","totalCost":1},{"agent":"codex",
 fi"#;
     let mut watch = Watch::table(script, &[]);
     watch.until_count("(untitled)", 3);
-    watch.select(b"\x1b[B", "$1.00");
-    let sorted = watch.select(b"s", "$1.00");
-    assert!(sorted.find("$1.00").unwrap() < sorted.find("> codex").unwrap());
+    watch.select(b"\x1b[B", "$1.000");
+    let sorted = watch.select(b"s", "$1.000");
+    assert!(sorted.find("$1.000").unwrap() < sorted.find("> codex").unwrap());
     watch.key(b"r");
     watch.until("Refreshing");
     assert!(
         watch
-            .until("$7.00")
+            .until("$7.000")
             .lines()
-            .any(|line| line.starts_with("> ") && line.contains("$7.00"))
+            .any(|line| line.starts_with("> ") && line.contains("$7.000"))
     );
     watch.quit(b"q");
 }
@@ -1539,8 +1540,8 @@ printf '[{"agent":"claude","period":"shared","totalCost":1},{"agent":"codex","pe
 fi"#;
     let mut watch = Watch::table(script, &["-a", "all"]);
     watch.until_count("(untitled)", 2);
-    watch.select(b"\x1b[B", "$2.00");
-    assert!(watch.select(b"s", "$2.00").contains("> codex"));
+    watch.select(b"\x1b[B", "$2.000");
+    assert!(watch.select(b"s", "$2.000").contains("> codex"));
     watch.key(b"r");
     watch.until("no sessions");
     watch.key(b"\x1b[B");
@@ -1585,14 +1586,14 @@ fn page_down_enters_a_large_middle_group() {
     )
     .unwrap();
     watch.key(b"m");
-    watch.until("$6.00");
+    watch.until("$6.000");
     watch.key(b"m");
     watch.until("one");
     for model in ["three", "five", "six"] {
         watch.key(b"\x1b[6~");
         assert!(watch.until(model).contains("> codex"));
     }
-    watch.select(b"\x1b[6~", "$2.00");
+    watch.select(b"\x1b[6~", "$2.000");
     watch.quit(b"q");
 }
 
@@ -1612,24 +1613,24 @@ fn paging_covers_sessions_before_an_expanded_group() {
     )
     .unwrap();
     watch.key(b"m");
-    watch.until("$3.00");
+    watch.until("$3.000");
     watch.key(b"\x1b[6~");
     let page = watch.until_count("(unattributed)", 3);
-    for cost in ["$4.00", "$5.00", "$6.00"] {
+    for cost in ["$4.000", "$5.000", "$6.000"] {
         assert!(page.contains(cost), "{page}");
     }
     watch.key(b"\x1b[6~");
     let page = watch.until("last");
-    assert!(page.contains("> codex") && page.contains("$7.00"));
+    assert!(page.contains("> codex") && page.contains("$7.000"));
     watch.key(b"\x1b[5~");
     watch.until_count("(unattributed)", 3);
     watch.key(b"\x1b[5~");
     watch.until_count("(unattributed)", 3);
-    watch.select(b"\x1b[B", "$2.00");
-    watch.select(b"\x1b[B", "$3.00");
+    watch.select(b"\x1b[B", "$2.000");
+    watch.select(b"\x1b[B", "$3.000");
     watch.key(b"\x1b[6~");
     let page = watch.until_count("(unattributed)", 3);
-    assert!(page.contains("$4.00") && page.contains("$6.00"));
+    assert!(page.contains("$4.000") && page.contains("$6.000"));
     watch.quit(b"q");
 }
 
@@ -1653,7 +1654,7 @@ fn paging_back_visits_sessions_between_two_full_pages() {
     for key in [b"\x1b[6~", b"\x1b[5~"] {
         watch.key(key);
         let page = watch.until_count("(unattributed)", 2);
-        assert!(page.contains("$1.00") && page.contains("$2.00"));
+        assert!(page.contains("$1.000") && page.contains("$2.000"));
         if key == b"\x1b[6~" {
             watch.key(key);
             watch.until("last");
@@ -1668,7 +1669,7 @@ fn paging_back_visits_sessions_between_two_full_pages() {
 fn pages_reach_models_beyond_the_viewport() {
     let script = r#"printf '[{"agent":"codex","period":"a","totalCost":6,"modelBreakdowns":[{"modelName":"first","cost":3},{"modelName":"second","cost":2},{"modelName":"last","cost":1}]}]'"#;
     let mut watch = Watch::table(script, &[]);
-    assert!(watch.until("$6.00").contains("1 of 1 all"));
+    assert!(watch.until("$6.000").contains("1 of 1 all"));
     termios::tcsetwinsize(
         &watch.slave,
         termios::Winsize {
