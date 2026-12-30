@@ -1,0 +1,464 @@
+{
+  "commit" : "77a3d8c",
+  "date" : "2026-12-30T02:50:08Z",
+  "formatVersion" : 1,
+  "hasTestsPage" : true,
+  "lines" : {
+    "covered" : 4226,
+    "total" : 4510
+  },
+  "modules" : [
+    {
+      "files" : [
+        {
+          "lines" : {
+            "covered" : 230,
+            "total" : 230
+          },
+          "path" : "aggregate.rs",
+          "regions" : {
+            "covered" : 298,
+            "total" : 311
+          }
+        }
+      ],
+      "lines" : {
+        "covered" : 230,
+        "total" : 230
+      },
+      "name" : "aggregate.rs",
+      "regions" : {
+        "covered" : 298,
+        "total" : 311
+      }
+    },
+    {
+      "files" : [
+        {
+          "lines" : {
+            "covered" : 141,
+            "total" : 143
+          },
+          "path" : "interactive/dashboard.rs",
+          "regions" : {
+            "covered" : 183,
+            "total" : 185
+          }
+        },
+        {
+          "lines" : {
+            "covered" : 264,
+            "total" : 287
+          },
+          "path" : "interactive/style.rs",
+          "regions" : {
+            "covered" : 374,
+            "total" : 420
+          }
+        }
+      ],
+      "lines" : {
+        "covered" : 405,
+        "total" : 430
+      },
+      "name" : "interactive",
+      "regions" : {
+        "covered" : 557,
+        "total" : 605
+      }
+    },
+    {
+      "files" : [
+        {
+          "lines" : {
+            "covered" : 702,
+            "total" : 717
+          },
+          "path" : "interactive.rs",
+          "regions" : {
+            "covered" : 931,
+            "total" : 967
+          }
+        }
+      ],
+      "lines" : {
+        "covered" : 702,
+        "total" : 717
+      },
+      "name" : "interactive.rs",
+      "regions" : {
+        "covered" : 931,
+        "total" : 967
+      }
+    },
+    {
+      "files" : [
+        {
+          "lines" : {
+            "covered" : 306,
+            "total" : 322
+          },
+          "path" : "main.rs",
+          "regions" : {
+            "covered" : 398,
+            "total" : 434
+          }
+        }
+      ],
+      "lines" : {
+        "covered" : 306,
+        "total" : 322
+      },
+      "name" : "main.rs",
+      "regions" : {
+        "covered" : 398,
+        "total" : 434
+      }
+    },
+    {
+      "files" : [
+        {
+          "lines" : {
+            "covered" : 39,
+            "total" : 39
+          },
+          "path" : "metadata.rs",
+          "regions" : {
+            "covered" : 43,
+            "total" : 43
+          }
+        }
+      ],
+      "lines" : {
+        "covered" : 39,
+        "total" : 39
+      },
+      "name" : "metadata.rs",
+      "regions" : {
+        "covered" : 43,
+        "total" : 43
+      }
+    },
+    {
+      "files" : [
+        {
+          "lines" : {
+            "covered" : 86,
+            "total" : 87
+          },
+          "path" : "pricing/command.rs",
+          "regions" : {
+            "covered" : 82,
+            "total" : 83
+          }
+        },
+        {
+          "lines" : {
+            "covered" : 143,
+            "total" : 163
+          },
+          "path" : "pricing/process.rs",
+          "regions" : {
+            "covered" : 145,
+            "total" : 184
+          }
+        },
+        {
+          "lines" : {
+            "covered" : 12,
+            "total" : 18
+          },
+          "path" : "pricing/process/unix.rs",
+          "regions" : {
+            "covered" : 13,
+            "total" : 21
+          }
+        },
+        {
+          "lines" : {
+            "covered" : 117,
+            "total" : 118
+          },
+          "path" : "pricing/session.rs",
+          "regions" : {
+            "covered" : 137,
+            "total" : 144
+          }
+        }
+      ],
+      "lines" : {
+        "covered" : 358,
+        "total" : 386
+      },
+      "name" : "pricing",
+      "regions" : {
+        "covered" : 377,
+        "total" : 432
+      }
+    },
+    {
+      "files" : [
+        {
+          "lines" : {
+            "covered" : 82,
+            "total" : 82
+          },
+          "path" : "pricing.rs",
+          "regions" : {
+            "covered" : 91,
+            "total" : 91
+          }
+        }
+      ],
+      "lines" : {
+        "covered" : 82,
+        "total" : 82
+      },
+      "name" : "pricing.rs",
+      "regions" : {
+        "covered" : 91,
+        "total" : 91
+      }
+    },
+    {
+      "files" : [
+        {
+          "lines" : {
+            "covered" : 363,
+            "total" : 427
+          },
+          "path" : "providers/antigravity.rs",
+          "regions" : {
+            "covered" : 397,
+            "total" : 475
+          }
+        },
+        {
+          "lines" : {
+            "covered" : 70,
+            "total" : 73
+          },
+          "path" : "providers/antigravity/roots.rs",
+          "regions" : {
+            "covered" : 82,
+            "total" : 86
+          }
+        },
+        {
+          "lines" : {
+            "covered" : 57,
+            "total" : 58
+          },
+          "path" : "providers/antigravity/workers.rs",
+          "regions" : {
+            "covered" : 60,
+            "total" : 74
+          }
+        },
+        {
+          "lines" : {
+            "covered" : 159,
+            "total" : 168
+          },
+          "path" : "providers/claude.rs",
+          "regions" : {
+            "covered" : 183,
+            "total" : 195
+          }
+        },
+        {
+          "lines" : {
+            "covered" : 183,
+            "total" : 202
+          },
+          "path" : "providers/codex.rs",
+          "regions" : {
+            "covered" : 222,
+            "total" : 259
+          }
+        }
+      ],
+      "lines" : {
+        "covered" : 832,
+        "total" : 928
+      },
+      "name" : "providers",
+      "regions" : {
+        "covered" : 944,
+        "total" : 1089
+      }
+    },
+    {
+      "files" : [
+        {
+          "lines" : {
+            "covered" : 36,
+            "total" : 54
+          },
+          "path" : "providers.rs",
+          "regions" : {
+            "covered" : 36,
+            "total" : 54
+          }
+        }
+      ],
+      "lines" : {
+        "covered" : 36,
+        "total" : 54
+      },
+      "name" : "providers.rs",
+      "regions" : {
+        "covered" : 36,
+        "total" : 54
+      }
+    },
+    {
+      "files" : [
+        {
+          "lines" : {
+            "covered" : 528,
+            "total" : 563
+          },
+          "path" : "render/explorer.rs",
+          "regions" : {
+            "covered" : 722,
+            "total" : 756
+          }
+        }
+      ],
+      "lines" : {
+        "covered" : 528,
+        "total" : 563
+      },
+      "name" : "render",
+      "regions" : {
+        "covered" : 722,
+        "total" : 756
+      }
+    },
+    {
+      "files" : [
+        {
+          "lines" : {
+            "covered" : 521,
+            "total" : 559
+          },
+          "path" : "render.rs",
+          "regions" : {
+            "covered" : 659,
+            "total" : 703
+          }
+        }
+      ],
+      "lines" : {
+        "covered" : 521,
+        "total" : 559
+      },
+      "name" : "render.rs",
+      "regions" : {
+        "covered" : 659,
+        "total" : 703
+      }
+    },
+    {
+      "files" : [
+        {
+          "lines" : {
+            "covered" : 73,
+            "total" : 74
+          },
+          "path" : "timestamps.rs",
+          "regions" : {
+            "covered" : 111,
+            "total" : 121
+          }
+        }
+      ],
+      "lines" : {
+        "covered" : 73,
+        "total" : 74
+      },
+      "name" : "timestamps.rs",
+      "regions" : {
+        "covered" : 111,
+        "total" : 121
+      }
+    },
+    {
+      "files" : [
+        {
+          "lines" : {
+            "covered" : 76,
+            "total" : 86
+          },
+          "path" : "watch.rs",
+          "regions" : {
+            "covered" : 48,
+            "total" : 69
+          }
+        }
+      ],
+      "lines" : {
+        "covered" : 76,
+        "total" : 86
+      },
+      "name" : "watch.rs",
+      "regions" : {
+        "covered" : 48,
+        "total" : 69
+      }
+    },
+    {
+      "files" : [
+        {
+          "lines" : {
+            "covered" : 38,
+            "total" : 40
+          },
+          "path" : "window.rs",
+          "regions" : {
+            "covered" : 41,
+            "total" : 47
+          }
+        }
+      ],
+      "lines" : {
+        "covered" : 38,
+        "total" : 40
+      },
+      "name" : "window.rs",
+      "regions" : {
+        "covered" : 41,
+        "total" : 47
+      }
+    }
+  ],
+  "regions" : {
+    "covered" : 5256,
+    "total" : 5722
+  },
+  "subject" : "Preserve large finite costs in output (#93)",
+  "testGroups" : [
+    {
+      "counts" : {
+        "failed" : 0,
+        "skipped" : 0,
+        "total" : 223
+      },
+      "label" : "unit"
+    },
+    {
+      "counts" : {
+        "failed" : 0,
+        "skipped" : 0,
+        "total" : 2
+      },
+      "label" : "smoke"
+    }
+  ],
+  "tests" : {
+    "failed" : 0,
+    "skipped" : 0,
+    "total" : 225
+  }
+}
