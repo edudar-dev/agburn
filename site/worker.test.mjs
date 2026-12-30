@@ -46,8 +46,8 @@ test("both home routes show the watch preview before the published installers", 
     const page = await response.text();
     assert.doesNotMatch(page, /<script|<link|<img|url\(|OpenCode|Gemini CLI/i);
     const preview = page.split("curl -fsSL")[0];
-    assert.match(preview, /Unreleased/);
-    assert.match(preview, /cargo run --locked -- --watch/);
+    assert.doesNotMatch(preview, /Unreleased/);
+    assert.match(preview, /agburn --watch/);
     for (const view of ["Explorer", "Dashboard", "Table"]) {
       assert.match(preview, new RegExp('type="radio" name="view" value="' + view + '"'));
     }

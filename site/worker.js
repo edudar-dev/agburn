@@ -1,7 +1,7 @@
 const REPO = "edudar-dev/agburn";
 const PREVIEW = `
     <section class="watch">
-      <h2>Interactive watch <small>Unreleased · Sample data</small></h2>
+      <h2>Interactive watch <small>Sample data</small></h2>
       <fieldset>
         <legend>Report view</legend>
         <div class="views">
@@ -52,9 +52,8 @@ const PREVIEW = `
           </tbody>
         </table>
       </fieldset>
-      <p>Try it from a <a href="https://github.com/edudar-dev/agburn">source checkout</a>
-        with Rust, a C compiler and Bun.</p>
-      <pre><code>AGBURN_CCUSAGE="bunx ccusage@latest" cargo run --locked -- --watch</code></pre>
+      <p>After installing agburn, run</p>
+      <pre><code>agburn --watch</code></pre>
     </section>`;
 const HTML = `<!doctype html>
 <html lang="en">

@@ -4,11 +4,10 @@ See which coding sessions cost the most and what their subagents spent.
 
 ![agburn Explorer showing a $12 Codex session with $8 in main work, $4 across two children and a two-model breakdown](docs/watch-explorer.png)
 
-**Interactive watch is unreleased.** This example uses synthetic data. Try it from a
-[source checkout](#install) with Rust, a C compiler and Bun.
+This example uses synthetic data. After [installing agburn](#install), run
 
 ```bash
-AGBURN_CCUSAGE="bunx ccusage@latest" cargo run --locked -- --watch
+agburn --watch
 ```
 
 `agburn` joins cost and token data from [ccusage](https://github.com/ryoppippi/ccusage)
@@ -49,7 +48,7 @@ and `--dir` / `AGBURN_INSTALL_DIR`):
 ```bash
 curl -fsSL https://agburn.edudar.dev/install.sh | sh
 # or pin a specific version:
-curl -fsSL https://agburn.edudar.dev/install.sh | sh -s -- --version 0.5.0
+curl -fsSL https://agburn.edudar.dev/install.sh | sh -s -- --version 0.6.0
 ```
 
 On Windows PowerShell (installs to `%LOCALAPPDATA%\agburn\bin` by default; supports
@@ -58,7 +57,7 @@ On Windows PowerShell (installs to `%LOCALAPPDATA%\agburn\bin` by default; suppo
 ```powershell
 irm https://agburn.edudar.dev/install.ps1 | iex
 # or pin a specific version:
-& ([scriptblock]::Create((irm https://agburn.edudar.dev/install.ps1))) -Version 0.5.0
+& ([scriptblock]::Create((irm https://agburn.edudar.dev/install.ps1))) -Version 0.6.0
 ```
 
 **Homebrew (macOS / Linux):**
