@@ -1,7 +1,7 @@
 /**
  * The page in the newspaper layout shared with rolane.edudar.dev and covane.edudar.dev,
  * built from trusted source literals. Each of `rows` holds one or two sections of HTML,
- * and `index` links to IDs in them.
+ * and `index` links to IDs in them. `gutter` draws the artwork beside a row.
  */
 export function edition({
   name,
@@ -16,6 +16,7 @@ export function edition({
   version = "",
   styles = "",
   rows,
+  gutter,
   footer,
 }) {
   const contents = index
@@ -51,7 +52,8 @@ ${contents}
 </div>
 ${rows
   .map(
-    ({ id, content }) => `<div class="row"${id ? ` id="${id}"` : ""}>
+    ({ id, content }, position) => `<div class="row"${id ? ` id="${id}"` : ""}>
+${gutter(position, rows.length)}
 ${content}
 </div>`,
   )

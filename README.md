@@ -319,9 +319,12 @@ One zero-dependency Cloudflare Worker, `agburn-site`, serves `https://agburn.edu
 the modules in `site/`; `site/worker.js` is its entry point.
 
 - `/` and `/index.html` serve the landing page. `page.js` holds its copy, `edition.js` the
-  newspaper layout shared with the other edudar.dev tools, `watch.js` the watch preview and
-  `sample.js` the synthetic report it shows. Pickers are radio buttons and CSS: the page runs
-  no client script and loads nothing from other hosts.
+  newspaper layout shared with the other edudar.dev tools, `how.js` the receipts, `watch.js`
+  the watch preview and `sample.js` the synthetic report they show. Pickers are radio buttons
+  and CSS: the page runs no client script and loads nothing from other hosts.
+- `banner.js`, `flames.js` and `gutters.js` draw the artwork, from sprites kept as rows of
+  letters (`pixels.js`). The picked receipt sets the banner's flames. Motion stops when the
+  reader's system asks for less.
 - Colors are the shared edudar.dev `oklch` tokens at agburn's hue, 35, and follow the
   system's light or dark theme. `assets/icons/` holds the icon variants; the page inlines
   `agburn.svg`.
