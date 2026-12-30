@@ -3,7 +3,7 @@ use std::collections::HashMap;
 use rusqlite::{Connection, types::ValueRef};
 use serde_json::{Deserializer, Value};
 
-use super::is_canonical_uuid;
+use super::{Scan, is_canonical_uuid};
 
 // Antigravity stores MCP calls as step 132. The payload embeds separate JSON
 // objects for the request and the result inside a binary envelope.
@@ -15,6 +15,7 @@ pub(super) fn collect_links(
     connection: &Connection,
     caller: &str,
     links: &mut HashMap<String, Option<String>>,
+    scan: Scan,
 ) -> rusqlite::Result<()> {
     let has_steps: bool = connection.query_row(
         "SELECT EXISTS(SELECT 1 FROM sqlite_master WHERE type='table' AND name='steps')",
@@ -28,7 +29,10 @@ pub(super) fn collect_links(
         "SELECT step_payload FROM steps WHERE step_type = ?1 AND instr(step_payload, ?2) > 0",
     )?;
     let mut rows = query.query((MCP_STEP, SPAWN))?;
-    while let Some(row) = rows.next()? {
+    while !scan.cancelled() {
+        let Some(row) = rows.next()? else {
+            break;
+        };
         let payload = match row.get_ref(0)? {
             ValueRef::Blob(bytes) | ValueRef::Text(bytes) => bytes,
             // A malformed step must not hide subsequent spawn results.

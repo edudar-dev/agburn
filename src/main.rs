@@ -6,7 +6,7 @@ use agburn::pricing::session::{
     PricedSession, normalize_focused_sessions, normalize_unified_sessions,
 };
 use agburn::providers::{
-    HostDirs, Scan, claude::scan_claude, codex::scan_codex, collect_antigravity,
+    HostDirs, Scan, antigravity::scan_antigravity, claude::scan_claude, codex::scan_codex,
 };
 use agburn::render::{
     OutputFormat, render_csv, render_csv_by_model, render_json, render_json_by_model, render_jsonl,
@@ -334,7 +334,7 @@ fn collect_sessions(
     }
     if matches!(opts.agent, AgentFilter::All | AgentFilter::Antigravity) {
         let hosts = resolve_host_dirs();
-        warnings.extend(collect_antigravity(&home, &hosts, cutoff, &mut meta));
+        warnings.extend(scan_antigravity(&home, &hosts, cutoff, &mut meta, scan));
     }
     if scan.cancelled() {
         return Err(PricingError::Report("metadata collection cancelled".into()));

@@ -267,7 +267,8 @@ widths. It requires no native libraries.
 Interactive watch uses `crossterm` 0.29.0 (MIT) with the `events` and `windows`
 features for terminal input and modes. It uses OS terminal APIs and needs no separate
 native library.
-Antigravity SQLite state reading uses pinned `rusqlite` 0.43.0 with its `bundled` feature
+Antigravity SQLite state reading uses pinned `rusqlite` 0.43.0 with its `bundled` and
+`hooks` features
 (MIT license for `rusqlite`, public domain for bundled SQLite), which compiles SQLite
 from source and requires a C compiler and native linker/build tools at build time with
 no separate runtime SQLite install. Compressed Codex rollouts are read with pinned `zstd`

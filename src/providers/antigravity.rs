@@ -11,6 +11,7 @@ use chrono::{DateTime, FixedOffset, Utc};
 use rusqlite::{Connection, OpenFlags, types::ValueRef};
 
 use crate::metadata::{Agent, Metadata, SessionKey, SessionMetadata};
+use crate::providers::Scan;
 use crate::providers::stale;
 use crate::timestamps::Timestamp;
 
@@ -37,19 +38,42 @@ pub fn collect_antigravity(
     since: Option<Timestamp>,
     meta: &mut Metadata,
 ) -> Vec<String> {
+    scan_antigravity(home, hosts, since, meta, Scan::default())
+}
+
+/// Stop collecting when the refresh is cancelled.
+pub fn scan_antigravity(
+    home: &Path,
+    hosts: &HostDirs,
+    since: Option<Timestamp>,
+    meta: &mut Metadata,
+    scan: Scan,
+) -> Vec<String> {
     let mut warnings = Vec::new();
-    let roots = roots::data_roots(home, hosts, &mut warnings);
-    for root in &roots {
-        collect_annotations(root, meta, &mut warnings);
+    if scan.cancelled() {
+        return warnings;
     }
-    collect_conversations(&roots, since, meta, &mut warnings);
+    let roots = roots::data_roots(home, hosts, &mut warnings, scan);
     for root in &roots {
-        collect_brain(root, meta, &mut warnings);
+        if scan.cancelled() {
+            return warnings;
+        }
+        collect_annotations(root, meta, &mut warnings, scan);
+    }
+    collect_conversations(&roots, since, meta, &mut warnings, scan);
+    for root in &roots {
+        if scan.cancelled() {
+            break;
+        }
+        collect_brain(root, meta, &mut warnings, scan);
     }
     warnings
 }
 
-fn read_dir_sorted(dir: &Path, warnings: &mut Vec<String>) -> Vec<PathBuf> {
+fn read_dir_sorted(dir: &Path, warnings: &mut Vec<String>, scan: Scan) -> Vec<PathBuf> {
+    if scan.cancelled() {
+        return Vec::new();
+    }
     let entries = match fs::read_dir(dir) {
         Ok(entries) => entries,
         Err(err) => {
@@ -62,6 +86,9 @@ fn read_dir_sorted(dir: &Path, warnings: &mut Vec<String>) -> Vec<PathBuf> {
     };
     let mut paths = Vec::new();
     for entry_result in entries {
+        if scan.cancelled() {
+            break;
+        }
         match entry_result {
             Ok(entry) => paths.push(entry.path()),
             Err(err) => warnings.push(format!(
@@ -69,6 +96,9 @@ fn read_dir_sorted(dir: &Path, warnings: &mut Vec<String>) -> Vec<PathBuf> {
                 dir.display()
             )),
         }
+    }
+    if scan.cancelled() {
+        return Vec::new();
     }
     paths.sort();
     paths
@@ -109,12 +139,15 @@ fn record_title(meta: &mut Metadata, id: &str, title: String) {
     );
 }
 
-fn collect_annotations(root: &Path, meta: &mut Metadata, warnings: &mut Vec<String>) {
+fn collect_annotations(root: &Path, meta: &mut Metadata, warnings: &mut Vec<String>, scan: Scan) {
     let dir = root.join("annotations");
     if !dir.is_dir() {
         return;
     }
-    for path in read_dir_sorted(&dir, warnings) {
+    for path in read_dir_sorted(&dir, warnings, scan) {
+        if scan.cancelled() {
+            break;
+        }
         if path.extension().and_then(|e| e.to_str()) != Some("pbtxt") {
             continue;
         }
@@ -152,6 +185,7 @@ fn collect_conversations(
     since: Option<Timestamp>,
     meta: &mut Metadata,
     warnings: &mut Vec<String>,
+    scan: Scan,
 ) {
     let Some(utc_offset) = FixedOffset::east_opt(0) else {
         return;
@@ -160,6 +194,9 @@ fn collect_conversations(
     // An IDE session can spawn a CLI worker in a different data root.
     let mut paths = Vec::new();
     for root in roots {
+        if scan.cancelled() {
+            return;
+        }
         let dir = root.join("conversations");
         if !dir.is_dir() {
             continue;
@@ -169,7 +206,7 @@ fn collect_conversations(
             .and_then(|n| n.to_str())
             .is_some_and(|n| n.contains("antigravity-cli"));
         paths.extend(
-            read_dir_sorted(&dir, warnings)
+            read_dir_sorted(&dir, warnings, scan)
                 .into_iter()
                 .map(|path| (path, is_cli)),
         );
@@ -178,6 +215,9 @@ fn collect_conversations(
     let mut active_keys = Vec::new();
     let mut spawned = HashMap::new();
     for (db, is_cli) in paths {
+        if scan.cancelled() {
+            return;
+        }
         if db.extension().and_then(|e| e.to_str()) != Some("db") {
             continue;
         }
@@ -192,10 +232,11 @@ fn collect_conversations(
             agent: Agent::Antigravity,
             id: sid.to_string(),
         };
-        let connection = open_conversation(&db);
+        let connection = open_conversation(&db, scan);
         let blob = connection.as_ref().and_then(read_trajectory_blob);
         if let Some(connection) = connection
-            && let Err(err) = workers::collect_links(&connection, sid, &mut spawned)
+            && let Err(err) = workers::collect_links(&connection, sid, &mut spawned, scan)
+            && !scan.cancelled()
             // Like the trajectory reader, retain spans for non-SQLite files.
             && err.sqlite_error_code() != Some(rusqlite::ErrorCode::NotADatabase)
         {
@@ -204,7 +245,10 @@ fn collect_conversations(
                 db.display()
             ));
         }
-        if let Some(parent_id) = blob.as_deref().and_then(|b| extract_parent_id(b, sid)) {
+        if let Some(parent_id) = blob
+            .as_deref()
+            .and_then(|b| extract_parent_id(b, sid, scan))
+        {
             meta.record(
                 key.clone(),
                 SessionMetadata {
@@ -227,6 +271,9 @@ fn collect_conversations(
     // A native link is authoritative. Repeated spawn results from different parents
     // are ambiguous, so leave those workers separate.
     for (id, parent_id) in spawned {
+        if scan.cancelled() {
+            return;
+        }
         let key = SessionKey {
             agent: Agent::Antigravity,
             id,
@@ -242,10 +289,18 @@ fn collect_conversations(
         }
     }
 
-    let active_roots: Option<HashSet<SessionKey>> =
-        since.map(|_| active_keys.iter().map(|k| meta.root_of(k)).collect());
+    let active_roots: Option<HashSet<SessionKey>> = since.map(|_| {
+        active_keys
+            .iter()
+            .take_while(|_| !scan.cancelled())
+            .map(|k| meta.root_of(k))
+            .collect()
+    });
 
     for entry in dbs {
+        if scan.cancelled() {
+            break;
+        }
         if let Some(roots) = &active_roots
             && !roots.contains(&meta.root_of(&entry.key))
         {
@@ -287,7 +342,11 @@ fn collect_conversations(
             .and_then(|r| r.title.as_ref())
             .is_some();
         if !has_title {
-            if let Some(name) = entry.blob.as_deref().and_then(extract_swarm_worker) {
+            if let Some(name) = entry
+                .blob
+                .as_deref()
+                .and_then(|blob| extract_swarm_worker(blob, scan))
+            {
                 record_title(meta, &entry.key.id, format!("Swarm worker: {name}"));
             } else if entry.is_cli {
                 record_title(meta, &entry.key.id, CLI_FALLBACK_TITLE.to_string());
@@ -296,14 +355,24 @@ fn collect_conversations(
     }
 }
 
-fn open_conversation(db: &Path) -> Option<Connection> {
-    let con = Connection::open_with_flags(
+fn open_conversation(db: &Path, scan: Scan) -> Option<Connection> {
+    let mut con = Connection::open_with_flags(
         db,
         OpenFlags::SQLITE_OPEN_READ_ONLY | OpenFlags::SQLITE_OPEN_NO_MUTEX,
     )
     .ok()?;
     con.busy_timeout(Duration::from_millis(SQLITE_BUSY_TIMEOUT_MS))
         .ok()?;
+    // SQLite can scan many nonmatching steps before yielding a single row.
+    if let Some(flag) = scan.0 {
+        const PROGRESS_OPS: i32 = 1000;
+        let flag = flag.clone();
+        con.progress_handler(
+            PROGRESS_OPS,
+            Some(move || flag.load(std::sync::atomic::Ordering::Acquire)),
+        )
+        .ok()?;
+    }
     Some(con)
 }
 
@@ -327,9 +396,12 @@ fn read_trajectory_blob(con: &Connection) -> Option<Vec<u8>> {
     Some(blob)
 }
 
-fn extract_parent_id(blob: &[u8], self_id: &str) -> Option<String> {
+fn extract_parent_id(blob: &[u8], self_id: &str, scan: Scan) -> Option<String> {
     const RECORD_LEN: usize = PARENT_TAG.len() + UUID_LEN + ROOT_TAG.len() + UUID_LEN;
     for window in blob.windows(RECORD_LEN) {
+        if scan.cancelled() {
+            return None;
+        }
         if !window.starts_with(PARENT_TAG) {
             continue;
         }
@@ -347,8 +419,11 @@ fn extract_parent_id(blob: &[u8], self_id: &str) -> Option<String> {
     None
 }
 
-fn extract_swarm_worker(blob: &[u8]) -> Option<&str> {
+fn extract_swarm_worker<'a>(blob: &'a [u8], scan: Scan) -> Option<&'a str> {
     for (i, &prefix) in blob.iter().enumerate() {
+        if scan.cancelled() {
+            return None;
+        }
         if !matches!(prefix, 0x02..=0x3f) {
             continue;
         }
@@ -379,16 +454,20 @@ fn extract_swarm_worker(blob: &[u8]) -> Option<&str> {
     None
 }
 
-fn collect_brain(root: &Path, meta: &mut Metadata, warnings: &mut Vec<String>) {
+fn collect_brain(root: &Path, meta: &mut Metadata, warnings: &mut Vec<String>, scan: Scan) {
     let brain_dir = root.join("brain");
     if !brain_dir.is_dir() {
         return;
     }
-    for subdir in read_dir_sorted(&brain_dir, warnings)
+    for subdir in read_dir_sorted(&brain_dir, warnings, scan)
         .into_iter()
+        .take_while(|_| !scan.cancelled())
         .filter(|p| p.is_dir())
     {
-        for path in read_dir_sorted(&subdir, warnings) {
+        for path in read_dir_sorted(&subdir, warnings, scan) {
+            if scan.cancelled() {
+                break;
+            }
             if path.extension().and_then(|e| e.to_str()) != Some("md") {
                 continue;
             }
