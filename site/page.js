@@ -1,6 +1,9 @@
 // The landing page's own copy, laid out by the shared edition.
+import { banner, bannerStyles } from "./banner.js";
 import { edition } from "./edition.js";
-import { howItWorks, howStyles } from "./how.js";
+import { flameStyles } from "./flames.js";
+import { gutter, gutterStyles } from "./gutters.js";
+import { howItWorks, howStyles, wholeBill } from "./how.js";
 import { FAVICON, ICON } from "./icon.js";
 import { watch, watchStyles } from "./watch.js";
 
@@ -107,8 +110,6 @@ const PLATFORMS = `<section>
 
 const STYLES = `
 .row > section:only-of-type { grid-column: 1 / -1; padding-right: 0; }
-.headline { margin: 1.4rem 0 1.8rem; font: bold clamp(32px, 4.9vw, 65px)/1.02 var(--serif); letter-spacing: -.05em; }
-.headline em { font-weight: 400; color: var(--link); }
 .methods + * { margin-top: 1rem; }
 @media (max-width: 39rem) { .methods { column-gap: .1rem; } .methods label { font-size: .84rem; padding: .42rem .42rem; } }
 kbd { font: .84em var(--mono); padding: .08em .42em; border: 1px solid var(--border); border-bottom-width: 2px; border-radius: .25rem; background: var(--surface); }
@@ -124,13 +125,14 @@ export const landingPage = (tag) =>
     name: "agburn", hue: HUE, icon: ICON, favicon: FAVICON,
     tagline: "what every coding-agent session cost",
     description: "A CLI that shows the cost and tokens of every Claude Code, Codex and Antigravity session, with its subagents folded in.",
-    banner: `<h2 class="headline">See what every session <em>burned.</em></h2>`,
-    styles: howStyles + watchStyles + STYLES,
+    banner,
+    styles: flameStyles + bannerStyles + howStyles + watchStyles + gutterStyles + STYLES,
     links: LINKS,
     index: [["how", "How it works"], ["watch", "Watch"], ["install", "Install"], ["quick-start", "Quick start"], ["platforms", "Platforms"]],
     version: tag ? `<a class="version" href="${REPOSITORY}/releases/tag/${tag}">${tag}</a>` : "",
+    gutter,
     rows: [
-      { content: howItWorks },
+      { content: `${howItWorks}\n${wholeBill}` },
       { content: watch },
       { content: `${INSTALL}\n${QUICK_START}` },
       { id: "platforms", content: PLATFORMS },

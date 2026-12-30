@@ -5,7 +5,7 @@ import { beforeEach, mock, test } from "node:test";
 
 import { edition } from "./edition.js";
 import { ICON } from "./icon.js";
-import { childCost, SESSIONS, totalCost } from "./sample.js";
+import { childCost, RECEIPTS, SESSIONS, totalCost, usd } from "./sample.js";
 import worker from "./worker.js";
 
 const REPO_URL = "https://github.com/edudar-dev/agburn";
@@ -102,13 +102,14 @@ test("the layout numbers its index and gives each row its sections", () => {
   const page = edition({
     name: "sample", hue: 35, icon: "<svg></svg>", favicon: "data:,", tagline: "a tagline", description: "", banner: "",
     links: "", index: [["first", "First"], ["second", "Second"]],
-    rows: [{ content: '<section id="first"></section>' }, { id: "second", content: "<section></section>" }], footer: "",
+    rows: [{ content: '<section id="first"></section>' }, { id: "second", content: "<section></section>" }],
+    gutter: (position, count) => `<i>${position + 1} of ${count}</i>`, footer: "",
   });
 
   assert.match(page, /<title>sample: a tagline<\/title>/);
   assert.match(page, /href="#first"><b>01<\/b> First</);
   assert.match(page, /href="#second"><b>02<\/b> Second</);
-  assert.match(page, /<div class="row">\s*<section id="first">/);
+  assert.match(page, /<div class="row">\s*<i>1 of 2<\/i>\s*<section id="first">/);
   assert.match(page, /<div class="row" id="second">/);
 });
 
@@ -126,6 +127,32 @@ test("every label on the page names a control, and no id repeats", async () => {
 
   assert.equal(new Set(ids).size, ids.length);
   for (const [, target] of page.matchAll(/<label[^>]*for="([^"]+)"/g)) assert.ok(ids.includes(target), target);
+});
+
+test("each agent has a receipt that itemizes its subagents", async () => {
+  const page = await homePage();
+
+  assert.deepEqual(RECEIPTS.map(({ agent }) => agent), ["codex", "claude", "antigravity"]);
+  for (const session of RECEIPTS) {
+    assert.ok(page.includes(`for="receipt-${session.agent}"`), session.agent);
+    const [, receipt] = page.match(new RegExp(`<div class="receipt" data-session="${session.agent}">(.*?)</section>`, "s"));
+    const [itemized] = receipt.split('<i class="barcode">');
+    for (const { title, cost } of session.children) {
+      assert.ok(itemized.includes(`<dt>${title}</dt><dd>${usd(cost)}</dd>`), title);
+    }
+    assert.ok(itemized.includes(`<dt>Total</dt><dd>${usd(totalCost(session))}</dd>`), session.agent);
+  }
+});
+
+test("the banner shows one flame and price tag per session in the picked tree", async () => {
+  const [, scene] = (await homePage()).match(/<svg class="scene"(.*?)<\/svg>/s);
+  const trees = scene.split('<g data-session="').slice(1);
+
+  assert.deepEqual(trees.map((tree) => tree.slice(0, tree.indexOf('"'))), RECEIPTS.map(({ agent }) => agent));
+  assert.deepEqual(
+    trees.map((tree) => tree.split('class="small"').length - 1),
+    RECEIPTS.map(({ children }) => children.length),
+  );
 });
 
 test("the sample's breakdowns add up to its totals", () => {

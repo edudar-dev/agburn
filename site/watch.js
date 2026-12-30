@@ -115,6 +115,7 @@ export const watchStyles = `
 /* Agent inks and, below, the two palettes of the terminal itself, from src/interactive/style.rs. */
 :root {
   --codex: light-dark(rgb(0 89 128), rgb(129 199 242)); --claude: light-dark(rgb(122 58 87), rgb(237 165 195));
+  --antigravity: light-dark(rgb(117 70 3), rgb(230 178 124));
 }
 .heading { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 0 1rem; }
 fieldset { border: 0; margin: 0; padding: 0; position: absolute; }
