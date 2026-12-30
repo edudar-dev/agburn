@@ -179,9 +179,13 @@ fn read_header(path: &Path, warnings: &mut Vec<String>, scan: Scan) -> Option<Se
         .map_err(|e| warnings.push(format!("codex: failed to open {}: {e}", path.display())))
         .ok()?;
     let mut buf = Vec::new();
-    if let Err(err) = scan.read_line(&mut reader, &mut buf) {
-        warnings.push(format!("codex: failed to read {}: {err}", path.display()));
-        return None;
+    match scan.read_line(&mut reader, &mut buf) {
+        Ok(0) => return None,
+        Ok(_) => {}
+        Err(err) => {
+            warnings.push(format!("codex: failed to read {}: {err}", path.display()));
+            return None;
+        }
     }
     let Ok(Value::Object(head)) = serde_json::from_str::<Value>(&String::from_utf8_lossy(&buf))
     else {

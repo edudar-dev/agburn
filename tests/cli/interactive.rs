@@ -1351,13 +1351,32 @@ fn quit_during_metadata_restores_terminal() {
                 .unwrap()
                 .success()
         );
-        let watch = Watch::terminal_for((home, "codex"), "echo '[]'", &[], "1", "0;15");
+        let mut watch = Watch::terminal_for((home, "codex"), "echo '[]'", &[], "1", "0;15");
         // The first write proves pricing finished and the index reader opened.
         // Keep a single line unfinished until the reader closes the pipe.
-        let mut writer = File::options().write(true).open(index).unwrap();
+        let until = deadline();
+        let mut writer = loop {
+            let flags = rustix::fs::OFlags::WRONLY | rustix::fs::OFlags::NONBLOCK;
+            match rustix::fs::open(&index, flags, rustix::fs::Mode::empty()) {
+                Ok(fd) => break File::from(fd),
+                Err(rustix::io::Errno::NXIO) => {
+                    assert!(
+                        watch.child.try_wait().unwrap().is_none(),
+                        "watch exited before reading index"
+                    );
+                    assert!(
+                        std::time::Instant::now() < until,
+                        "waiting for index reader"
+                    );
+                    std::thread::yield_now();
+                }
+                Err(err) => panic!("opening index: {err}"),
+            }
+        };
         const INDEX_CHUNK: usize = 8192;
         let chunk = [b' '; INDEX_CHUNK];
-        writer.write_all(&chunk).unwrap();
+        writer.write_all(b" ").unwrap();
+        rustix::fs::fcntl_setfl(&writer, rustix::fs::OFlags::empty()).unwrap();
         let feed = std::thread::spawn(move || {
             loop {
                 if let Err(error) = writer.write_all(&chunk) {
