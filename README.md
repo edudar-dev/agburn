@@ -310,6 +310,31 @@ selection for completed channels; stop for separately scoped retry support on pa
 uploads. Before uploading older Homebrew releases without `release-meta.json`, verify
 actual binary compatibility against the rendered formula's requirements.
 
+### Website
+
+One zero-dependency Cloudflare Worker, `agburn-site`, serves `https://agburn.edudar.dev` from
+the modules in `site/`; `site/worker.js` is its entry point.
+
+- `/` and `/index.html` serve the landing page. It runs no client script and loads nothing
+  from other hosts.
+- `/install.sh` and `/install.ps1` serve the latest release's installers, cached for five
+  minutes. The tag comes from GitHub's redirect for a latest download and is named in
+  `x-agburn-release`. If GitHub names no tag, the Worker follows that redirect instead of
+  serving a pinned release.
+- Any other path is 404. Errors are sent with `cache-control: no-store`.
+
+`node --test site/worker.test.mjs` checks the routes; CI runs it.
+
+Deployment is by hand through the Cloudflare API, so GitHub stores no Cloudflare token, and
+the maintainer approves each one:
+
+1. `PUT /accounts/{account_id}/workers/scripts/agburn-site` as `multipart/form-data`, with
+   `{"main_module":"worker.js","compatibility_date":"2026-01-01"}` as the metadata part.
+   Upload every JavaScript module in `site/` except the tests, each under its file name with
+   type `application/javascript+module`.
+2. Check that `/`, `/install.sh` and `/install.ps1` answer 200 and an unknown path 404, and
+   that every install command on the page works as written.
+
 ## License
 
 MIT
