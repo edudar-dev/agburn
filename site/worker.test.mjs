@@ -60,28 +60,23 @@ test("the page runs no script and loads nothing from other hosts", async () => {
   assert.doesNotMatch(page, /url\((?!#)/);
 });
 
-test("both home routes show the watch preview before the published installers", async () => {
-  const fetch = mock.method(globalThis, "fetch", () => {
-    throw new Error("unexpected network request");
-  });
-  for (const path of ["/", "/index.html"]) {
-    const response = await worker.fetch(new Request("https://agburn.edudar.dev" + path));
-    assert.equal(response.status, 200);
-    const page = await response.text();
-    assert.doesNotMatch(page, /<script|<link[^>]*href="(?!data:)|<img|url\(|OpenCode|Gemini CLI/i);
-    const preview = page.split("curl -fsSL")[0];
-    assert.doesNotMatch(preview, /Unreleased/);
-    assert.match(preview, /agburn --watch/);
-    for (const view of ["Explorer", "Dashboard", "Table"]) {
-      assert.match(preview, new RegExp('type="radio" name="view" value="' + view + '"'));
-    }
-    assert.match(preview, /Refactor billing export/);
-    assert.match(preview, /gpt-5\.4-mini/);
-    assert.match(preview, /Audit rounding/);
-    assert.match(preview, /Check fixtures/);
-    assert.match(preview, /70\.0%/);
+test("the watch preview offers every view, session and subagent before the installers", async () => {
+  const [preview] = (await homePage()).split("curl -fsSL");
+
+  for (const view of ["explorer", "dashboard", "table"]) assert.match(preview, new RegExp(`for="view-${view}"`));
+  for (const { title, children } of SESSIONS) {
+    assert.ok(preview.includes(title), title);
+    for (const child of children) assert.ok(preview.includes(child.title), child.title);
   }
-  assert.equal(fetch.mock.callCount(), 0);
+  assert.match(preview, /agburn --watch/);
+});
+
+test("every label on the page names a control, and no id repeats", async () => {
+  const page = await homePage();
+  const ids = Array.from(page.matchAll(/\sid="([^"]+)"/g), ([, id]) => id);
+
+  assert.equal(new Set(ids).size, ids.length);
+  for (const [, target] of page.matchAll(/<label[^>]*for="([^"]+)"/g)) assert.ok(ids.includes(target), target);
 });
 
 test("the sample's breakdowns add up to its totals", () => {
