@@ -96,7 +96,7 @@ const pickedRow = (_, i) => {
 const MARKER = 'content: "▸"; color: var(--accent); position: absolute; left: .8rem;';
 
 export const watch = `<section id="watch">
-<div class="heading"><h2>Watch it live</h2><span class="note">Sample data. Run <code>agburn --watch</code> to see yours.</span></div>
+<div class="heading"><h2>Watch it live</h2><span class="note">Sample data. Pick a view or a session.</span></div>
 <div class="tui">
 <fieldset><legend>Session</legend>${FOCUS.map(sessionInput).join("")}</fieldset>
 <div class="bar"><b class="now">agburn</b>
