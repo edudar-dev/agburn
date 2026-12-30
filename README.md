@@ -178,6 +178,8 @@ are that model's, and `main_cost`, `child_cost` and `share_pct` are empty.
 
 Pretty costs show up to three decimal places, with at least two: `$0.005` or `$12.50`.
 Costs are rounded to six decimals first; JSON, JSONL and CSV keep that precision.
+For costs too large to scale safely for rounding, pretty and watch use scientific
+notation (e.g. `$1e308`) and machine-readable reports preserve the original value.
 
 Time windows select trees by latest activity; costs and tokens cover the whole tree's
 lifetime. Stale Claude/Codex files in active trees are read to preserve titles and spans.

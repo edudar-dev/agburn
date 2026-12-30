@@ -7,7 +7,7 @@ use agburn::pricing::{
 use agburn::render::{
     WatchOrder, fmt_duration, fmt_tokens, fmt_usd, render_csv, render_csv_by_model, render_json,
     render_json_by_model, render_jsonl, render_jsonl_by_model, render_pretty,
-    render_pretty_by_model, report_list, row_to_json, watch_details, watch_inspector,
+    render_pretty_by_model, report_list, row_to_json, watch_details, watch_inspector, watch_usd,
 };
 use agburn::timestamps::parse_timestamp;
 use chrono::FixedOffset;
@@ -244,6 +244,19 @@ fn build_titled_row(
         models: Vec::new(),
     };
     select(build_rows(&[session], &metadata).unwrap(), None, None).remove(0)
+}
+
+#[test]
+fn watch_preserves_large_finite_costs() {
+    const SESSION_COST: f64 = 1e308;
+    assert_eq!(watch_usd(SESSION_COST), "$1e308");
+    assert_eq!(fmt_usd(SESSION_COST), "$1e308");
+}
+
+#[test]
+fn json_preserves_largest_finite_cost() {
+    let row = build_row(Agent::Claude, "session", f64::MAX, 0, None, None);
+    assert_eq!(row_to_json(&row, false, None)["total_cost"], f64::MAX);
 }
 
 #[test]
