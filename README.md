@@ -310,6 +310,35 @@ selection for completed channels; stop for separately scoped retry support on pa
 uploads. Before uploading older Homebrew releases without `release-meta.json`, verify
 actual binary compatibility against the rendered formula's requirements.
 
+### Website
+
+One zero-dependency Cloudflare Worker, `agburn-site`, serves `https://agburn.edudar.dev` from
+the modules in `site/`; `site/worker.js` is its entry point.
+
+- `/` and `/index.html` serve the landing page. It runs no client script and loads nothing
+  from other hosts.
+- `/install.sh` and `/install.ps1` serve the latest release's installers, cached for five
+  minutes. The tag comes from GitHub's redirect for a latest download and is named in
+  `x-agburn-release`. If GitHub names no tag, the Worker follows that redirect instead of
+  serving a pinned release.
+- Any other path is 404. Errors are sent with `cache-control: no-store`.
+
+`node --test site/worker.test.mjs` checks the routes; CI and Cloudflare Workers Builds run it.
+
+Merging a change under `site/` to `main` deploys it: Workers Builds runs the tests, then
+`npx wrangler deploy --config site/wrangler.json`. It does not wait for GitHub Actions, so
+merge only when the pull request's checks pass. Pull request branches get a preview
+through `npx wrangler preview`, behind Cloudflare Access. GitHub stores no Cloudflare token.
+
+After a deploy, check that `/`, `/install.sh` and `/install.ps1` answer 200 and an unknown
+path 404, and that every install command on the page works as written.
+
+If Workers Builds is unavailable, the maintainer can deploy by hand:
+`PUT /accounts/{account_id}/workers/scripts/agburn-site` as `multipart/form-data`, with
+`{"main_module":"worker.js","compatibility_date":"2026-01-01"}` as the metadata part and
+every JavaScript module in `site/` except the tests, each under its file name with type
+`application/javascript+module`.
+
 ## License
 
 MIT

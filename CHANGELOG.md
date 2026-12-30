@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- Website: find the latest installers without GitHub's rate-limited API, and stop caching
+  errors.
+
 ## 0.6.0 — 2026-12-30
 
 - Watch: stop scanning session files when you quit with q or Ctrl+C.

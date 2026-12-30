@@ -1,4 +1,11 @@
-const REPO = "edudar-dev/agburn";
+const RELEASES = "https://github.com/edudar-dev/agburn/releases";
+const CACHE_SECONDS = 300;
+const CACHED = { "cache-control": `public, max-age=${CACHE_SECONDS}` };
+const UNCACHED = { "cache-control": "no-store" };
+const EDGE_CACHE = { cf: { cacheTtl: CACHE_SECONDS, cacheEverything: true } };
+const TAGGED_DOWNLOAD = /^\/download\/(v\d+\.\d+\.\d+(?:-[0-9A-Za-z.-]+)?)\//;
+const PAGE_PATHS = new Set(["/", "/index.html"]);
+const INSTALLER_PATHS = new Set(["/install.sh", "/install.ps1"]);
 const PREVIEW = `
     <section class="watch">
       <h2>Interactive watch <small>Sample data</small></h2>
@@ -184,80 +191,62 @@ const HTML = `<!doctype html>
 </body>
 </html>`;
 
-// Returns null when the lookup fails; the reason is logged.
-async function resolveLatestTag() {
+export default {
+  /**
+   * Serves the landing page and the installers of the latest GitHub release; any other
+   * path is 404.
+   * @param {Request} request
+   * @returns {Promise<Response>}
+   */
+  async fetch(request) {
+    const { pathname } = new URL(request.url);
+    if (PAGE_PATHS.has(pathname)) {
+      return new Response(HTML, { headers: { "content-type": "text/html; charset=utf-8", ...CACHED } });
+    }
+    if (INSTALLER_PATHS.has(pathname)) return serveInstaller(pathname.slice(1));
+    return textResponse(404, "Not Found\n", UNCACHED);
+  }
+};
+
+async function serveInstaller(file) {
+  const tag = await latestTag(file);
+  // Following GitHub's own redirect cannot go stale, unlike a tag pinned in this file.
+  const script = await releaseAsset(tag ? `download/${tag}/${file}` : `latest/download/${file}`);
+  const release = tag ? { "x-agburn-release": tag } : {};
+  if (script !== null) return textResponse(200, script, { ...CACHED, ...release });
+  // An error status makes `curl -f` stop, so nothing is piped into a shell.
+  return textResponse(502, "The installer could not be fetched from GitHub.\n", { ...UNCACHED, ...release });
+}
+
+// GitHub redirects a "latest" download to a URL that names the tag. Unlike asking the
+// REST API, this does not count against its hourly limit for anonymous requests, which
+// Workers share with everyone else on the same outgoing address.
+async function latestTag(file) {
+  const url = `${RELEASES}/latest/download/${file}`;
   try {
-    const res = await fetch("https://api.github.com/repos/" + REPO + "/releases/latest", {
-      headers: { "User-Agent": "agburn-site-worker", "Accept": "application/vnd.github+json" },
-      cf: { cacheTtl: 300, cacheEverything: true }
-    });
-    if (!res.ok) {
-      console.error("Latest release lookup returned HTTP " + res.status);
-      return null;
-    }
-    const data = await res.json();
-    if (data && typeof data.tag_name === "string" && data.tag_name.length > 0) {
-      return data.tag_name;
-    }
-    console.error("Latest release lookup returned no tag_name");
+    const response = await fetch(url, { ...EDGE_CACHE, redirect: "manual" });
+    const location = response.headers.get("location") ?? "";
+    const tag = location.startsWith(RELEASES) && location.slice(RELEASES.length).match(TAGGED_DOWNLOAD)?.[1];
+    if (tag) return tag;
+    console.error(`No release tag from ${url}: HTTP ${response.status}`);
   } catch (error) {
-    console.error("Latest release lookup failed: " + error);
+    console.error(`Cannot reach ${url}: ${error}`);
   }
   return null;
 }
 
-async function serveInstaller(filename) {
-  const tag = await resolveLatestTag();
-  // GitHub's `latest` redirect needs no API call, so it still works when the lookup is
-  // rate limited, and it cannot go stale.
-  const releasePath = tag ? "download/" + tag : "latest/download";
-  const releaseUrl = "https://github.com/" + REPO + "/releases/" + releasePath + "/" + filename;
-  let upstream = await fetch(releaseUrl, {
-    headers: { "User-Agent": "agburn-site-worker" },
-    cf: { cacheTtl: 300, cacheEverything: true }
-  });
-  if (!upstream.ok && tag) {
-    const rawUrl = "https://raw.githubusercontent.com/" + REPO + "/" + tag + "/packaging/install/" + filename;
-    upstream = await fetch(rawUrl, {
-      headers: { "User-Agent": "agburn-site-worker" },
-      cf: { cacheTtl: 300, cacheEverything: true }
-    });
+async function releaseAsset(path) {
+  const url = `${RELEASES}/${path}`;
+  try {
+    const response = await fetch(url, EDGE_CACHE);
+    if (response.ok) return await response.text();
+    console.error(`Cannot fetch ${url}: HTTP ${response.status}`);
+  } catch (error) {
+    console.error(`Cannot reach ${url}: ${error}`);
   }
-  if (!upstream.ok) {
-    return new Response("Failed to fetch " + filename + " (" + upstream.status + ")", {
-      status: 502,
-      headers: { "content-type": "text/plain; charset=utf-8" }
-    });
-  }
-  const body = await upstream.text();
-  const headers = {
-    "content-type": "text/plain; charset=utf-8",
-    "cache-control": "public, max-age=300"
-  };
-  if (tag) {
-    headers["x-agburn-release"] = tag;
-  }
-  return new Response(body, { status: 200, headers });
+  return null;
 }
 
-export default {
-  async fetch(request) {
-    const url = new URL(request.url);
-    if (url.pathname === "/" || url.pathname === "/index.html") {
-      return new Response(HTML, {
-        status: 200,
-        headers: {
-          "content-type": "text/html; charset=utf-8",
-          "cache-control": "public, max-age=300"
-        }
-      });
-    }
-    if (url.pathname === "/install.sh") {
-      return serveInstaller("install.sh");
-    }
-    if (url.pathname === "/install.ps1") {
-      return serveInstaller("install.ps1");
-    }
-    return new Response("Not Found", { status: 404 });
-  }
-};
+function textResponse(status, body, headers) {
+  return new Response(body, { status, headers: { "content-type": "text/plain; charset=utf-8", ...headers } });
+}
