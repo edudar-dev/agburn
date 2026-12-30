@@ -48,8 +48,26 @@ fn run(args: &[impl AsRef<OsStr>]) -> Output {
 
 #[cfg(unix)]
 fn write_exec(path: &Path, body: &str) {
+    use std::io::Write;
     use std::os::unix::fs::PermissionsExt;
-    fs::write(path, format!("#!/bin/sh\n{body}\n")).unwrap();
+    use std::process::Stdio;
+    // Linux refuses to execute a file that any process holds open for writing. A test
+    // thread that spawns while this process has the script open passes the descriptor
+    // to its child until that child calls exec, so only a separate process may open it.
+    let mut writer = Command::new("/bin/sh")
+        .args(["-c", r#"cat > "$1""#, "sh"])
+        .arg(path)
+        .stdin(Stdio::piped())
+        .spawn()
+        .unwrap();
+    let script = format!("#!/bin/sh\n{body}\n");
+    writer
+        .stdin
+        .take()
+        .unwrap()
+        .write_all(script.as_bytes())
+        .unwrap();
+    assert!(writer.wait().unwrap().success());
     fs::set_permissions(path, fs::Permissions::from_mode(0o700)).unwrap();
 }
 

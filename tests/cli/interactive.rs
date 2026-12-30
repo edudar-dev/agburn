@@ -395,7 +395,8 @@ fn dashboard_scales_large_finite_costs_before_filling_the_bar() {
     watch.resize(120, 24);
     watch.key(b"2");
     let frame = watch.until("q Quit");
-    let bar = frame.lines().find(|line| line.contains("100.0%")).unwrap();
+    let bar = frame.lines().find(|line| line.contains("100.0%"));
+    let bar = bar.unwrap_or_else(|| panic!("no spend bar: {frame:?}"));
     assert!(bar.contains("$1.000e308"));
     assert!(bar.contains('█') && bar.width() <= 120);
     watch.quit(b"q");
