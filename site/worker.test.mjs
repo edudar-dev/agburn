@@ -4,6 +4,7 @@ import { readdirSync, readFileSync } from "node:fs";
 import { beforeEach, mock, test } from "node:test";
 
 import { ICON } from "./icon.js";
+import { childCost, SESSIONS, totalCost } from "./sample.js";
 import worker from "./worker.js";
 
 const REPO_URL = "https://github.com/edudar-dev/agburn";
@@ -40,6 +41,25 @@ function loggedText() {
   return logged.mock.calls.map((call) => call.arguments.join(" ")).join("\n");
 }
 
+async function homePage(path = "/") {
+  mock.method(globalThis, "fetch", unreachable);
+  const response = await worker.fetch(new Request("https://agburn.edudar.dev" + path));
+  assert.equal(response.status, 200);
+  return response.text();
+}
+
+test("both home routes serve the same page", async () => {
+  assert.equal(await homePage("/index.html"), await homePage("/"));
+});
+
+test("the page runs no script and loads nothing from other hosts", async () => {
+  const page = await homePage();
+
+  assert.doesNotMatch(page, /<script|<img|<iframe|@import|\son\w+=/i);
+  assert.doesNotMatch(page, /(?:src|<link[^>]*href)="(?!data:)/);
+  assert.doesNotMatch(page, /url\((?!#)/);
+});
+
 test("both home routes show the watch preview before the published installers", async () => {
   const fetch = mock.method(globalThis, "fetch", () => {
     throw new Error("unexpected network request");
@@ -62,6 +82,15 @@ test("both home routes show the watch preview before the published installers", 
     assert.match(preview, /70\.0%/);
   }
   assert.equal(fetch.mock.callCount(), 0);
+});
+
+test("the sample's breakdowns add up to its totals", () => {
+  assert.equal(SESSIONS.reduce((sum, session) => sum + totalCost(session), 0), 20);
+  for (const session of SESSIONS.filter(({ models }) => models)) {
+    assert.equal(session.models.reduce((sum, [, cost]) => sum + cost, 0), totalCost(session));
+    assert.equal(session.children.reduce((sum, { share }) => sum + Number.parseFloat(share), 0), 100);
+    assert.equal(childCost(session), 4);
+  }
 });
 
 const ICONS = new URL("../assets/icons/", import.meta.url);
