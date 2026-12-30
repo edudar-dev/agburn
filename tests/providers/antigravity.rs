@@ -411,6 +411,69 @@ fn extracts_parent_id_from_trajectory_metadata_blob_and_ignores_self_links() {
 }
 
 #[test]
+fn conflicting_worker_claims_across_data_roots_leave_the_worker_separate() {
+    let home = TempHome::new("conflicting_worker");
+    let worker = "cccccccc-cccc-cccc-cccc-cccccccccccc";
+    for (root, parent) in [
+        ("antigravity", "aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa"),
+        ("antigravity-cli", "bbbbbbbb-bbbb-bbbb-bbbb-bbbbbbbbbbbb"),
+    ] {
+        let conv = home.path().join(".gemini").join(root).join("conversations");
+        fs::create_dir_all(&conv).unwrap();
+        let db = rusqlite::Connection::open(conv.join(format!("{parent}.db"))).unwrap();
+        db.execute_batch("CREATE TABLE steps (step_type INTEGER, step_payload BLOB);")
+            .unwrap();
+        let payload = format!(
+            r#"{{"Arguments":{{}},"ServerName":"telra_workers","ToolName":"spawn_worker"}}
+{{"content":[],"structuredContent":{{"worker_id":"one","workers":[
+{{"worker_id":"one","session_id":"{worker}"}}]}}}}"#
+        );
+        db.execute("INSERT INTO steps VALUES (132, ?1)", [payload.as_bytes()])
+            .unwrap();
+    }
+    let mut meta = Metadata::default();
+    let warnings = collect_antigravity(home.path(), &HostDirs::default(), None, &mut meta);
+    assert!(warnings.is_empty());
+    assert_eq!(meta.root_of(&ag_key(worker)), ag_key(worker));
+}
+
+#[test]
+fn worker_links_require_a_matching_spawn_result_and_preserve_native_parents() {
+    let home = TempHome::new("worker_links");
+    let conv = home.path().join(".gemini/antigravity/conversations");
+    fs::create_dir_all(&conv).unwrap();
+    let parent = "aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa";
+    let child = "bbbbbbbb-bbbb-bbbb-bbbb-bbbbbbbbbbbb";
+    let other = "cccccccc-cccc-cccc-cccc-cccccccccccc";
+    let native = "dddddddd-dddd-dddd-dddd-dddddddddddd";
+    let link = format!("\x2a\x24{native}\x32\x24{native}");
+    write_swarm_db(
+        &conv.join(format!("{child}.db")),
+        "CREATE TABLE trajectory_metadata_blob (data BLOB);",
+        Some(link.as_bytes()),
+    );
+    let db = rusqlite::Connection::open(conv.join(format!("{parent}.db"))).unwrap();
+    db.execute_batch("CREATE TABLE steps (step_type INTEGER, step_payload BLOB);")
+        .unwrap();
+    for (server, worker) in [("tether_workers", "one"), ("other", "two")] {
+        let payload = format!(
+            r#"{{"Arguments":{{}},"ServerName":"{server}","ToolName":"spawn_worker"}}
+{{"content":[],"structuredContent":{{"worker_id":"{worker}","workers":[
+{{"worker_id":"one","session_id":"{child}"}},
+{{"worker_id":"two","session_id":"{other}"}}]}}}}"#
+        );
+        db.execute("INSERT INTO steps VALUES (132, ?1)", [payload.as_bytes()])
+            .unwrap();
+    }
+    drop(db);
+    let mut meta = Metadata::default();
+    let warnings = collect_antigravity(home.path(), &HostDirs::default(), None, &mut meta);
+    assert!(warnings.is_empty());
+    assert_eq!(meta.root_of(&ag_key(child)), ag_key(native));
+    assert_eq!(meta.root_of(&ag_key(other)), ag_key(other));
+}
+
+#[test]
 fn time_window_preserves_stale_antigravity_child_under_active_root() {
     let home = TempHome::new("ag_stale_tree");
     let conv = home.path().join(".gemini/antigravity/conversations");
