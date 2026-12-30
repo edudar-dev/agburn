@@ -4,7 +4,10 @@ const RELEASES = "https://github.com/edudar-dev/agburn/releases";
 const CACHE_SECONDS = 300;
 const CACHED = { "cache-control": `public, max-age=${CACHE_SECONDS}` };
 const UNCACHED = { "cache-control": "no-store" };
-const EDGE_CACHE = { cf: { cacheTtl: CACHE_SECONDS, cacheEverything: true } };
+// A negative lifetime keeps GitHub's errors out of the cache, so they end when GitHub recovers.
+const EDGE_CACHE = {
+  cf: { cacheEverything: true, cacheTtlByStatus: { "200-399": CACHE_SECONDS, "400-599": -1 } }
+};
 const TAGGED_DOWNLOAD = /^\/download\/(v\d+\.\d+\.\d+(?:-[0-9A-Za-z.-]+)?)\//;
 const PAGE_PATHS = new Set(["/", "/index.html"]);
 const INSTALLER_PATHS = new Set(["/install.sh", "/install.ps1"]);

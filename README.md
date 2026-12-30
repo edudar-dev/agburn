@@ -331,7 +331,8 @@ the modules in `site/`; `site/worker.js` is its entry point.
 - `/install.sh` and `/install.ps1` serve the latest release's installers, cached for five
   minutes. The tag comes from GitHub's redirect for a latest download and is named in
   `x-agburn-release`. If GitHub names no tag, the Worker follows that redirect instead of
-  serving a pinned release.
+  serving a pinned release. The edge keeps GitHub's successes and redirects for those five
+  minutes, never its errors.
 - Any other path is 404. Errors are sent with `cache-control: no-store`.
 
 `node --test site/worker.test.mjs` checks the routes; CI and Cloudflare Workers Builds run it.
