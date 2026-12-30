@@ -323,17 +323,21 @@ the modules in `site/`; `site/worker.js` is its entry point.
   serving a pinned release.
 - Any other path is 404. Errors are sent with `cache-control: no-store`.
 
-`node --test site/worker.test.mjs` checks the routes; CI runs it.
+`node --test site/worker.test.mjs` checks the routes; CI and Cloudflare Workers Builds run it.
 
-Deployment is by hand through the Cloudflare API, so GitHub stores no Cloudflare token, and
-the maintainer approves each one:
+Merging a change under `site/` to `main` deploys it: Workers Builds runs the tests, then
+`npx wrangler deploy --config site/wrangler.json`. It does not wait for GitHub Actions, so
+merge only when the pull request's checks pass. Pull request branches get a preview
+through `npx wrangler preview`, behind Cloudflare Access. GitHub stores no Cloudflare token.
 
-1. `PUT /accounts/{account_id}/workers/scripts/agburn-site` as `multipart/form-data`, with
-   `{"main_module":"worker.js","compatibility_date":"2026-01-01"}` as the metadata part.
-   Upload every JavaScript module in `site/` except the tests, each under its file name with
-   type `application/javascript+module`.
-2. Check that `/`, `/install.sh` and `/install.ps1` answer 200 and an unknown path 404, and
-   that every install command on the page works as written.
+After a deploy, check that `/`, `/install.sh` and `/install.ps1` answer 200 and an unknown
+path 404, and that every install command on the page works as written.
+
+If Workers Builds is unavailable, the maintainer can deploy by hand:
+`PUT /accounts/{account_id}/workers/scripts/agburn-site` as `multipart/form-data`, with
+`{"main_module":"worker.js","compatibility_date":"2026-01-01"}` as the metadata part and
+every JavaScript module in `site/` except the tests, each under its file name with type
+`application/javascript+module`.
 
 ## License
 
