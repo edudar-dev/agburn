@@ -1,6 +1,7 @@
 mod roots;
+mod workers;
 
-use std::collections::HashSet;
+use std::collections::{HashMap, HashSet};
 use std::fs::{self, File};
 use std::io::Read;
 use std::path::{Path, PathBuf};
@@ -37,14 +38,13 @@ pub fn collect_antigravity(
     meta: &mut Metadata,
 ) -> Vec<String> {
     let mut warnings = Vec::new();
-    for root in roots::data_roots(home, hosts, &mut warnings) {
-        let is_cli = root
-            .file_name()
-            .and_then(|n| n.to_str())
-            .is_some_and(|n| n.contains("antigravity-cli"));
-        collect_annotations(&root, meta, &mut warnings);
-        collect_conversations(&root, is_cli, since, meta, &mut warnings);
-        collect_brain(&root, meta, &mut warnings);
+    let roots = roots::data_roots(home, hosts, &mut warnings);
+    for root in &roots {
+        collect_annotations(root, meta, &mut warnings);
+    }
+    collect_conversations(&roots, since, meta, &mut warnings);
+    for root in &roots {
+        collect_brain(root, meta, &mut warnings);
     }
     warnings
 }
@@ -144,26 +144,40 @@ struct ConversationDb {
     path: PathBuf,
     key: SessionKey,
     blob: Option<Vec<u8>>,
+    is_cli: bool,
 }
 
 fn collect_conversations(
-    root: &Path,
-    is_cli: bool,
+    roots: &[PathBuf],
     since: Option<Timestamp>,
     meta: &mut Metadata,
     warnings: &mut Vec<String>,
 ) {
-    let dir = root.join("conversations");
     let Some(utc_offset) = FixedOffset::east_opt(0) else {
         return;
     };
-    if !dir.is_dir() {
-        return;
-    }
 
+    // An IDE session can spawn a CLI worker in a different data root.
+    let mut paths = Vec::new();
+    for root in roots {
+        let dir = root.join("conversations");
+        if !dir.is_dir() {
+            continue;
+        }
+        let is_cli = root
+            .file_name()
+            .and_then(|n| n.to_str())
+            .is_some_and(|n| n.contains("antigravity-cli"));
+        paths.extend(
+            read_dir_sorted(&dir, warnings)
+                .into_iter()
+                .map(|path| (path, is_cli)),
+        );
+    }
     let mut dbs = Vec::new();
     let mut active_keys = Vec::new();
-    for db in read_dir_sorted(&dir, warnings) {
+    let mut spawned = HashMap::new();
+    for (db, is_cli) in paths {
         if db.extension().and_then(|e| e.to_str()) != Some("db") {
             continue;
         }
@@ -178,7 +192,18 @@ fn collect_conversations(
             agent: Agent::Antigravity,
             id: sid.to_string(),
         };
-        let blob = read_trajectory_blob(&db);
+        let connection = open_conversation(&db);
+        let blob = connection.as_ref().and_then(read_trajectory_blob);
+        if let Some(connection) = connection
+            && let Err(err) = workers::collect_links(&connection, sid, &mut spawned)
+            // Like the trajectory reader, retain spans for non-SQLite files.
+            && err.sqlite_error_code() != Some(rusqlite::ErrorCode::NotADatabase)
+        {
+            warnings.push(format!(
+                "antigravity: failed to read worker links from {}: {err}",
+                db.display()
+            ));
+        }
         if let Some(parent_id) = blob.as_deref().and_then(|b| extract_parent_id(b, sid)) {
             meta.record(
                 key.clone(),
@@ -195,7 +220,26 @@ fn collect_conversations(
             path: db,
             key,
             blob,
+            is_cli,
         });
+    }
+
+    // A native link is authoritative. Repeated spawn results from different parents
+    // are ambiguous, so leave those workers separate.
+    for (id, parent_id) in spawned {
+        let key = SessionKey {
+            agent: Agent::Antigravity,
+            id,
+        };
+        if parent_id.is_some() && meta.get(&key).is_none_or(|r| r.parent_id.is_none()) {
+            meta.record(
+                key,
+                SessionMetadata {
+                    parent_id,
+                    ..SessionMetadata::default()
+                },
+            );
+        }
     }
 
     let active_roots: Option<HashSet<SessionKey>> =
@@ -245,14 +289,14 @@ fn collect_conversations(
         if !has_title {
             if let Some(name) = entry.blob.as_deref().and_then(extract_swarm_worker) {
                 record_title(meta, &entry.key.id, format!("Swarm worker: {name}"));
-            } else if is_cli {
+            } else if entry.is_cli {
                 record_title(meta, &entry.key.id, CLI_FALLBACK_TITLE.to_string());
             }
         }
     }
 }
 
-fn read_trajectory_blob(db: &Path) -> Option<Vec<u8>> {
+fn open_conversation(db: &Path) -> Option<Connection> {
     let con = Connection::open_with_flags(
         db,
         OpenFlags::SQLITE_OPEN_READ_ONLY | OpenFlags::SQLITE_OPEN_NO_MUTEX,
@@ -260,6 +304,10 @@ fn read_trajectory_blob(db: &Path) -> Option<Vec<u8>> {
     .ok()?;
     con.busy_timeout(Duration::from_millis(SQLITE_BUSY_TIMEOUT_MS))
         .ok()?;
+    Some(con)
+}
+
+fn read_trajectory_blob(con: &Connection) -> Option<Vec<u8>> {
     let mut stmt = con
         .prepare("SELECT * FROM trajectory_metadata_blob LIMIT 1")
         .ok()?;

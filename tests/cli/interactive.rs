@@ -59,6 +59,16 @@ impl Watch {
 
     fn terminal(script: &str, args: &[&str], no_color: &str, colors: &str) -> Self {
         let home = TempDir::new("interactive");
+        Self::terminal_for((home, "codex"), script, args, no_color, colors)
+    }
+
+    fn terminal_for(
+        (home, agent): (TempDir, &str),
+        script: &str,
+        args: &[&str],
+        no_color: &str,
+        colors: &str,
+    ) -> Self {
         let pricing = home.0.join("pricing");
         write_exec(&pricing, script);
         let (master, slave) = terminal_pair();
@@ -77,7 +87,7 @@ impl Watch {
             .env("COLORTERM", "truecolor")
             .env("COLORFGBG", colors)
             .env("TERM", "xterm-256color")
-            .args(["--watch", "-a", "codex"])
+            .args(["--watch", "-a", agent])
             .args(args)
             .stdin(slave.try_clone().unwrap())
             .stdout(slave.try_clone().unwrap())
@@ -593,6 +603,69 @@ fn watch_uses_terminal_theme_and_resets_before_leaving() {
         assert!(frame.contains("▸ \x1b[") && frame.contains("codex"));
         watch.quit(b"q");
     }
+}
+
+#[test]
+fn explorer_opens_both_antigravity_subagents_and_counts_each_cost_once() {
+    let home = TempDir::new("antigravity-explorer");
+    let conversations = home.0.join(".gemini/antigravity/conversations");
+    fs::create_dir_all(&conversations).unwrap();
+    let parent = "aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa";
+    let first = "bbbbbbbb-bbbb-bbbb-bbbb-bbbbbbbbbbbb";
+    let second = "cccccccc-cccc-cccc-cccc-cccccccccccc";
+    for id in [parent, first, second] {
+        let db = rusqlite::Connection::open(conversations.join(format!("{id}.db"))).unwrap();
+        db.execute_batch("CREATE TABLE trajectory_metadata_blob (data BLOB);")
+            .unwrap();
+        db.execute(
+            "INSERT INTO trajectory_metadata_blob VALUES (?1)",
+            [format!("\x32\x24{id}").as_bytes()],
+        )
+        .unwrap();
+    }
+    let db = rusqlite::Connection::open(conversations.join(format!("{parent}.db"))).unwrap();
+    db.execute_batch("CREATE TABLE steps (step_type INTEGER, step_payload BLOB);")
+        .unwrap();
+    for worker in ["one", "two", "one"] {
+        let payload = format!(
+            r#"{{"Arguments":{{}},"ServerName":"telra_workers","ToolName":"spawn_worker"}}
+{{"content":[],"structuredContent":{{"worker_id":"{worker}","workers":[
+{{"worker_id":"one","session_id":"{first}"}},
+{{"worker_id":"two","session_id":"{second}"}},
+{{"worker_id":"unrelated","session_id":"dddddddd-dddd-dddd-dddd-dddddddddddd"}}]}}}}"#
+        );
+        db.execute("INSERT INTO steps VALUES (132, ?1)", [payload.as_bytes()])
+            .unwrap();
+    }
+    drop(db);
+    let script = format!(
+        r#"echo '[{{"sessionId":"{parent}","totalCost":1.0}},
+{{"sessionId":"{first}","totalCost":0.1}},
+{{"sessionId":"{second}","totalCost":0.2}}]'"#
+    );
+    let mut watch = Watch::terminal_for((home, "antigravity"), &script, &[], "1", "0;15");
+    let roots = watch.until("q Quit");
+    assert!(roots.contains("KIDS") && roots.contains("2 →"), "{roots}");
+    let row = roots
+        .lines()
+        .find(|line| line.contains("#aaaaaaaa"))
+        .unwrap();
+    assert!(row.split('│').map(str::trim).any(|field| field == "+2"));
+    assert!(row.contains("$1.300") && roots.contains("1 session"));
+    assert!(!roots.contains("#bbbbbbbb") && !roots.contains("#cccccccc"));
+    for (label, amount) in [("Main", "$1.000"), ("Child", "$0.300")] {
+        assert!(
+            roots
+                .lines()
+                .any(|line| line.contains(label) && line.contains(amount)),
+            "{roots}"
+        );
+    }
+    watch.key(b"\x1b[C");
+    let children = watch.until("q Quit");
+    assert!(children.contains("Share of CHILD"));
+    assert!(children.contains("$0.100") && children.contains("$0.200"));
+    watch.quit(b"q");
 }
 
 #[test]
