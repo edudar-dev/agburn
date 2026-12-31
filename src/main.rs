@@ -325,6 +325,12 @@ fn collect_sessions(
     sessions.retain(|session| selected_agent.is_none_or(|agent| session.key.agent == agent));
     let scan = Scan(cancelled);
     let mut meta = Metadata::default();
+    if cancelled.is_some() && selected_agent.is_none() {
+        meta.launches = Some(agburn::launch::Launches::new(
+            home.clone(),
+            std::env::temp_dir(),
+        ));
+    }
     let mut warnings = Vec::new();
     if matches!(opts.agent, AgentFilter::All | AgentFilter::Claude) {
         warnings.extend(scan_claude(&home, cutoff, &mut meta, scan));

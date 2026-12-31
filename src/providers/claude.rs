@@ -1,4 +1,6 @@
-use std::collections::HashSet;
+mod commands;
+
+use std::collections::{HashMap, HashSet};
 use std::fs::File;
 use std::io::BufReader;
 use std::path::{Component, Path, PathBuf};
@@ -25,6 +27,7 @@ struct DiscoveredFile {
 
 #[derive(Default)]
 struct SessionScan {
+    commands: Option<commands::Commands>,
     first: Option<Timestamp>,
     last: Option<Timestamp>,
     custom: Option<String>,
@@ -124,8 +127,9 @@ fn read_sessions(
         .min(MAX_READERS)
         .min(entries.len());
     // File sizes vary widely. Let each reader claim another file as it finishes.
-    let mut results = vec![None; entries.len()];
+    let mut results: Vec<_> = (0..entries.len()).map(|_| None).collect();
     let remaining = Mutex::new(entries.iter().zip(&mut results));
+    let track = meta.launches.is_some();
     let read_next = || {
         while !scan.cancelled() {
             let next = match remaining.lock() {
@@ -136,7 +140,7 @@ fn read_sessions(
                 return;
             };
             let mut notices = Vec::new();
-            let record = read_session(entry, &mut notices, scan);
+            let record = read_session(entry, &mut notices, scan, track);
             *result = Some((record, notices));
         }
     };
@@ -156,6 +160,7 @@ fn read_sessions(
             }
         }
     });
+    let mut commands = HashMap::<SessionKey, commands::Commands>::new();
     for (entry, result) in entries.iter().zip(results) {
         if scan.cancelled() {
             return;
@@ -165,10 +170,21 @@ fn read_sessions(
                 warnings.extend(notices);
                 record
             }
-            None => read_session(entry, warnings, scan),
+            None => read_session(entry, warnings, scan, track),
         };
-        if let Some(record) = record {
+        if let Some((record, calls)) = record {
+            if let Some(calls) = calls {
+                commands
+                    .entry(meta.root_of(&entry.key))
+                    .or_default()
+                    .merge(calls);
+            }
             meta.record(entry.key.clone(), record);
+        }
+    }
+    if let Some(launches) = &mut meta.launches {
+        for (root, calls) in commands {
+            calls.finish(root, launches, scan);
         }
     }
 }
@@ -196,7 +212,8 @@ fn read_session(
     entry: &DiscoveredFile,
     warnings: &mut Vec<String>,
     scan: Scan,
-) -> Option<SessionMetadata> {
+    track: bool,
+) -> Option<(SessionMetadata, Option<commands::Commands>)> {
     let path = &entry.path;
     let file = match File::open(path) {
         Ok(file) => file,
@@ -207,14 +224,17 @@ fn read_session(
     };
     let mut reader = BufReader::new(file);
     let mut buf = Vec::new();
-    let mut session = SessionScan::default();
+    let mut session = SessionScan {
+        commands: track.then(commands::Commands::default),
+        ..SessionScan::default()
+    };
     loop {
         buf.clear();
         match scan.read_line(&mut reader, &mut buf) {
             Ok(0) => break,
             Ok(_) => {
                 let line = String::from_utf8_lossy(&buf);
-                scan_line(&line, &mut session);
+                scan_line(&entry.key, &line, &mut session);
             }
             Err(err) => {
                 warnings.push(format!("claude: failed to read {}: {err}", path.display()));
@@ -234,19 +254,25 @@ fn read_session(
                 .unwrap_or_else(|| UNTITLED.to_string()),
         )
     };
-    Some(SessionMetadata {
-        title,
-        started: session.first,
-        updated: session.last,
-        parent_id: None,
-    })
+    Some((
+        SessionMetadata {
+            title,
+            started: session.first,
+            updated: session.last,
+            parent_id: None,
+        },
+        session.commands,
+    ))
 }
 
-fn scan_line(line: &str, scan: &mut SessionScan) {
+fn scan_line(key: &SessionKey, line: &str, scan: &mut SessionScan) {
     let Ok(Value::Object(obj)) = serde_json::from_str::<Value>(line) else {
         return;
     };
     if let Some(ts) = extract_timestamp(&obj) {
+        if let Some(commands) = &mut scan.commands {
+            commands.record(key, &obj, ts);
+        }
         scan.first = Some(scan.first.map_or(ts, |prev| prev.min(ts)));
         scan.last = Some(scan.last.map_or(ts, |prev| prev.max(ts)));
     }

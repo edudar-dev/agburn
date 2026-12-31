@@ -608,6 +608,51 @@ fn watch_uses_terminal_theme_and_resets_before_leaving() {
 }
 
 #[test]
+fn details_show_only_a_unique_launcher_from_a_background_subagent_command() {
+    let home = TempDir::new("launcher");
+    let subagents = home.0.join(".claude/projects/repo/parent/subagents");
+    fs::create_dir_all(&subagents).unwrap();
+    fs::write(
+        subagents.parent().unwrap().with_extension("jsonl"),
+        r#"{"type":"custom-title","customTitle":"Build sample"}"#,
+    )
+    .unwrap();
+    fs::write(subagents.join("agent-one.jsonl"), r#"{"type":"assistant","timestamp":"2026-01-01T00:00:00Z","cwd":"/work/repo","message":{"content":[{"type":"tool_use","name":"Bash","id":"call","input":{"command":"run","run_in_background":true}}]}}
+{"type":"user","timestamp":"2026-01-01T00:00:01Z","message":{"content":[{"type":"tool_result","tool_use_id":"call"}]},"toolUseResult":{"backgroundTaskId":"job"}}
+{"type":"user","timestamp":"2026-01-01T00:00:03Z","message":{"content":"<task-notification>\n<task-id>job</task-id>\n<tool-use-id>call</tool-use-id>\n<status>completed</status>\n</task-notification>"}}"#).unwrap();
+    let conversations = home.0.join(".gemini/antigravity-cli/conversations");
+    fs::create_dir_all(&conversations).unwrap();
+    let db = rusqlite::Connection::open(conversations.join("child.db")).unwrap();
+    db.execute_batch(
+        "CREATE TABLE trajectory_meta (source INTEGER);
+        INSERT INTO trajectory_meta VALUES (17);
+        CREATE TABLE trajectory_metadata_blob (id TEXT, data BLOB);",
+    )
+    .unwrap();
+    // Field 2 is a protobuf timestamp, field 7 a workspace URI.
+    let blob = b"\x12\x06\x08\x82\xf2\xd6\xca\x06\x3a\x11file:///work/repo";
+    db.execute(
+        "INSERT INTO trajectory_metadata_blob VALUES ('meta', ?1)",
+        [blob.as_slice()],
+    )
+    .unwrap();
+    drop(db);
+    let script = r#"echo '[{"agent":"antigravity","sessionId":"child","totalCost":1},{"agent":"claude","sessionId":"parent","totalCost":2}]'"#;
+    let mut watch = Watch::terminal_for((home, "all"), script, &[], "1", "0;15");
+    let roots = watch.until("q Quit");
+    assert!(!roots.contains("Launched by"));
+    assert!(roots.contains("$3.000"));
+    watch.key(b"\r");
+    let details = watch.until("Cache hit");
+    assert!(
+        details.contains("Launched by  claude  Build sample"),
+        "{details}"
+    );
+    assert!(details.contains("Total    $1.000"));
+    watch.quit(b"q");
+}
+
+#[test]
 fn explorer_opens_both_antigravity_subagents_and_counts_each_cost_once() {
     let home = TempDir::new("antigravity-explorer");
     let conversations = home.0.join(".gemini/antigravity/conversations");
