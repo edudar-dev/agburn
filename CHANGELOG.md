@@ -14,6 +14,8 @@
 
 - CLI: always display three decimal places for costs in pretty and watch output.
 - CLI: preserve large finite costs that overflow during rounding in reports and watch.
+- CLI: group Antigravity workers from direct Telra spawn results, including per-session
+  Telra buses, and handle metadata before the content in Telra and Tether results.
 - CLI: fold Antigravity workers spawned through Telra or Tether into their caller's
   session when the spawn result identifies the worker's session.
 - CLI: fit grouped inspector fields into three columns in stacked Explorer at 80–119 columns.

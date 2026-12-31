@@ -236,8 +236,9 @@ Output includes chat titles and the start of your first prompt; review it before
 The Antigravity formats are undocumented and were reverse-engineered, so titles and
 parent links there may disappear after an Antigravity update. Antigravity subagent
 parent links come from `trajectory_metadata_blob`. When a worker has no native parent,
-agburn also checks structured Telra and Tether `spawn_worker` results in the caller's
-conversation database. `STARTED` remains a filesystem birthtime (or mtime where
+agburn checks Telra and Tether `spawn_worker` results in the caller's conversation
+database for a direct session ID or a matching worker in the returned list.
+`STARTED` remains a filesystem birthtime (or mtime where
 unsupported) estimate.
 
 ## Development

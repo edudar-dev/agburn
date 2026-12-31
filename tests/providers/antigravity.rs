@@ -455,12 +455,18 @@ fn worker_links_require_a_matching_spawn_result_and_preserve_native_parents() {
     let db = rusqlite::Connection::open(conv.join(format!("{parent}.db"))).unwrap();
     db.execute_batch("CREATE TABLE steps (step_type INTEGER, step_payload BLOB);")
         .unwrap();
-    for (server, worker) in [("tether_workers", "one"), ("other", "two")] {
+    let spawned = "eeeeeeee-eeee-eeee-eeee-eeeeeeeeeeee";
+    for (server, worker) in [
+        ("tether_workers", "one"),
+        ("other", "two"),
+        ("telra_workers", "three"),
+    ] {
         let payload = format!(
             r#"{{"Arguments":{{}},"ServerName":"{server}","ToolName":"spawn_worker"}}
-{{"content":[],"structuredContent":{{"worker_id":"{worker}","workers":[
+{{"_meta":{{}},"content":[],"structuredContent":{{"worker_id":"{worker}","workers":[
 {{"worker_id":"one","session_id":"{child}"}},
-{{"worker_id":"two","session_id":"{other}"}}]}}}}"#
+{{"worker_id":"two","session_id":"{other}"}},
+{{"worker_id":"three","session_id":"{spawned}"}}]}}}}"#
         );
         db.execute("INSERT INTO steps VALUES (132, ?1)", [payload.as_bytes()])
             .unwrap();
@@ -471,6 +477,31 @@ fn worker_links_require_a_matching_spawn_result_and_preserve_native_parents() {
     assert!(warnings.is_empty());
     assert_eq!(meta.root_of(&ag_key(child)), ag_key(native));
     assert_eq!(meta.root_of(&ag_key(other)), ag_key(other));
+    assert_eq!(meta.root_of(&ag_key(spawned)), ag_key(parent));
+}
+
+#[test]
+fn worker_links_use_the_snapshot_after_a_direct_result_without_a_session() {
+    let home = TempHome::new("worker_snapshot");
+    let conv = home.path().join(".gemini/antigravity/conversations");
+    fs::create_dir_all(&conv).unwrap();
+    let parent = "aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa";
+    let child = "bbbbbbbb-bbbb-bbbb-bbbb-bbbbbbbbbbbb";
+    let db = rusqlite::Connection::open(conv.join(format!("{parent}.db"))).unwrap();
+    db.execute_batch("CREATE TABLE steps (step_type INTEGER, step_payload BLOB);")
+        .unwrap();
+    let payload = format!(
+        r#"{{"Arguments":{{}},"ServerName":"telra_workers","ToolName":"spawn_worker"}}
+{{"worker_id":"one","conversation_id":"{parent}"}}
+{{"content":[],"structuredContent":{{"worker_id":"one","workers":[
+{{"worker_id":"one","session_id":"{child}"}}]}}}}"#
+    );
+    db.execute("INSERT INTO steps VALUES (132, ?1)", [payload.as_bytes()])
+        .unwrap();
+    drop(db);
+    let mut meta = Metadata::default();
+    collect_antigravity(home.path(), &HostDirs::default(), None, &mut meta);
+    assert_eq!(meta.root_of(&ag_key(child)), ag_key(parent));
 }
 
 #[test]
