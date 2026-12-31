@@ -31,6 +31,18 @@ pub struct Metadata {
 }
 
 impl Metadata {
+    /// Join independent provider scans. Session and start keys are agent-qualified.
+    pub fn merge_agent(&mut self, other: Self) {
+        self.sessions.extend(other.sessions);
+        if let Some(launches) = other.launches {
+            if let Some(existing) = &mut self.launches {
+                existing.merge_agent(launches);
+            } else {
+                self.launches = Some(launches);
+            }
+        }
+    }
+
     /// Merge a record: widen spans and replace provided titles/parents, including "".
     /// Missing fields preserve existing values; timestamps compare by instant.
     pub fn record(&mut self, key: SessionKey, record: SessionMetadata) {

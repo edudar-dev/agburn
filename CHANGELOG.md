@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- Watch: link Codex commands to Antigravity CLI and `codex exec` sessions, and Claude
+  commands to `codex exec` sessions.
+
 - Watch: show `Launched by` in Antigravity CLI details when a unique Claude session
   matches the starting folder and command interval.
 

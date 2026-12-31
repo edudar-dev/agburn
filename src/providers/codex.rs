@@ -1,7 +1,9 @@
 use std::collections::HashSet;
 use std::fs::{self, File};
 use std::io::{self, BufRead, BufReader, ErrorKind, Read, Seek, SeekFrom};
-use std::path::Path;
+use std::path::{Path, PathBuf};
+
+use crate::launch::{Command, Launches};
 
 use serde_json::{Map, Value};
 
@@ -18,6 +20,7 @@ struct SessionHeader {
     key: SessionKey,
     parent_id: Option<String>,
     start: Option<Timestamp>,
+    exec_folder: Option<PathBuf>,
 }
 
 /// Collect Codex CLI session metadata from `~/.codex/session_index.jsonl` and
@@ -83,7 +86,7 @@ pub fn scan_codex(
         if !stale(&path, since) {
             active_keys.push(header.key.clone());
         }
-        headers.push((path, header.key, header.start));
+        headers.push((path, header.key, header.start, header.exec_folder));
     }
 
     let active_roots: HashSet<SessionKey> = active_keys
@@ -91,14 +94,30 @@ pub fn scan_codex(
         .take_while(|_| !scan.cancelled())
         .map(|k| meta.root_of(k))
         .collect();
-    for (path, key, start) in headers {
+    for (path, key, start, folder) in headers {
         if scan.cancelled() {
             return warnings;
         }
-        if active_roots.contains(&meta.root_of(&key)) {
+        let root = meta.root_of(&key);
+        if active_roots.contains(&root) {
+            if let Some(launches) = &mut meta.launches
+                && let (Some(at), Some(folder)) = (start, folder)
+                && root == key
+            {
+                launches.start(key.clone(), at, folder);
+            }
             let last_activity = if is_compressed(&path) {
-                read_compressed_tail_timestamp(&path, &mut warnings, scan)
+                read_compressed_tail_timestamp(
+                    &path,
+                    &root,
+                    meta.launches.as_mut(),
+                    &mut warnings,
+                    scan,
+                )
             } else {
+                if let Some(launches) = &mut meta.launches {
+                    read_commands(&path, &root, launches, &mut warnings, scan);
+                }
                 read_tail_timestamp(&path, &mut warnings, scan)
             };
             let end = last_activity.or(start);
@@ -202,8 +221,131 @@ fn read_header(path: &Path, warnings: &mut Vec<String>, scan: Scan) -> Option<Se
             id: id.to_string(),
         },
         parent_id: extract_parent_id(payload),
+        exec_folder: (head.get("type").and_then(Value::as_str) == Some("session_meta")
+            && payload.get("source").and_then(Value::as_str) == Some("exec"))
+        .then(|| folder(payload.get("cwd")?))
+        .flatten(),
         start,
     })
+}
+
+fn folder(value: &Value) -> Option<PathBuf> {
+    let cwd = value.as_str()?;
+    if cwd.starts_with("file:") {
+        return super::file_uri(cwd.as_bytes());
+    }
+    (!cwd.contains('\0')).then(|| cwd.into())
+}
+
+/// Collect completed shell commands for the rollout's top-level session.
+fn read_commands(
+    path: &Path,
+    root: &SessionKey,
+    launches: &mut Launches,
+    warnings: &mut Vec<String>,
+    scan: Scan,
+) {
+    let result = File::open(path).and_then(|file| {
+        let mut reader = BufReader::new(file);
+        let mut line = Vec::new();
+        while scan.read_line(&mut reader, &mut line)? != 0 {
+            record_command(&line, root, launches);
+            line.clear();
+        }
+        Ok(())
+    });
+    if let Err(err) = result {
+        warnings.push(format!("codex: failed to read {}: {err}", path.display()));
+    }
+}
+
+fn record_command(line: &[u8], root: &SessionKey, launches: &mut Launches) {
+    // Most lines contain no commands. Avoid decoding encrypted records and large outputs.
+    let Ok(text) = std::str::from_utf8(line) else {
+        return;
+    };
+    if !text.contains("CommandExecution") {
+        return;
+    }
+    let Ok(event) = serde_json::from_str::<Value>(text) else {
+        return;
+    };
+    if let Some(command) = completed_command(&event, root) {
+        launches.command(command);
+    }
+}
+
+fn completed_command(event: &Value, root: &SessionKey) -> Option<Command> {
+    let payload = &event["payload"];
+    let item = &payload["item"];
+    if event["type"] != "event_msg"
+        || payload["type"] != "item_completed"
+        || item["type"] != "CommandExecution"
+        || !matches!(item["status"].as_str(), Some("completed" | "failed"))
+    {
+        return None;
+    }
+    let ended = parse_timestamp(event["timestamp"].as_str()?)?;
+    let duration = &item["duration"];
+    let seconds = i64::try_from(duration["secs"].as_u64()?).ok()?;
+    const NANOS_PER_SECOND: i64 = 1_000_000_000;
+    let nanos = i64::try_from(duration["nanos"].as_u64()?).ok()?;
+    if nanos >= NANOS_PER_SECOND {
+        return None;
+    }
+    let elapsed = chrono::Duration::try_seconds(seconds)?
+        .checked_add(&chrono::Duration::nanoseconds(nanos))?;
+    let argv = item["command"]
+        .as_array()?
+        .iter()
+        .map(Value::as_str)
+        .collect::<Option<Vec<_>>>()?;
+    let text = command_text(&argv)?;
+    Some(Command {
+        owner: root.clone(),
+        started: ended.checked_sub_signed(elapsed)?,
+        ended: Some(ended),
+        folder: folder(&item["cwd"])?,
+        text,
+    })
+}
+
+/// Preserve literal argument boundaries unless a shell interprets a script.
+fn command_text(argv: &[&str]) -> Option<String> {
+    if argv.first()?.trim().is_empty() {
+        return None;
+    }
+    let executable = argv
+        .first()?
+        .rsplit(['/', '\\'])
+        .next()?
+        .to_ascii_lowercase();
+    let program = executable.strip_suffix(".exe").unwrap_or(&executable);
+    // A script operand ends shell options. Its own -c may be ordinary input.
+    let mut options = argv[1..].windows(2).take_while(|pair| {
+        pair[0].starts_with('-')
+            && !matches!(pair[0], "-" | "--")
+            && !pair[0].eq_ignore_ascii_case("-file")
+    });
+    let script = match program {
+        "bash" | "sh" | "zsh" | "fish" | "dash" | "ksh" => {
+            options.find(|pair| matches!(pair[0], "-c" | "-lc" | "-ic" | "-cl"))
+        }
+        "powershell" | "pwsh" => options.find(|pair| {
+            pair[0].eq_ignore_ascii_case("-command") || pair[0].eq_ignore_ascii_case("-c")
+        }),
+        _ => None,
+    };
+    if let Some(pair) = script {
+        return Some(pair[1].to_string());
+    }
+    // Keep whitespace in an argument from creating a spurious path match.
+    Some(
+        argv.iter()
+            .map(|arg| format!("'{}'", arg.replace('\'', "'\\''")))
+            .collect::<Vec<_>>()
+            .join(" "),
+    )
 }
 
 fn extract_parent_id(payload: &Map<String, Value>) -> Option<String> {
@@ -262,6 +404,8 @@ fn read_tail_timestamp(path: &Path, warnings: &mut Vec<String>, scan: Scan) -> O
 /// A damaged file still yields the newest timestamp before the damage.
 fn read_compressed_tail_timestamp(
     path: &Path,
+    root: &SessionKey,
+    launches: Option<&mut Launches>,
     warnings: &mut Vec<String>,
     scan: Scan,
 ) -> Option<Timestamp> {
@@ -272,6 +416,14 @@ fn read_compressed_tail_timestamp(
     let result = scan.read_all(&mut reader, &mut contents);
     if let Err(err) = result {
         warnings.push(format!("codex: failed to read {}: {err}", path.display()));
+    }
+    if let Some(launches) = launches {
+        for line in contents.split(|byte| *byte == b'\n') {
+            if scan.cancelled() {
+                return None;
+            }
+            record_command(line, root, launches);
+        }
     }
     scan_lines_rev(&contents, scan)
 }

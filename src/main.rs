@@ -325,22 +325,20 @@ fn collect_sessions(
     sessions.retain(|session| selected_agent.is_none_or(|agent| session.key.agent == agent));
     let scan = Scan(cancelled);
     let mut meta = Metadata::default();
-    if cancelled.is_some() && selected_agent.is_none() {
-        meta.launches = Some(agburn::launch::Launches::new(
-            home.clone(),
-            std::env::temp_dir(),
-        ));
-    }
     let mut warnings = Vec::new();
-    if matches!(opts.agent, AgentFilter::All | AgentFilter::Claude) {
-        warnings.extend(scan_claude(&home, cutoff, &mut meta, scan));
-    }
-    if matches!(opts.agent, AgentFilter::All | AgentFilter::Codex) {
-        warnings.extend(scan_codex(&home, cutoff, &mut meta, scan));
-    }
-    if matches!(opts.agent, AgentFilter::All | AgentFilter::Antigravity) {
-        let hosts = resolve_host_dirs();
-        warnings.extend(scan_antigravity(&home, &hosts, cutoff, &mut meta, scan));
+    if cancelled.is_some() && selected_agent.is_none() {
+        scan_launchers(&home, cutoff, scan, &mut meta, &mut warnings)?;
+    } else {
+        if matches!(opts.agent, AgentFilter::All | AgentFilter::Claude) {
+            warnings.extend(scan_claude(&home, cutoff, &mut meta, scan));
+        }
+        if matches!(opts.agent, AgentFilter::All | AgentFilter::Codex) {
+            warnings.extend(scan_codex(&home, cutoff, &mut meta, scan));
+        }
+        if matches!(opts.agent, AgentFilter::All | AgentFilter::Antigravity) {
+            let hosts = resolve_host_dirs();
+            warnings.extend(scan_antigravity(&home, &hosts, cutoff, &mut meta, scan));
+        }
     }
     if scan.cancelled() {
         return Err(PricingError::Report("metadata collection cancelled".into()));
@@ -352,6 +350,55 @@ fn collect_sessions(
         limit,
         warnings,
     })
+}
+
+fn scan_launchers(
+    home: &std::path::Path,
+    cutoff: Option<Timestamp>,
+    scan: Scan,
+    meta: &mut Metadata,
+    warnings: &mut Vec<String>,
+) -> Result<(), String> {
+    // Command discovery reads entire rollouts. Overlap it with the independent
+    // agent scans so it does not add another full history pass to refresh time.
+    let mut codex = Metadata::default();
+    let mut antigravity = Metadata::default();
+    let hosts = resolve_host_dirs();
+    let temporary = std::env::temp_dir();
+    meta.launches = Some(agburn::launch::Launches::new(
+        home.to_path_buf(),
+        temporary.clone(),
+    ));
+    codex.launches = Some(agburn::launch::Launches::new(
+        home.to_path_buf(),
+        temporary.clone(),
+    ));
+    antigravity.launches = Some(agburn::launch::Launches::new(home.to_path_buf(), temporary));
+    std::thread::scope(|scope| {
+        let codex_scan = std::thread::Builder::new()
+            .spawn_scoped(scope, || scan_codex(home, cutoff, &mut codex, scan))
+            .map_err(|err| format!("cannot start Codex scan: {err}"))?;
+        let ag_scan = std::thread::Builder::new()
+            .spawn_scoped(scope, || {
+                scan_antigravity(home, &hosts, cutoff, &mut antigravity, scan)
+            })
+            .map_err(|err| format!("cannot start Antigravity scan: {err}"))?;
+        warnings.extend(scan_claude(home, cutoff, meta, scan));
+        warnings.extend(
+            codex_scan
+                .join()
+                .map_err(|_| "Codex scan panicked".to_string())?,
+        );
+        warnings.extend(
+            ag_scan
+                .join()
+                .map_err(|_| "Antigravity scan panicked".to_string())?,
+        );
+        Ok::<(), String>(())
+    })?;
+    meta.merge_agent(codex);
+    meta.merge_agent(antigravity);
+    Ok(())
 }
 
 fn render_report(
