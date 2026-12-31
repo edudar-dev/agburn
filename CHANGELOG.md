@@ -2,8 +2,9 @@
 
 ## Unreleased
 
-- Breaking change for CSV, JSON and JSONL consumers: read `subagents` instead of `kids`
-  and `subagent_cost` instead of `child_cost`.
+- CLI: use Subagents and Subagent cost throughout. Breaking change for CSV, JSON and
+  JSONL consumers: read `subagents` instead of `kids` and `subagent_cost` instead of
+  `child_cost`.
 
 - CLI: use the first prompt for untitled Antigravity sessions.
 - Watch: show the source app for known Antigravity data folders in session details.

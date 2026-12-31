@@ -186,7 +186,7 @@ impl Drop for Watch {
 }
 
 #[test]
-fn switching_from_a_child_during_refresh_keeps_the_parent_across_views() {
+fn switching_from_a_subagent_during_refresh_keeps_the_parent_across_views() {
     let script = r#"mkdir -p "$HOME/.codex/sessions"
 echo '{"type":"session_meta","payload":{"id":"worker","source":{"subagent":{"thread_spawn":{"parent_thread_id":"root"}}}}}' > "$HOME/.codex/sessions/rollout-worker.jsonl"
 echo run >> "$HOME/calls"
@@ -212,7 +212,7 @@ fi"#;
     watch.key(b"r");
     watch.until("Refreshing");
     watch.key(b"2");
-    // The pending child frame can also contain two untitled rows.
+    // The pending subagent frame can also contain two untitled rows.
     let dashboard = watch.until("$1.000");
     assert!(dashboard.contains("Refreshing") && dashboard.contains("2 sessions"));
     assert!(dashboard.contains("$6.000") && dashboard.contains("TOTAL ↓"));
@@ -263,7 +263,7 @@ fi"#;
     // The model name follows Cache hit and can arrive in a separate PTY read.
     let child = watch.until("q Quit");
     assert!(
-        child.contains("new-model") && child.contains("CHILD $3.000"),
+        child.contains("new-model") && child.contains("SUBAGENT COST $3.000"),
         "{child}"
     );
     assert_eq!(
@@ -457,12 +457,12 @@ echo '[{"agent":"codex","period":"root","totalCost":4},
     watch.resize(80, 5);
     watch.select(b"s", "$11.000");
     let root = watch.select(b"\x1b[B", "$10.000");
-    assert!(root.contains("3–4 of 4 end") && root.contains("→ Children"));
+    assert!(root.contains("3–4 of 4 end") && root.contains("→ Subagents"));
     let child = watch.select(b"\x1b[C", "$2.000");
     for field in [
         "Review changes",
-        "3 children",
-        "CHILD $6.000",
+        "3 subagents",
+        "SUBAGENT COST $6.000",
         "TOTAL $10.000",
         "33.3%",
     ] {
@@ -478,7 +478,7 @@ echo '[{"agent":"codex","period":"root","totalCost":4},
             .lines()
             .any(|line| line.starts_with("> ") && line.contains("$3.000"))
     );
-    assert!(!short.contains("3 children"));
+    assert!(!short.contains("3 subagents"));
     watch.key(b"\x1b[A");
     watch.until("$2.000");
     watch.resize(120, 24);
@@ -506,7 +506,7 @@ echo '[{"agent":"codex","period":"root","totalCost":4},
 }
 
 #[test]
-fn subagents_keep_full_keys_and_fall_back_when_children_or_parent_disappear() {
+fn selection_falls_back_when_subagents_or_parent_disappear() {
     let script = r#"mkdir -p "$HOME/.codex/sessions"
 for id in abcdefgh-a abcdefgh-b abcdefgh-c; do
   echo '{"type":"session_meta","payload":{"id":"'"$id"'","source":{"subagent":{"thread_spawn":{"parent_thread_id":"root"}}}}}' > "$HOME/.codex/sessions/rollout-$id.jsonl"
@@ -527,14 +527,15 @@ esac"#;
         let free = watch.until("Cache hit");
         assert!(
             free.lines()
-                .any(|line| line.contains("Share of CHILD") && line.trim_end().ends_with('-'))
+                .any(|line| line.contains("Share of subagent cost")
+                    && line.trim_end().ends_with('-'))
                 && free.contains("#abcdefgh")
         );
         for id in ["abcdefgh-b", "abcdefgh-c"] {
             watch.key(b"r");
             let frames = watch.until_count("Cache hit", 2);
             let frame = frames.rsplit("\x1b[2J").next().unwrap();
-            assert!(frame.contains("#abcdefgh") && frame.contains("Share of CHILD"));
+            assert!(frame.contains("#abcdefgh") && frame.contains("Share of subagent cost"));
             watch.key(b"\r");
             assert!(watch.until("Cache hit").contains(id));
             watch.key(b"\r");
@@ -545,7 +546,7 @@ esac"#;
         let replacement = frames.rsplit("\x1b[2J").next().unwrap();
         assert!(
             replacement.contains(&parent[..parent.len().min(8)])
-                && !replacement.contains("Share of CHILD")
+                && !replacement.contains("Share of subagent cost")
         );
         watch.quit(b"q");
     }
@@ -667,7 +668,11 @@ fn details_show_only_a_unique_launcher_from_a_background_subagent_command() {
         "{details}"
     );
     assert!(details.contains("Source: Antigravity CLI"));
-    assert!(details.contains("Total    $1.000"));
+    assert!(
+        details
+            .lines()
+            .any(|line| line.starts_with("Total") && line.ends_with("$1.000"))
+    );
     watch.quit(b"q");
 }
 
@@ -712,7 +717,10 @@ fn explorer_opens_both_antigravity_subagents_and_counts_each_cost_once() {
     );
     let mut watch = Watch::terminal_for((home, "antigravity"), &script, &[], "1", "0;15");
     let roots = watch.until("q Quit");
-    assert!(roots.contains("KIDS") && roots.contains("2 →"), "{roots}");
+    assert!(
+        roots.contains("SUBAGENTS") && roots.contains("2 →"),
+        "{roots}"
+    );
     let row = roots
         .lines()
         .find(|line| line.contains("#aaaaaaaa"))
@@ -720,7 +728,7 @@ fn explorer_opens_both_antigravity_subagents_and_counts_each_cost_once() {
     assert!(row.split('│').map(str::trim).any(|field| field == "+2"));
     assert!(row.contains("$1.300") && roots.contains("1 session"));
     assert!(!roots.contains("#bbbbbbbb") && !roots.contains("#cccccccc"));
-    for (label, amount) in [("Main", "$1.000"), ("Child", "$0.300")] {
+    for (label, amount) in [("Main", "$1.000"), ("Subagent cost", "$0.300")] {
         assert!(
             roots
                 .lines()
@@ -729,9 +737,9 @@ fn explorer_opens_both_antigravity_subagents_and_counts_each_cost_once() {
         );
     }
     watch.key(b"\x1b[C");
-    let children = watch.until("q Quit");
-    assert!(children.contains("Share of CHILD"));
-    assert!(children.contains("$0.100") && children.contains("$0.200"));
+    let subagents = watch.until("q Quit");
+    assert!(subagents.contains("Share of subagent cost"));
+    assert!(subagents.contains("$0.100") && subagents.contains("$0.200"));
     watch.quit(b"q");
 }
 
@@ -780,7 +788,7 @@ echo '[{"agent":"codex","period":"c7a129be-parent","firstActivity":"2025-01-02T1
         watch.key(b"\r");
         watch.until("q Quit");
         watch.key(b"\x1b[C");
-        assert!(watch.until("q Quit").contains("Share of CHILD"));
+        assert!(watch.until("q Quit").contains("Share of subagent cost"));
         watch.quit(b"q");
     }
 }
@@ -1079,7 +1087,11 @@ fn explorer_places_the_inspector_by_width_during_refresh() {
         if let Some((left, _)) = pane {
             assert!((65..=72).contains(&(left.width() * 100 / usize::from(width))));
         }
-        assert!(frame.contains("Started") && frame.contains("Child") && frame.contains("Output"));
+        assert!(
+            frame.contains("Started")
+                && frame.contains("Subagent cost")
+                && frame.contains("Output")
+        );
     }
     fs::remove_file(pending).unwrap();
     watch.until("Cache hit");
@@ -1859,7 +1871,7 @@ fn stacked_paging_keeps_every_session_visible_across_model_counts() {
     assert!(
         first
             .lines()
-            .any(|line| line.contains("Main") && line.contains("Child"))
+            .any(|line| line.contains("Main") && line.contains("Subagent cost"))
     );
     assert!(first.contains("1–3 of 9") && next.contains("4–6 of 9"));
     assert!(next.contains("first") && next.contains("last"));

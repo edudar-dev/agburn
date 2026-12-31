@@ -5,7 +5,7 @@ import { beforeEach, mock, test } from "node:test";
 
 import { edition } from "./edition.js";
 import { ICON } from "./icon.js";
-import { childCost, RECEIPTS, SESSIONS, totalCost, usd } from "./sample.js";
+import { subagentCost, RECEIPTS, SESSIONS, totalCost, usd } from "./sample.js";
 import worker from "./worker.js";
 
 const REPO_URL = "https://github.com/edudar-dev/agburn";
@@ -64,10 +64,12 @@ test("the page runs no script and loads nothing from other hosts", async () => {
 test("the watch preview offers every view, session and subagent before the installers", async () => {
   const [preview] = (await homePage()).split("curl -fsSL");
 
+  assert.doesNotMatch(preview.replace(/<[^>]+>/g, ""), /\b(?:children|kids)\b/i);
+  assert.match(preview, /Subagent cost/);
   for (const view of ["explorer", "dashboard", "table"]) assert.match(preview, new RegExp(`for="view-${view}"`));
-  for (const { title, children } of SESSIONS) {
+  for (const { title, subagents } of SESSIONS) {
     assert.ok(preview.includes(title), title);
-    for (const child of children) assert.ok(preview.includes(child.title), child.title);
+    for (const subagent of subagents) assert.ok(preview.includes(subagent.title), subagent.title);
   }
 });
 
@@ -137,7 +139,7 @@ test("each agent has a receipt that itemizes its subagents", async () => {
     assert.ok(page.includes(`for="receipt-${session.agent}"`), session.agent);
     const [, receipt] = page.match(new RegExp(`<div class="receipt" data-session="${session.agent}">(.*?)</section>`, "s"));
     const [itemized] = receipt.split('<i class="barcode">');
-    for (const { title, cost } of session.children) {
+    for (const { title, cost } of session.subagents) {
       assert.ok(itemized.includes(`<dt>${title}</dt><dd>${usd(cost)}</dd>`), title);
     }
     assert.ok(itemized.includes(`<dt>Total</dt><dd>${usd(totalCost(session))}</dd>`), session.agent);
@@ -151,7 +153,7 @@ test("the banner shows one flame and price tag per session in the picked tree", 
   assert.deepEqual(trees.map((tree) => tree.slice(0, tree.indexOf('"'))), RECEIPTS.map(({ agent }) => agent));
   assert.deepEqual(
     trees.map((tree) => tree.split('class="small"').length - 1),
-    RECEIPTS.map(({ children }) => children.length),
+    RECEIPTS.map(({ subagents }) => subagents.length),
   );
 });
 
@@ -159,8 +161,8 @@ test("the sample's breakdowns add up to its totals", () => {
   assert.equal(SESSIONS.reduce((sum, session) => sum + totalCost(session), 0), 20);
   for (const session of SESSIONS.filter(({ models }) => models)) {
     assert.equal(session.models.reduce((sum, [, cost]) => sum + cost, 0), totalCost(session));
-    assert.equal(session.children.reduce((sum, { share }) => sum + Number.parseFloat(share), 0), 100);
-    assert.equal(childCost(session), 4);
+    assert.equal(session.subagents.reduce((sum, { share }) => sum + Number.parseFloat(share), 0), 100);
+    assert.equal(subagentCost(session), 4);
   }
 });
 

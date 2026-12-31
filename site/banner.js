@@ -1,5 +1,5 @@
 // The banner: a campfire on a desert ledge. The picked receipt sets its flames and price tags.
-import { childFlame, logs, parentFlame, twigs } from "./flames.js";
+import { subagentFlame, logs, parentFlame, twigs } from "./flames.js";
 import { disc, ground, skyline, sprite, turf } from "./pixels.js";
 import { RECEIPTS, totalCost } from "./sample.js";
 
@@ -72,12 +72,12 @@ function tag(cost, scale, [x, y]) {
 }
 
 const FIREPLACE = [364, 149];
-const CHILD_SPOTS = [303, 425];
+const SUBAGENT_SPOTS = [303, 425];
 const fire = (session) => {
   const [x, y] = FIREPLACE;
-  const small = session.children.map(({ cost }, i) => `<g class="small" transform="translate(${CHILD_SPOTS[i]} ${y})">
+  const small = session.subagents.map(({ cost }, i) => `<g class="small" transform="translate(${SUBAGENT_SPOTS[i]} ${y})">
 <ellipse class="light" rx="24" ry="5"/><g transform="translate(-8 -3) scale(1.25)">${twigs}</g>
-<g transform="translate(-7.7 -20) scale(1.4)">${childFlame}</g>${tag(cost, 1.15, [0, -39])}</g>`);
+<g transform="translate(-7.7 -20) scale(1.4)">${subagentFlame}</g>${tag(cost, 1.15, [0, -39])}</g>`);
   return `<g data-session="${session.agent}" style="color:var(--${session.agent}-tag)">${small.join("")}
 <g transform="translate(${x} ${y})">${tag(totalCost(session), 1.9, [0, -83])}</g></g>`;
 };

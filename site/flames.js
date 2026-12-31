@@ -15,12 +15,12 @@ const PARENT_LICK = [
   ".oo..orbbbrrrro....", ".oro.obbbbbrrro....", "..orrrbbbbbbrrro...", "..orrbbbbbbbbrrro..",
   ...PARENT.slice(12),
 ];
-const CHILD = [
+const SUBAGENT = [
   "....o......", "....oo.....", "...oro..o..", "...orro.oo.", "..orrbroro.", "..orbbrrro.", ".orbbbbbro.",
   ".orbmmmbro.", "orbmemembro", "orbmemembro", "orbmmmmmbro", ".orbbmbbro.", "..ooooooo..",
 ];
-const CHILD_LICK = [
-  "...........", ".....o.....", "....oo.....", "...oroo.o..", "..orrbrooo.", "..orbbrrro.", ...CHILD.slice(6),
+const SUBAGENT_LICK = [
+  "...........", ".....o.....", "....oo.....", "...oroo.o..", "..orrbrooo.", "..orbbrrro.", ...SUBAGENT.slice(6),
 ];
 const LOGS = [
   "...ooooooooooooooooooo...", "..olllllllllllllllllldo..", ".olllddllllllldddlllldko.", ".oddddddddddddddddddddko.",
@@ -39,7 +39,7 @@ const burning = (rest, lick) =>
 
 export const PARENT_SIZE = [19, 24];
 export const parentFlame = burning(PARENT, PARENT_LICK);
-export const childFlame = burning(CHILD, CHILD_LICK);
+export const subagentFlame = burning(SUBAGENT, SUBAGENT_LICK);
 export const logs = sprite(LOGS, WOOD);
 export const twigs = sprite(TWIGS, WOOD);
 

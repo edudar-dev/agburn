@@ -4,9 +4,9 @@ use crate::metadata::Agent;
 use crate::timestamps::Timestamp;
 use chrono::{FixedOffset, SecondsFormat};
 pub use explorer::{
-    Emphasis, Inspector, Placement, child_header, clip, compact_list, detail_lines, explorer_list,
-    inspector_lines, inspector_preview, report_list, watch_details, watch_explorer,
-    watch_inspector,
+    Emphasis, Inspector, Placement, clip, compact_list, detail_lines, explorer_list,
+    inspector_lines, inspector_preview, report_list, subagent_header, watch_details,
+    watch_explorer, watch_inspector,
 };
 use serde_json::{Map, Value, json};
 use std::{fmt::Write, ops::Range};
@@ -518,7 +518,7 @@ fn format_sessions(
 #[rustfmt::skip]
 const PRETTY_HEADER: [&str; 16] = [
     "AGENT      ", "ID      ", "STARTED    ", "UPDATED    ", "   DUR", "MODEL",
-    "  TOTAL", "   MAIN", "  CHILD", " SHARE", "KIDS", "     IN", "   CACHE",
+    "  TOTAL", "   MAIN", "SUBAGENT COST", " SHARE", "SUBAGENTS", "     IN", "   CACHE",
     "    OUT", "CACHE%", "CHAT NAME",
 ];
 const PRETTY_COLUMNS: usize = PRETTY_HEADER.len();
@@ -592,13 +592,22 @@ impl PrettyTable {
             self.widths.fill(0);
             return;
         }
-        for column in TOTAL_COLUMN + 1..PRETTY_COLUMNS {
+        for column in TOTAL_COLUMN + 1..TITLE_COLUMN {
             if self.column(column).end > width {
                 self.widths[column..].fill(0);
                 return;
             }
         }
-        self.widths[TITLE_COLUMN] = width - self.column(TITLE_COLUMN).start;
+        // The wider subagent columns can leave too little room for the title.
+        // Yield trailing token columns to the title when the numeric report fits.
+        let title_space = self.separator.width() + PRETTY_HEADER[TITLE_COLUMN].len();
+        for column in (INPUT_COLUMN..TITLE_COLUMN).rev() {
+            if self.column(column).end + title_space <= width {
+                break;
+            }
+            self.widths[column] = 0;
+        }
+        self.widths[TITLE_COLUMN] = width.saturating_sub(self.column(TITLE_COLUMN).start);
     }
 
     fn fit(&mut self, line: &PrettyCells) {

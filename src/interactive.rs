@@ -5,8 +5,8 @@ use agburn::{
     aggregate::{Row, Subagents, WatchReport, sort_by_updated, watch_report},
     metadata::SessionKey,
     render::{
-        Inspector, Placement, TableLayout, WatchList, WatchOrder, agent_name, child_header, clip,
-        report_list,
+        Inspector, Placement, TableLayout, WatchList, WatchOrder, agent_name, clip, report_list,
+        subagent_header,
     },
 };
 use chrono::{DateTime, Local};
@@ -164,7 +164,7 @@ fn aligned(left: &str, right: &str, width: usize) -> String {
 impl View {
     fn report_space(&self, height: usize) -> (usize, bool) {
         let remaining = height.saturating_sub(STATUS_LINES + usize::from(!self.message.is_empty()));
-        // Keep the sole remaining row for the selected child.
+        // Keep the sole remaining row for the selected subagent.
         let show_parent = self.roots.is_some() && remaining > 1;
         (remaining - usize::from(show_parent), show_parent)
     }
@@ -380,7 +380,7 @@ impl View {
         }
     }
 
-    /// Reconcile the saved parent before selecting a child from the new report.
+    /// Reconcile the saved parent before selecting a subagent from the new report.
     fn replace_report(&mut self, mut report: WatchReport) {
         self.subagents = report.subagents;
         let Some(roots) = &mut self.roots else {
@@ -435,7 +435,7 @@ impl View {
         let parent = self.roots.as_ref().map(|roots| &roots.rows[roots.selected]);
         let parent_header = parent
             .filter(|_| show_parent)
-            .map(|root| self.theme.banner(&child_header(root, width), ""));
+            .map(|root| self.theme.banner(&subagent_header(root, width), ""));
         if let Some(scroll) = &mut self.details
             && let Some((last, row)) = selected
         {
@@ -592,7 +592,7 @@ impl View {
                 .get(self.selected)
                 .is_some_and(|row| row.subagents > 0)
         {
-            " | → Children"
+            " | → Subagents"
         } else {
             ""
         };
@@ -716,7 +716,7 @@ impl View {
                 } else if action.is_empty() {
                     &model
                 } else {
-                    "→ Children"
+                    "→ Subagents"
                 };
                 let navigation = if navigation.is_empty() {
                     String::new()

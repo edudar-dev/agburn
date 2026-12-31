@@ -367,7 +367,7 @@ fn render_pretty_handles_empty_pct_and_r14_sanitization() {
     assert_eq!(p_lines.len(), 3);
     assert_eq!(
         p_lines[2],
-        "claude      | abcdef12 | 11-30 10:00 | 11-30 11:05 |  1h05m | $12.500 | $12.500 |  $0.000 | 100.0% |    0 |    1.5k |      500 |   1.20M |    25% | Café RedLink Next  Tab🚀"
+        "claude      | abcdef12 | 11-30 10:00 | 11-30 11:05 |  1h05m | $12.500 | $12.500 |        $0.000 | 100.0% |         0 |    1.5k |      500 |   1.20M |    25% | Café RedLink Next  Tab🚀"
     );
 
     let jsonl = render_jsonl(std::slice::from_ref(&row), false, Some(utc)).unwrap();
@@ -596,7 +596,8 @@ fn pretty_by_model_aligns_cost_ordered_details_with_and_without_share() {
         assert_eq!(header.contains("SHARE"), show_pct);
         let model = header.find("MODEL").unwrap();
         let total_end = header.find("TOTAL").unwrap() + "TOTAL".len();
-        let subagents_end = header.find("KIDS").unwrap() + "KIDS".len();
+        assert!(header.contains("SUBAGENT COST"));
+        let subagents_end = header.find("SUBAGENTS").unwrap() + "SUBAGENTS".len();
         assert_eq!(lines[2][model..].split("  ").next(), Some("2 models"));
         assert_eq!(lines[2][total_end..subagents_end].contains('%'), show_pct);
         for (line, name, cost) in [
@@ -702,7 +703,7 @@ fn csv_by_model_keeps_a_session_without_model_usage() {
 #[test]
 fn explorer_columns_reserve_the_same_cells_for_short_and_full_lists() {
     const WIDTH: usize = 77;
-    const SEPARATORS: [usize; 4] = [40, 51, 60, 67];
+    const SEPARATORS: [usize; 4] = [36, 47, 56, 67];
     let now = parse_timestamp("2025-01-01T12:00:00Z").unwrap();
     let row = build_row(Agent::Codex, "session", 1.0, 0, None, None);
     let list = report_list(&[row], now, WatchOrder::Updated, WIDTH, None);
