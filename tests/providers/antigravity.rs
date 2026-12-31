@@ -48,6 +48,58 @@ fn write_file(path: &Path, bytes: &[u8]) {
 }
 
 #[test]
+fn only_a_complete_cli_trajectory_can_be_matched() {
+    use agburn::launch::{Command, Launches};
+    let home = TempHome::new("launch");
+    let folder = home.path().join(".gemini/antigravity-cli/conversations");
+    fs::create_dir_all(&folder).unwrap();
+    #[cfg(not(windows))]
+    let (data, workspace) = (
+        b"\x12\x06\x08\x82\xf2\xd6\xca\x06\x3a\x11file:///work/repo",
+        "/work/repo",
+    );
+    #[cfg(windows)]
+    let (data, workspace) = (
+        b"\x12\x06\x08\x82\xf2\xd6\xca\x06\x3a\x14file:///C:/work/repo",
+        "C:/work/repo",
+    );
+    for (id, source, blob) in [
+        ("desktop", 1, data.as_slice()),
+        ("missing", 17, &data[8..]),
+        ("truncated", 17, &data[..data.len() - 1]),
+        ("cli", 17, data.as_slice()),
+    ] {
+        let db = rusqlite::Connection::open(folder.join(format!("{id}.db"))).unwrap();
+        db.execute_batch(
+            "CREATE TABLE trajectory_meta (source INTEGER);
+            CREATE TABLE trajectory_metadata_blob (data BLOB);",
+        )
+        .unwrap();
+        db.execute("INSERT INTO trajectory_meta VALUES (?1)", [source])
+            .unwrap();
+        db.execute("INSERT INTO trajectory_metadata_blob VALUES (?1)", [blob])
+            .unwrap();
+    }
+    let mut meta = Metadata::default();
+    let mut facts = Launches::new(home.path().into(), "/tmp".into());
+    let at = parse_timestamp("2026-01-01T00:00:02Z").unwrap();
+    facts.command(Command {
+        owner: ag_key("caller"),
+        started: at,
+        ended: Some(at),
+        folder: workspace.into(),
+        text: "run".into(),
+    });
+    meta.launches = Some(facts);
+    collect_antigravity(home.path(), &HostDirs::default(), None, &mut meta);
+    let facts = meta.launches.unwrap();
+    assert_eq!(facts.launcher(&ag_key("cli")), Some(&ag_key("caller")));
+    for id in ["desktop", "missing", "truncated"] {
+        assert_eq!(facts.launcher(&ag_key(id)), None);
+    }
+}
+
+#[test]
 fn unescapes_pbtxt_titles_including_octal_hex_unicode_and_malformed() {
     let home = TempHome::new("ag_r13");
     let ann = home.path().join(".gemini/antigravity/annotations");

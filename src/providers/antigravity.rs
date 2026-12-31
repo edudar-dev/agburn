@@ -1,4 +1,5 @@
 mod roots;
+mod starts;
 mod workers;
 
 use std::collections::{HashMap, HashSet};
@@ -234,6 +235,11 @@ fn collect_conversations(
         };
         let connection = open_conversation(&db, scan);
         let blob = connection.as_ref().and_then(read_trajectory_blob);
+        if let Some(launches) = &mut meta.launches
+            && let Some((at, folder)) = connection.as_ref().and_then(starts::read)
+        {
+            launches.start(key.clone(), at, folder);
+        }
         if let Some(connection) = connection
             && let Err(err) = workers::collect_links(&connection, sid, &mut spawned, scan)
             && !scan.cancelled()

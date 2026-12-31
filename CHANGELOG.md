@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- Watch: show `Launched by` in Antigravity CLI details when a unique Claude session
+  matches the starting folder and command interval.
+
 - Website: find the latest installers without GitHub's rate-limited API, and stop caching
   errors.
 - Website: show the current watch views, with sessions and subagents to pick from.

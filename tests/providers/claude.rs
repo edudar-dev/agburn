@@ -56,6 +56,52 @@ fn set_mtime(path: &Path, time: SystemTime) {
 }
 
 #[test]
+fn only_executed_commands_with_known_ends_match() {
+    use agburn::launch::Launches;
+    let home = TempHome::new("intervals");
+    let mut meta = Metadata::default();
+    let mut facts = Launches::new(home.path().into(), std::env::temp_dir());
+    let at = parse_timestamp("2026-01-01T00:00:02Z").unwrap();
+    let folder = home.path().join("project");
+    for (id, request, result) in [
+        ("background", r#","run_in_background":true"#, ""),
+        (
+            "denied",
+            "",
+            r#","is_error":true,"content":"User denied permission""#,
+        ),
+        ("nonzero", "", r#","is_error":true,"content":"Exit code 1""#),
+        ("foreground", "", ""),
+    ] {
+        let cwd = serde_json::to_string(&folder.join(id)).unwrap();
+        let transcript = format!(
+            r#"{{"type":"assistant","timestamp":"2026-01-01T00:00:00Z","cwd":{cwd},"message":{{"content":[{{"type":"tool_use","name":"Bash","id":"call","input":{{"command":"run"{request}}}}}]}}}}
+{{"type":"user","timestamp":"2026-01-01T00:00:03Z","message":{{"content":[{{"type":"tool_result","tool_use_id":"call"{result}}}]}}}}"#
+        );
+        write_file(
+            &home
+                .path()
+                .join(format!(".claude/projects/repo/{id}.jsonl")),
+            transcript.as_bytes(),
+        );
+        facts.start(claude_key(&format!("child-{id}")), at, folder.join(id));
+    }
+    meta.launches = Some(facts);
+    collect_claude(home.path(), None, &mut meta);
+    let facts = meta.launches.unwrap();
+    assert_eq!(
+        facts.launcher(&claude_key("child-foreground")),
+        Some(&claude_key("foreground"))
+    );
+    assert_eq!(facts.launcher(&claude_key("child-background")), None);
+    assert_eq!(facts.launcher(&claude_key("child-denied")), None);
+    assert_eq!(
+        facts.launcher(&claude_key("child-nonzero")),
+        Some(&claude_key("nonzero"))
+    );
+}
+
+#[test]
 fn collects_root_subagent_spans_and_title_precedence() {
     let home = TempHome::new("claude_basic");
     let proj = home.path().join(".claude/projects/my-proj");
