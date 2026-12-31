@@ -300,15 +300,7 @@ fn completed_command(event: &Value, root: &SessionKey) -> Option<Command> {
         .iter()
         .map(Value::as_str)
         .collect::<Option<Vec<_>>>()?;
-    let text = match argv.as_slice() {
-        [_, "-c" | "-lc", script] => script.to_string(),
-        // Keep whitespace in an argument from creating a spurious path match.
-        _ => argv
-            .iter()
-            .map(|arg| format!("'{}'", arg.replace('\'', "'\\''")))
-            .collect::<Vec<_>>()
-            .join(" "),
-    };
+    let text = command_text(&argv)?;
     Some(Command {
         owner: root.clone(),
         started: ended.checked_sub_signed(elapsed)?,
@@ -316,6 +308,35 @@ fn completed_command(event: &Value, root: &SessionKey) -> Option<Command> {
         folder: folder(&item["cwd"])?,
         text,
     })
+}
+
+/// Preserve literal argument boundaries unless a shell interprets a script.
+fn command_text(argv: &[&str]) -> Option<String> {
+    let executable = argv
+        .first()?
+        .rsplit(['/', '\\'])
+        .next()?
+        .to_ascii_lowercase();
+    let program = executable.strip_suffix(".exe").unwrap_or(&executable);
+    let script = match program {
+        "bash" | "sh" | "zsh" | "fish" | "dash" | "ksh" => argv[1..]
+            .windows(2)
+            .find(|pair| matches!(pair[0], "-c" | "-lc" | "-ic" | "-cl")),
+        "powershell" | "pwsh" => argv[1..].windows(2).find(|pair| {
+            pair[0].eq_ignore_ascii_case("-command") || pair[0].eq_ignore_ascii_case("-c")
+        }),
+        _ => None,
+    };
+    if let Some(pair) = script {
+        return Some(pair[1].to_string());
+    }
+    // Keep whitespace in an argument from creating a spurious path match.
+    Some(
+        argv.iter()
+            .map(|arg| format!("'{}'", arg.replace('\'', "'\\''")))
+            .collect::<Vec<_>>()
+            .join(" "),
+    )
 }
 
 fn extract_parent_id(payload: &Map<String, Value>) -> Option<String> {

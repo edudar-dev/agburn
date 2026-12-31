@@ -340,6 +340,38 @@ fn session(home: &TempHome, id: &str, source: &str) {
 }
 
 #[test]
+fn shell_scripts_and_literal_arguments_compete_by_folder() {
+    let home = TempHome::new("scripts");
+    let mut meta = launch_metadata(&home);
+    session(&home, "child", "exec");
+    let parent = Path::new(WORKSPACE).parent().unwrap();
+    let script = format!("codex exec -C {WORKSPACE} sample");
+    for (id, argv) in [
+        ("near", vec!["pwsh", "-NoProfile", "-Command", &script]),
+        ("far", vec!["grep", "-c", &script]),
+    ] {
+        let header = serde_json::json!({"type":"session_meta","payload":{"id":id}});
+        let event = serde_json::json!({
+            "type":"event_msg","timestamp":"2026-01-01T00:00:03Z",
+            "payload":{"type":"item_completed","item":{
+                "type":"CommandExecution","status":"completed",
+                "command":argv,"cwd":parent,"duration":{"secs":1,"nanos":0}
+            }}
+        });
+        write_file(
+            &home.path().join(format!(".codex/sessions/{id}.jsonl")),
+            format!("{header}\n{event}\n").as_bytes(),
+        );
+    }
+    collect_codex(home.path(), None, &mut meta);
+    let facts = meta.launches.unwrap();
+    assert_eq!(
+        facts.launcher(&codex_key("child")),
+        Some(&codex_key("near"))
+    );
+}
+
+#[test]
 fn codex_subagent_commands_link_exec_and_antigravity_to_the_root() {
     use agburn::providers::{HostDirs, collect_antigravity};
     for (directory, compressed) in [("sessions", false), ("archived_sessions", true)] {

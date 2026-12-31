@@ -20,6 +20,7 @@ pub(super) fn read(db: &Connection) -> Option<(Timestamp, PathBuf)> {
     while !fields.is_empty() {
         match field(&mut fields)? {
             (2, Some(bytes)) => start = timestamp(bytes),
+            // Later workspaces can include a repository containing the first.
             (7, Some(uri)) if folder.is_none() => folder = Some(super::super::file_uri(uri)?),
             _ => {}
         }
@@ -27,8 +28,6 @@ pub(super) fn read(db: &Connection) -> Option<(Timestamp, PathBuf)> {
     Some((start?, folder?))
 }
 
-// Only the first workspace URI identifies the starting folder. Later entries
-// can be additional workspaces, including a repository containing the first.
 fn timestamp(mut bytes: &[u8]) -> Option<Timestamp> {
     let mut seconds = None;
     let mut nanos = 0;
