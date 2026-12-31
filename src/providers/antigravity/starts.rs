@@ -20,7 +20,7 @@ pub(super) fn read(db: &Connection) -> Option<(Timestamp, PathBuf)> {
     while !fields.is_empty() {
         match field(&mut fields)? {
             (2, Some(bytes)) => start = timestamp(bytes),
-            (7, Some(uri)) if folder.is_none() => folder = Some(path(uri)?),
+            (7, Some(uri)) if folder.is_none() => folder = Some(super::super::file_uri(uri)?),
             _ => {}
         }
     }
@@ -29,31 +29,6 @@ pub(super) fn read(db: &Connection) -> Option<(Timestamp, PathBuf)> {
 
 // Only the first workspace URI identifies the starting folder. Later entries
 // can be additional workspaces, including a repository containing the first.
-fn path(uri: &[u8]) -> Option<PathBuf> {
-    let mut bytes = uri.strip_prefix(b"file://")?;
-    if !bytes.starts_with(b"/") || bytes.starts_with(b"//") {
-        return None;
-    }
-    let mut decoded = Vec::new();
-    while let Some((&byte, rest)) = bytes.split_first() {
-        bytes = rest;
-        if byte == b'%' {
-            let escape = std::str::from_utf8(bytes.get(..2)?).ok()?;
-            decoded.push(u8::from_str_radix(escape, 16).ok()?);
-            bytes = &bytes[2..];
-        } else {
-            decoded.push(byte);
-        }
-    }
-    let path = std::str::from_utf8(&decoded).ok()?;
-    if path.contains('\0') {
-        return None;
-    }
-    #[cfg(windows)]
-    let path = path.strip_prefix('/')?;
-    Some(path.into())
-}
-
 fn timestamp(mut bytes: &[u8]) -> Option<Timestamp> {
     let mut seconds = None;
     let mut nanos = 0;

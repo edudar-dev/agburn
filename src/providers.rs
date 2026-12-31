@@ -144,3 +144,29 @@ pub(crate) fn stale(path: &Path, since: Option<Timestamp>) -> bool {
     };
     DateTime::<Utc>::from(mtime) < cutoff.with_timezone(&Utc)
 }
+
+/// Decode a local workspace URI without resolving it against the filesystem.
+pub(super) fn file_uri(uri: &[u8]) -> Option<PathBuf> {
+    let mut bytes = uri.strip_prefix(b"file://")?;
+    if !bytes.starts_with(b"/") || bytes.starts_with(b"//") {
+        return None;
+    }
+    let mut decoded = Vec::new();
+    while let Some((&byte, rest)) = bytes.split_first() {
+        bytes = rest;
+        if byte == b'%' {
+            let escape = std::str::from_utf8(bytes.get(..2)?).ok()?;
+            decoded.push(u8::from_str_radix(escape, 16).ok()?);
+            bytes = &bytes[2..];
+        } else {
+            decoded.push(byte);
+        }
+    }
+    let path = std::str::from_utf8(&decoded).ok()?;
+    if path.contains('\0') {
+        return None;
+    }
+    #[cfg(windows)]
+    let path = path.strip_prefix('/')?;
+    Some(path.into())
+}

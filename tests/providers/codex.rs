@@ -311,6 +311,143 @@ fn compressed_rollouts_supply_parent_links_and_spans() {
     assert_eq!(child.updated, parse_timestamp("2026-11-30T10:00:00Z"));
 }
 
+fn launch_metadata(home: &TempHome) -> Metadata {
+    let mut meta = Metadata::default();
+    meta.launches = Some(agburn::launch::Launches::new(
+        home.path().into(),
+        std::env::temp_dir(),
+    ));
+    meta
+}
+
+#[cfg(not(windows))]
+const WORKSPACE: &str = "/work/repo";
+#[cfg(windows)]
+const WORKSPACE: &str = "C:/work/repo";
+
+fn session(home: &TempHome, id: &str, source: &str) {
+    let header = serde_json::json!({
+        "type": "session_meta",
+        "payload": {
+            "id": id, "source": source, "timestamp": "2026-01-01T00:00:02Z",
+            "cwd": WORKSPACE
+        }
+    });
+    write_file(
+        &home.path().join(format!(".codex/sessions/{id}.jsonl")),
+        header.to_string().as_bytes(),
+    );
+}
+
+#[test]
+fn codex_subagent_commands_link_exec_and_antigravity_to_the_root() {
+    use agburn::providers::{HostDirs, collect_antigravity};
+    for (directory, compressed) in [("sessions", false), ("archived_sessions", true)] {
+        let home = TempHome::new("launch");
+        let mut meta = launch_metadata(&home);
+        let header = serde_json::json!({
+            "type":"session_meta",
+            "payload":{"id":"worker","parent_thread_id":"root","source":"exec",
+                "timestamp":"2026-01-01T00:00:02Z","cwd":WORKSPACE}
+        });
+        let uri = format!("file:///{}", WORKSPACE.trim_start_matches('/'));
+        let event = serde_json::json!({
+            "type":"event_msg","timestamp":"2026-01-01T00:00:03Z",
+            "payload":{"type":"item_completed","item":{
+                "type":"CommandExecution","status":"completed",
+                "command":["/bin/zsh","-lc","codex exec sample"],
+                "cwd":uri,"duration":{"secs":0,"nanos":999999999}
+            }}
+        });
+        let mut valid = event.clone();
+        valid["payload"]["item"]["status"] = "failed".into();
+        valid["payload"]["item"]["duration"]["secs"] = 1.into();
+        let path = home.path().join(format!(".codex/{directory}/worker.jsonl"));
+        let mut incomplete = valid.clone();
+        incomplete["payload"]["type"] = "item_started".into();
+        let mut malformed = valid.clone();
+        malformed["payload"]["item"]["duration"]["nanos"] = 1_000_000_000.into();
+        let mut other = header.clone();
+        other["payload"]["id"] = "other".into();
+        other["payload"]["parent_thread_id"] = "unrelated".into();
+        write_file(
+            &home.path().join(".codex/sessions/other.jsonl"),
+            format!("{other}\n{event}\n{incomplete}\n{malformed}\n").as_bytes(),
+        );
+        let contents = format!("{header}\n{valid}\n");
+        if compressed {
+            write_compressed(&path.with_extension("jsonl.zst"), contents.as_bytes());
+        } else {
+            write_file(&path, contents.as_bytes());
+        }
+        session(&home, "child", "exec");
+        session(&home, "desktop", "vscode");
+        session(&home, "editor", "ide");
+        session(&home, "interactive", "cli");
+        let db_path = home.path().join(".gemini/antigravity-cli/conversations");
+        fs::create_dir_all(&db_path).unwrap();
+        let db = rusqlite::Connection::open(db_path.join("agy.db")).unwrap();
+        db.execute_batch(
+            "CREATE TABLE trajectory_meta (source INTEGER);
+            INSERT INTO trajectory_meta VALUES (17);
+            CREATE TABLE trajectory_metadata_blob (data BLOB);",
+        )
+        .unwrap();
+        let mut blob = b"\x12\x06\x08\x82\xf2\xd6\xca\x06\x3a".to_vec();
+        blob.push(u8::try_from(uri.len()).unwrap());
+        blob.extend(uri.as_bytes());
+        db.execute("INSERT INTO trajectory_metadata_blob VALUES (?1)", [blob])
+            .unwrap();
+        drop(db);
+        collect_codex(home.path(), None, &mut meta);
+        collect_antigravity(home.path(), &HostDirs::default(), None, &mut meta);
+        assert_eq!(meta.root_of(&codex_key("worker")), codex_key("root"));
+        let facts = meta.launches.unwrap();
+        assert_eq!(
+            facts.launcher(&codex_key("child")),
+            Some(&codex_key("root"))
+        );
+        assert_eq!(
+            facts.launcher(&SessionKey {
+                agent: Agent::Antigravity,
+                id: "agy".into()
+            }),
+            Some(&codex_key("root"))
+        );
+        for id in ["worker", "desktop", "editor", "interactive"] {
+            assert_eq!(facts.launcher(&codex_key(id)), None);
+        }
+    }
+}
+
+#[test]
+fn claude_command_links_only_codex_exec() {
+    let home = TempHome::new("claude_exec");
+    let mut meta = launch_metadata(&home);
+    session(&home, "exec", "exec");
+    session(&home, "editor", "vscode");
+    let cwd = serde_json::to_string(WORKSPACE).unwrap();
+    let transcript = format!(
+        r#"{{"type":"assistant","timestamp":"2026-01-01T00:00:00Z","cwd":{cwd},"message":{{"content":[{{"type":"tool_use","name":"Bash","id":"call","input":{{"command":"codex exec sample"}}}}]}}}}
+{{"type":"user","timestamp":"2026-01-01T00:00:03Z","message":{{"content":[{{"type":"tool_result","tool_use_id":"call"}}]}}}}"#
+    );
+    write_file(
+        &home.path().join(".claude/projects/repo/parent.jsonl"),
+        transcript.as_bytes(),
+    );
+    agburn::providers::collect_claude(home.path(), None, &mut meta);
+    collect_codex(home.path(), None, &mut meta);
+    let facts = meta.launches.unwrap();
+    assert_eq!(
+        facts.launcher(&codex_key("exec")),
+        Some(&SessionKey {
+            agent: Agent::Claude,
+            id: "parent".into()
+        })
+    );
+    assert_eq!(facts.launcher(&codex_key("editor")), None);
+}
+
 #[test]
 fn corrupt_compressed_rollout_warns_and_keeps_other_sessions() {
     let home = TempHome::new("zst_corrupt");
