@@ -27,6 +27,7 @@ pub struct SessionMetadata {
 #[derive(Debug, Default)]
 pub struct Metadata {
     sessions: HashMap<SessionKey, SessionMetadata>,
+    pub launches: Option<crate::launch::Launches>,
 }
 
 impl Metadata {
@@ -54,6 +55,12 @@ impl Metadata {
 
     pub fn get(&self, key: &SessionKey) -> Option<&SessionMetadata> {
         self.sessions.get(key)
+    }
+
+    pub(crate) fn title(&self, key: &SessionKey) -> String {
+        self.get(key)
+            .and_then(|record| record.title.clone())
+            .unwrap_or_else(|| "(untitled)".into())
     }
 
     /// Follow same-agent parents, returning even a root without metadata.

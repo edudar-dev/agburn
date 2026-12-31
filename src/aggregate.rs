@@ -10,6 +10,7 @@ const COST_NOISE: f64 = 0.000_000_5;
 #[derive(Clone, Debug, PartialEq)]
 pub struct Row {
     pub key: SessionKey,
+    pub launcher: Option<(crate::metadata::Agent, String)>,
     pub title: String,
     main_cost: f64,
     child_cost: f64,
@@ -26,10 +27,8 @@ pub struct Row {
 impl Row {
     fn new(key: SessionKey, metadata: &Metadata) -> Self {
         Self {
-            title: metadata
-                .get(&key)
-                .and_then(|record| record.title.clone())
-                .unwrap_or_else(|| "(untitled)".into()),
+            launcher: None,
+            title: metadata.title(&key),
             key,
             main_cost: 0.0,
             child_cost: 0.0,
@@ -181,13 +180,20 @@ pub fn watch_report(
     limit: Option<usize>,
 ) -> Result<WatchReport, String> {
     let mut children = Children::new();
-    let rows = select(
+    let mut rows = select(
         fold(sessions, metadata, Some(&mut children))?,
         cutoff,
         limit,
     );
     let mut selected = Children::new();
-    for row in &rows {
+    for row in &mut rows {
+        if let Some(key) = metadata
+            .launches
+            .as_ref()
+            .and_then(|facts| facts.launcher(&row.key))
+        {
+            row.launcher = Some((key.agent, metadata.title(key)));
+        }
         if let Some(mut group) = children.remove(&row.key) {
             for child in group.values_mut() {
                 child.finish_models()?;
