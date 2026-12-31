@@ -481,6 +481,30 @@ fn worker_links_require_a_matching_spawn_result_and_preserve_native_parents() {
 }
 
 #[test]
+fn worker_links_use_the_snapshot_after_a_direct_result_without_a_session() {
+    let home = TempHome::new("worker_snapshot");
+    let conv = home.path().join(".gemini/antigravity/conversations");
+    fs::create_dir_all(&conv).unwrap();
+    let parent = "aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa";
+    let child = "bbbbbbbb-bbbb-bbbb-bbbb-bbbbbbbbbbbb";
+    let db = rusqlite::Connection::open(conv.join(format!("{parent}.db"))).unwrap();
+    db.execute_batch("CREATE TABLE steps (step_type INTEGER, step_payload BLOB);")
+        .unwrap();
+    let payload = format!(
+        r#"{{"Arguments":{{}},"ServerName":"telra_workers","ToolName":"spawn_worker"}}
+{{"worker_id":"one","conversation_id":"{parent}"}}
+{{"content":[],"structuredContent":{{"worker_id":"one","workers":[
+{{"worker_id":"one","session_id":"{child}"}}]}}}}"#
+    );
+    db.execute("INSERT INTO steps VALUES (132, ?1)", [payload.as_bytes()])
+        .unwrap();
+    drop(db);
+    let mut meta = Metadata::default();
+    collect_antigravity(home.path(), &HostDirs::default(), None, &mut meta);
+    assert_eq!(meta.root_of(&ag_key(child)), ag_key(parent));
+}
+
+#[test]
 fn time_window_preserves_stale_antigravity_child_under_active_root() {
     let home = TempHome::new("ag_stale_tree");
     let conv = home.path().join(".gemini/antigravity/conversations");

@@ -59,13 +59,21 @@ fn spawned_session(payload: &[u8]) -> Option<String> {
     if !worker_server(server) || request["ToolName"] != "spawn_worker" {
         return None;
     }
-    let (response, _) = embedded_json(
-        rest,
+    // A direct result without a session can precede the snapshot that names it.
+    let mut unread = rest;
+    while let Some((response, after)) = embedded_json(
+        unread,
         &[br#"{"content":"#, br#"{"_meta":"#, br#"{"worker_id":"#],
-    )?;
-    let worker = spawned_worker(&response)?;
-    let session = worker["session_id"].as_str()?;
-    is_canonical_uuid(session.as_bytes()).then(|| session.to_owned())
+    ) {
+        if let Some(session) = spawned_worker(&response)
+            .and_then(|worker| worker["session_id"].as_str())
+            .filter(|session| is_canonical_uuid(session.as_bytes()))
+        {
+            return Some(session.to_owned());
+        }
+        unread = after;
+    }
+    None
 }
 
 fn worker_server(server: &str) -> bool {
