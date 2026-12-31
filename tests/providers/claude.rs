@@ -371,3 +371,46 @@ fn skips_malformed_json_non_objects_invalid_utf8_and_non_string_fields() {
     assert_eq!(record.title.as_deref(), Some("Recovered"));
     assert_eq!(record.started, parse_timestamp("2026-11-30T10:00:00Z"));
 }
+
+#[test]
+fn desktop_entrypoint_vetoes_any_copy_of_a_cli_start() {
+    use agburn::launch::{Command, Launches};
+    let home = TempHome::new("duplicate-entrypoint");
+    let folder = home.path().join("repo");
+    let cwd = serde_json::to_string(&folder).unwrap();
+    let at = parse_timestamp("2026-01-01T00:00:02Z").unwrap();
+    let mut facts = Launches::new(home.path().into(), std::env::temp_dir());
+    facts.command(Command {
+        owner: claude_key("parent"),
+        started: at,
+        ended: Some(at),
+        folder,
+        text: "claude -p sample".into(),
+    });
+    for (id, entries) in [
+        ("first", ["cli", "claude-desktop"]),
+        ("second", ["claude-desktop", "cli"]),
+        ("cli", ["cli", "cli"]),
+    ] {
+        for (root, entry) in [".claude", ".config/claude"].into_iter().zip(entries) {
+            let body = format!(
+                r#"{{"type":"attachment","entrypoint":"{entry}","parentUuid":null,"timestamp":"2026-01-01T00:00:02Z","cwd":{cwd}}}"#
+            );
+            write_file(
+                &home.path().join(format!("{root}/projects/repo/{id}.jsonl")),
+                body.as_bytes(),
+            );
+        }
+    }
+    let mut meta = Metadata::default();
+    meta.launches = Some(facts);
+    collect_claude(home.path(), None, &mut meta);
+    let facts = meta.launches.unwrap();
+    assert_eq!(
+        facts.launcher(&claude_key("cli")),
+        Some(&claude_key("parent"))
+    );
+    for id in ["first", "second"] {
+        assert_eq!(facts.launcher(&claude_key(id)), None);
+    }
+}

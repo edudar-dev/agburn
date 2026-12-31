@@ -793,8 +793,21 @@ fn transcript_commands_link_all_three_agents_only_with_a_verified_execution() {
     let at = parse_timestamp("2026-01-01T00:00:02Z").unwrap();
     for (agent, command) in [
         (Agent::Antigravity, "agy -p sample"),
+        (Agent::Antigravity, "run-agy-subagent --prompt-file sample"),
         (Agent::Codex, "codex exec sample"),
         (Agent::Claude, "claude -p sample"),
+        (
+            Agent::Antigravity,
+            r#"node -e 'spawn("agy", ["acp", "--quiet"])'"#,
+        ),
+        (Agent::Codex, "rg codex src"),
+        (Agent::Antigravity, r#"echo 'spawn("agy", ["acp"])'"#),
+        (Agent::Antigravity, r#"echo "test && agy -p sample""#),
+        (Agent::Antigravity, "set -o pipefail && agy -p sample"),
+        (
+            Agent::Antigravity,
+            r#"quiet-run --timeout 25 node -e 'spawn("agy", ["acp"])'"#,
+        ),
     ] {
         let mut execution = encode(0x32, command.as_bytes());
         execution.extend(encode(0x3a, folder.to_str().unwrap().as_bytes()));
@@ -805,8 +818,9 @@ fn transcript_commands_link_all_three_agents_only_with_a_verified_execution() {
         db.execute("DELETE FROM steps", []).unwrap();
         db.execute("INSERT INTO steps VALUES (2, 132, 3, ?1)", [payload])
             .unwrap();
+        let encoded = serde_json::to_string(&serde_json::to_string(command).unwrap()).unwrap();
         let planner = format!(
-            r#"{{"step_index":1,"type":"PLANNER_RESPONSE","status":"DONE","source":"MODEL","tool_calls":[{{"name":"run_command","args":{{"CommandLine":"\"{command}\""}}}}]}}"#
+            r#"{{"step_index":1,"type":"PLANNER_RESPONSE","status":"DONE","source":"MODEL","tool_calls":[{{"name":"run_command","args":{{"CommandLine":{encoded}}}}}]}}"#
         );
         for (result, expected) in [(output, true), ("{}", false), ("", false)] {
             write_file(&path, format!("{planner}\n{result}").as_bytes());
@@ -817,12 +831,24 @@ fn transcript_commands_link_all_three_agents_only_with_a_verified_execution() {
                 id: "child".into(),
             };
             facts.start(child.clone(), at, folder.clone());
+            let unrelated = SessionKey {
+                agent: if agent == Agent::Claude {
+                    Agent::Codex
+                } else {
+                    Agent::Claude
+                },
+                id: "unrelated".into(),
+            };
+            facts.start(unrelated.clone(), at, folder.clone());
             meta.launches = Some(facts);
             collect_antigravity(home.path(), &HostDirs::default(), None, &mut meta);
             let facts = meta.launches.unwrap();
+            assert_eq!(facts.launcher(&unrelated), None);
             assert_eq!(
                 facts.launcher(&child),
-                expected.then(|| ag_key(owner)).as_ref()
+                (expected && !command.starts_with("rg") && !command.starts_with("echo"))
+                    .then(|| ag_key(owner))
+                    .as_ref()
             );
         }
     }

@@ -1,5 +1,6 @@
 use super::{Connection, File, Path, Scan, SessionKey, open_conversation, starts::field};
 use crate::launch::{Command, Launches};
+use crate::metadata::Agent;
 use chrono::DateTime;
 use serde_json::Value;
 use std::io::BufReader;
@@ -55,8 +56,39 @@ pub(super) fn collect(db: &Path, owner: SessionKey, launches: &mut Launches, sca
         } else if let Some((index, calls)) = &pending
             && let Some(command) = completed(&con, &owner, *index, calls, &row)
         {
-            launches.command(command);
+            launches.command_for(command.0, command.1);
         }
+    }
+}
+
+/// Identify a supported launch form before matching it to a session start.
+fn target(text: &str) -> Option<Agent> {
+    let text = text.trim();
+    let text = text.strip_prefix("set -o pipefail && ").unwrap_or(text);
+    let mut args = text.split_whitespace();
+    let mut program = args.next()?;
+    if program == "quiet-run" && args.next()? == "--timeout" {
+        args.next()?.parse::<u64>().ok()?;
+        program = args.next()?;
+    }
+    match program.rsplit(['/', '\\']).next()? {
+        "agy" if args.any(|arg| matches!(arg, "-p" | "--prompt" | "acp")) => {
+            Some(Agent::Antigravity)
+        }
+        "run-agy-subagent" if args.any(|arg| matches!(arg, "--prompt" | "--prompt-file")) => {
+            Some(Agent::Antigravity)
+        }
+        "codex" if args.next() == Some("exec") => Some(Agent::Codex),
+        "claude" if args.any(|arg| matches!(arg, "-p" | "--print")) => Some(Agent::Claude),
+        // ACP clients can launch the CLI from an inline Node script.
+        "node"
+            if args.next() == Some("-e")
+                && (text.contains(r#"spawn("agy", ["acp""#)
+                    || text.contains("spawn('agy', ['acp'")) =>
+        {
+            Some(Agent::Antigravity)
+        }
+        _ => None,
     }
 }
 
@@ -66,7 +98,7 @@ fn completed(
     planner: i64,
     calls: &Value,
     row: &Value,
-) -> Option<Command> {
+) -> Option<(Command, Agent)> {
     if row["type"] != "GENERIC" || !row["exit_code"].is_i64() {
         return None;
     }
@@ -78,14 +110,7 @@ fn completed(
     }
     // CommandLine is a JSON string encoded inside the transcript argument.
     let text: String = serde_json::from_str(call["args"]["CommandLine"].as_str()?).ok()?;
-    // An unrelated shell command can overlap a user opening a CLI in the same
-    // repository. Require evidence of an agent invocation before considering it.
-    if !text
-        .split(|c: char| !c.is_ascii_alphanumeric() && c != '_')
-        .any(|word| matches!(word, "agy" | "codex" | "claude"))
-    {
-        return None;
-    }
+    let target = target(&text)?;
     let mut lines = row["content"].as_str()?.lines();
     let started = DateTime::parse_from_rfc3339(lines.next()?.strip_prefix("Created At: ")?).ok()?;
     let ended = DateTime::parse_from_rfc3339(lines.next()?.strip_prefix("Completed At: ")?).ok()?;
@@ -94,13 +119,16 @@ fn completed(
         return None;
     }
     let folder = folder(db, index, &text)?;
-    Some(Command {
-        owner: owner.clone(),
-        started,
-        ended: Some(ended),
-        folder: folder.into(),
-        text,
-    })
+    Some((
+        Command {
+            owner: owner.clone(),
+            started,
+            ended: Some(ended),
+            folder: folder.into(),
+            text,
+        },
+        target,
+    ))
 }
 
 fn folder(db: &Connection, index: i64, command: &str) -> Option<String> {

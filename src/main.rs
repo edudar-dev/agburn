@@ -43,7 +43,6 @@ Options:
   -p, --pct, --percent        Show share of displayed total (requires -a)
   --by-model                  Break each session down by model
   -f, --format, --output FMT  Output format: pretty, csv, json, jsonl (default: pretty)
-                              All-agent JSON and JSONL include launched_by when matched
   -w, --watch                 Refresh continuously
                               Pretty terminal: 1 Explorer (default), 2 Dashboard, 3 Table
                               m models in Table
@@ -282,8 +281,7 @@ fn run_report(
 ) -> Result<String, String> {
     let collected = collect_sessions(opts, now, None)?;
     let rows = build_rows(&collected.sessions, &collected.metadata)?;
-    let mut rows = select(rows, collected.cutoff, collected.limit);
-    agburn::aggregate::add_launchers(&mut rows, &collected.metadata);
+    let rows = select(rows, collected.cutoff, collected.limit);
     for warning in collected.warnings {
         let _ = writeln!(io::stderr().lock(), "agburn: warning: {warning}");
     }
@@ -316,11 +314,6 @@ fn collect_sessions(
     let report_agent = selected_agent.filter(|agent| !(opts.by_model && *agent == Agent::Codex));
     let cmd = resolve_pricing_command(report_agent)?;
     let timeout = Duration::from_secs(PRICING_TIMEOUT_SECS);
-    let scan = Scan(cancelled);
-    let mut meta = Metadata::default();
-    let mut warnings = Vec::new();
-    let track = selected_agent.is_none()
-        && (cancelled.is_some() || matches!(opts.format, OutputFormat::Json | OutputFormat::Jsonl));
     let raw = match cancelled {
         Some(flag) => run_cancellable(&cmd, timeout, flag)?,
         None => run_sessions(&cmd, timeout)?,
@@ -330,7 +323,10 @@ fn collect_sessions(
         None => normalize_unified_sessions(&raw)?,
     };
     sessions.retain(|session| selected_agent.is_none_or(|agent| session.key.agent == agent));
-    if track {
+    let scan = Scan(cancelled);
+    let mut meta = Metadata::default();
+    let mut warnings = Vec::new();
+    if cancelled.is_some() && selected_agent.is_none() {
         scan_launchers(&home, cutoff, scan, &mut meta, &mut warnings)?;
     } else {
         if matches!(opts.agent, AgentFilter::All | AgentFilter::Claude) {

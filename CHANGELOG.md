@@ -2,9 +2,9 @@
 
 ## Unreleased
 
-- CLI: link Antigravity shell commands to sessions started by Claude, Codex or Antigravity.
+- Watch: link Antigravity shell commands to Claude, Codex and Antigravity sessions.
 
-- CLI: show launchers for Claude CLI sessions and include `launched_by` in JSON and JSONL.
+- Watch: show launchers for Claude CLI sessions.
 
 - Watch: link Codex commands to Antigravity CLI and `codex exec` sessions, and Claude
   commands to `codex exec` sessions.

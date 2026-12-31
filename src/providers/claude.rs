@@ -30,6 +30,7 @@ struct SessionScan {
     commands: Option<commands::Commands>,
     start: Option<(Timestamp, PathBuf)>,
     entrypoint_seen: bool,
+    excluded: bool,
     first: Option<Timestamp>,
     last: Option<Timestamp>,
     custom: Option<String>,
@@ -163,6 +164,7 @@ fn read_sessions(
         }
     });
     let mut commands = HashMap::<SessionKey, commands::Commands>::new();
+    let mut excluded = HashSet::new();
     for (entry, result) in entries.iter().zip(results) {
         if scan.cancelled() {
             return;
@@ -175,6 +177,9 @@ fn read_sessions(
             None => read_session(entry, warnings, scan, track),
         };
         if let Some(record) = record {
+            if !entry.is_subagent && record.excluded {
+                excluded.insert(entry.key.clone());
+            }
             if !entry.is_subagent
                 && let Some((at, folder)) = record.start
                 && let Some(launches) = &mut meta.launches
@@ -205,6 +210,9 @@ fn read_sessions(
         }
     }
     if let Some(launches) = &mut meta.launches {
+        for key in excluded {
+            launches.exclude(&key);
+        }
         for (root, calls) in commands {
             calls.finish(root, launches, scan);
         }
@@ -276,6 +284,7 @@ fn scan_line(key: &SessionKey, line: &str, scan: &mut SessionScan) {
         && let Some(entry) = obj.get("entrypoint")
     {
         if entry != "cli" {
+            scan.excluded = true;
             scan.start = None;
         } else if !scan.entrypoint_seen
             && obj.get("parentUuid") == Some(&Value::Null)

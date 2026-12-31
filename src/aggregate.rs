@@ -186,8 +186,14 @@ pub fn watch_report(
         limit,
     );
     let mut selected = Children::new();
-    add_launchers(&mut rows, metadata);
     for row in &mut rows {
+        if let Some(key) = metadata
+            .launches
+            .as_ref()
+            .and_then(|facts| facts.launcher(&row.key))
+        {
+            row.launcher = Some((key.agent, metadata.title(key)));
+        }
         if let Some(mut group) = children.remove(&row.key) {
             for child in group.values_mut() {
                 child.finish_models()?;
@@ -336,17 +342,4 @@ fn add_cost(left: f64, right: f64) -> Result<f64, String> {
 fn add_tokens(left: u64, right: u64, field: &str) -> Result<u64, String> {
     left.checked_add(right)
         .ok_or_else(|| format!("tree {field} token sum exceeds u64"))
-}
-
-/// Resolve launcher details only for selected top-level rows.
-pub fn add_launchers(rows: &mut [Row], metadata: &Metadata) {
-    for row in rows {
-        if let Some(key) = metadata
-            .launches
-            .as_ref()
-            .and_then(|facts| facts.launcher(&row.key))
-        {
-            row.launcher = Some((key.agent, metadata.title(key)));
-        }
-    }
 }

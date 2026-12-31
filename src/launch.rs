@@ -18,7 +18,7 @@ pub struct Command {
 pub struct Launches {
     home: PathBuf,
     temporary: PathBuf,
-    commands: Vec<Command>,
+    commands: Vec<(Command, Option<crate::metadata::Agent>)>,
     starts: HashMap<SessionKey, Option<(Timestamp, PathBuf)>>,
 }
 
@@ -38,8 +38,16 @@ impl Launches {
     }
 
     pub fn command(&mut self, command: Command) {
+        self.record(command, None);
+    }
+
+    pub(crate) fn command_for(&mut self, command: Command, target: crate::metadata::Agent) {
+        self.record(command, Some(target));
+    }
+
+    fn record(&mut self, command: Command, target: Option<crate::metadata::Agent>) {
         if valid(&command.folder) && !command.text.trim().is_empty() {
-            self.commands.push(command);
+            self.commands.push((command, target));
         }
     }
 
@@ -70,7 +78,10 @@ impl Launches {
         let (at, folder) = self.starts.get(key)?.as_ref()?;
         let mut best = 0;
         let mut owner = None;
-        for cmd in &self.commands {
+        for (cmd, target) in &self.commands {
+            if target.is_some_and(|agent| agent != key.agent) {
+                continue;
+            }
             if cmd.owner == *key || cmd.started > *at || cmd.ended.is_none_or(|end| end < *at) {
                 continue;
             }
