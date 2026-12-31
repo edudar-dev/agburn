@@ -362,15 +362,24 @@ fn blank_executable_cannot_launch_a_session() {
 
 #[test]
 fn shell_scripts_and_literal_arguments_compete_by_folder() {
+    let script = format!("codex exec -C {WORKSPACE} sample");
+    assert_closest(&["pwsh", "-NoProfile", "-Command", &script]);
+}
+
+#[test]
+fn script_arguments_do_not_become_shell_options() {
+    assert_closest(&["bash", "deploy.sh", "-c", "prod", WORKSPACE]);
+    assert_closest(&["pwsh", "-File", "deploy.ps1", "-c", "prod", WORKSPACE]);
+    assert_closest(&["sh", "--", "-c", "prod", WORKSPACE]);
+}
+
+fn assert_closest(near: &[&str]) {
     let home = TempHome::new("scripts");
     let mut meta = launch_metadata(&home);
     session(&home, "child", "exec");
     let parent = Path::new(WORKSPACE).parent().unwrap();
     let script = format!("codex exec -C {WORKSPACE} sample");
-    for (id, argv) in [
-        ("near", vec!["pwsh", "-NoProfile", "-Command", &script]),
-        ("far", vec!["grep", "-c", &script]),
-    ] {
+    for (id, argv) in [("near", near), ("far", &["grep", "-c", &script])] {
         let header = serde_json::json!({"type":"session_meta","payload":{"id":id}});
         let event = serde_json::json!({
             "type":"event_msg","timestamp":"2026-01-01T00:00:03Z",

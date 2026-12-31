@@ -321,11 +321,17 @@ fn command_text(argv: &[&str]) -> Option<String> {
         .next()?
         .to_ascii_lowercase();
     let program = executable.strip_suffix(".exe").unwrap_or(&executable);
+    // A script operand ends shell options. Its own -c may be ordinary input.
+    let mut options = argv[1..].windows(2).take_while(|pair| {
+        pair[0].starts_with('-')
+            && !matches!(pair[0], "-" | "--")
+            && !pair[0].eq_ignore_ascii_case("-file")
+    });
     let script = match program {
-        "bash" | "sh" | "zsh" | "fish" | "dash" | "ksh" => argv[1..]
-            .windows(2)
-            .find(|pair| matches!(pair[0], "-c" | "-lc" | "-ic" | "-cl")),
-        "powershell" | "pwsh" => argv[1..].windows(2).find(|pair| {
+        "bash" | "sh" | "zsh" | "fish" | "dash" | "ksh" => {
+            options.find(|pair| matches!(pair[0], "-c" | "-lc" | "-ic" | "-cl"))
+        }
+        "powershell" | "pwsh" => options.find(|pair| {
             pair[0].eq_ignore_ascii_case("-command") || pair[0].eq_ignore_ascii_case("-c")
         }),
         _ => None,
