@@ -174,6 +174,26 @@ fn prompt_keeps_recorded_and_worker_titles() {
 }
 
 #[test]
+fn linked_cli_child_keeps_its_fallback_even_in_an_unknown_folder() {
+    let home = TempHome::new("linked-cli");
+    let root = home.path().join(".gemini/antigravity-cli-dev");
+    let parent = "11111111-1111-1111-1111-111111111111";
+    write_prompts(&root, "child", &["Ignore this"]);
+    let link = format!("\x2a\x24{parent}\x32\x24{parent}");
+    write_swarm_db(
+        &root.join("conversations/child.db"),
+        "CREATE TABLE trajectory_metadata_blob (data BLOB);",
+        Some(link.as_bytes()),
+    );
+    let mut meta = Metadata::default();
+    collect_antigravity(home.path(), &HostDirs::default(), None, &mut meta);
+    let child = meta.get(&ag_key("child")).unwrap();
+    assert_eq!(child.parent_id.as_deref(), Some(parent));
+    assert_eq!(child.source, None);
+    assert_eq!(child.title.as_deref(), Some("(antigravity-cli)"));
+}
+
+#[test]
 fn session_source_comes_from_the_discovered_folder() {
     let home = TempHome::new("source");
     let cases = [

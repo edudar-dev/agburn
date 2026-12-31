@@ -195,11 +195,11 @@ fn collect_annotations(
     }
 }
 
-struct ConversationDb {
+struct ConversationDb<'a> {
     path: PathBuf,
     key: SessionKey,
     blob: Option<Vec<u8>>,
-    source: Option<&'static str>,
+    root: &'a roots::Root,
     prompt: Option<String>,
 }
 
@@ -225,17 +225,16 @@ fn collect_conversations(
         if !dir.is_dir() {
             continue;
         }
-        let source = root.source;
         paths.extend(
             read_dir_sorted(&dir, warnings, scan)
                 .into_iter()
-                .map(|path| (path, source)),
+                .map(|path| (path, root)),
         );
     }
     let mut dbs = Vec::new();
     let mut active_keys = Vec::new();
     let mut spawned = HashMap::new();
-    for (db, source) in paths {
+    for (db, root) in paths {
         if scan.cancelled() {
             return prompts;
         }
@@ -295,7 +294,7 @@ fn collect_conversations(
             path: db,
             key,
             blob,
-            source,
+            root,
             prompt,
         });
     }
@@ -373,7 +372,7 @@ fn collect_conversations(
         meta.record(
             entry.key.clone(),
             SessionMetadata {
-                source: entry.source,
+                source: entry.root.source,
                 started: Some(DateTime::<Utc>::from(born).with_timezone(&utc_offset)),
                 updated: Some(DateTime::<Utc>::from(mtime).with_timezone(&utc_offset)),
                 ..SessionMetadata::default()
@@ -396,7 +395,7 @@ fn collect_conversations(
             {
                 // Existing brain headings take precedence over the prompt.
                 prompts.push((entry.key, title));
-            } else if entry.source == Some(roots::CLI) {
+            } else if entry.root.uses_cli_fallback() {
                 record_title(meta, &entry.key.id, CLI_FALLBACK_TITLE.to_string(), None);
             }
         }

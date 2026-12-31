@@ -24,7 +24,17 @@ pub(super) struct Root {
     pub source: Option<&'static str>,
 }
 
-pub(super) const CLI: &str = "Antigravity CLI";
+impl Root {
+    /// Preserve CLI titles for variant folder names without guessing their source app.
+    pub fn uses_cli_fallback(&self) -> bool {
+        self.path
+            .file_name()
+            .and_then(|name| name.to_str())
+            .is_some_and(|name| name.contains("antigravity-cli"))
+    }
+}
+
+const CLI: &str = "Antigravity CLI";
 const IDE: &str = "Antigravity IDE";
 
 /// Every existing folder that can hold Antigravity `annotations/`, `conversations/` and
