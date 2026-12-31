@@ -58,10 +58,11 @@ impl Commands {
                     let Some(command) = self.calls.get_mut(id) else {
                         continue;
                     };
-                    match line
-                        .get("toolUseResult")
-                        .and_then(|r| r.get("backgroundTaskId"))
-                    {
+                    let outcome = line.get("toolUseResult").unwrap_or(&Value::Null);
+                    if result["is_error"] == true && !executed(result, outcome) {
+                        continue;
+                    }
+                    match outcome.get("backgroundTaskId") {
                         Some(Value::String(job)) if !job.is_empty() => {
                             self.background.insert(id.into(), Some(job.clone()));
                         }
@@ -118,4 +119,18 @@ impl Commands {
             launches.command(call);
         }
     }
+}
+
+// Denied requests also receive a tool result. A nonzero exit still means the
+// command ran, as do captured streams or a recorded background task.
+fn executed(result: &Value, outcome: &Value) -> bool {
+    outcome["exitCode"].is_i64()
+        || ["stdout", "stderr", "backgroundTaskId"]
+            .iter()
+            .any(|field| non_empty_str(outcome.get(*field)).is_some())
+        || result["content"].as_str().is_some_and(|text| {
+            text.strip_prefix("Exit code ")
+                .and_then(|rest| rest.split_whitespace().next())
+                .is_some_and(|code| code.parse::<i32>().is_ok())
+        })
 }

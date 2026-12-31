@@ -65,6 +65,12 @@ fn only_executed_commands_with_known_ends_match() {
     let folder = home.path().join("project");
     for (id, request, result) in [
         ("background", r#","run_in_background":true"#, ""),
+        (
+            "denied",
+            "",
+            r#","is_error":true,"content":"User denied permission""#,
+        ),
+        ("nonzero", "", r#","is_error":true,"content":"Exit code 1""#),
         ("foreground", "", ""),
     ] {
         let cwd = serde_json::to_string(&folder.join(id)).unwrap();
@@ -88,6 +94,11 @@ fn only_executed_commands_with_known_ends_match() {
         Some(&claude_key("foreground"))
     );
     assert_eq!(facts.launcher(&claude_key("child-background")), None);
+    assert_eq!(facts.launcher(&claude_key("child-denied")), None);
+    assert_eq!(
+        facts.launcher(&claude_key("child-nonzero")),
+        Some(&claude_key("nonzero"))
+    );
 }
 
 #[test]
