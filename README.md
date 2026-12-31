@@ -195,7 +195,7 @@ a price keeps a detail line with `-` for its cost. MODEL shows `-` when usage is
 JSON and JSONL add a `models` array to each
 session (`model`, `cost`, token counts, `cache_pct`; `cost` is `null` without a price).
 CSV writes one line per session and model with a `model` column after `id`; cost and tokens
-are that model's, and `main_cost`, `child_cost` and `share_pct` are empty.
+are that model's, and `main_cost`, `subagent_cost` and `share_pct` are empty.
 
 Pretty and watch costs show three decimal places, including trailing zeros (`$12.500`).
 Costs are rounded to six decimals first; JSON, JSONL and CSV keep that precision.

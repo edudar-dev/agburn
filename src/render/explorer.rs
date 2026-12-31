@@ -36,7 +36,7 @@ pub fn explorer_list(
 
 fn child_share(row: &Row, parent: &Row) -> String {
     const PERCENT: f64 = 100.0;
-    let subtotal = parent.child_cost();
+    let subtotal = parent.subagent_cost();
     if subtotal == 0.0 {
         return "-".into();
     }
@@ -46,15 +46,15 @@ fn child_share(row: &Row, parent: &Row) -> String {
 
 /// Fit the parent title after the amounts so a long title cannot hide the subtotal.
 pub fn child_header(parent: &Row, width: usize) -> String {
-    let noun = if parent.kids == 1 {
+    let noun = if parent.subagents == 1 {
         "child"
     } else {
         "children"
     };
     let amounts = format!(
         "  {} {noun}  CHILD {}  TOTAL {}  ",
-        parent.kids,
-        super::fmt_usd(parent.child_cost()),
+        parent.subagents,
+        super::fmt_usd(parent.subagent_cost()),
         super::fmt_usd(parent.total_cost())
     );
     let title = super::sanitize_pretty_title(&parent.title);
@@ -139,7 +139,7 @@ fn list(
                 cells[UPDATED_COLUMN] =
                     format!("{marker}{}", updated.with_timezone(&offset).format("%H:%M"));
             }
-            if row.kids == 0 {
+            if row.subagents == 0 {
                 cells[KIDS] = "·".into();
             }
         }
@@ -382,8 +382,8 @@ impl<'a> Inspector<'a> {
         } else {
             [
                 ("Main", amount(row.main_cost()), Bold),
-                ("Child", amount(row.child_cost()), Bold),
-                ("Subagents", format!("{} →", row.kids), Action),
+                ("Child", amount(row.subagent_cost()), Bold),
+                ("Subagents", format!("{} →", row.subagents), Action),
             ]
         };
         let usage = [
@@ -422,7 +422,7 @@ impl<'a> Inspector<'a> {
                 } else {
                     Muted
                 };
-                let field = if matches!(role, Action) && row.kids == 0 {
+                let field = if matches!(role, Action) && row.subagents == 0 {
                     pair("Children", "0".into(), Muted, Text, field_width)
                 } else {
                     pair(label, value, style, role, field_width)
@@ -705,8 +705,8 @@ fn detail_fields(inspector: &Inspector<'_>) -> Vec<(String, bool)> {
     } else {
         fields.push((format!("Main     {:>money$}", cells[MAIN]), true));
         fields.push((format!("Child    {:>money$}", cells[CHILD]), true));
-        if row.kids > 0 {
-            let cue = format!("{} →", row.kids);
+        if row.subagents > 0 {
+            let cue = format!("{} →", row.subagents);
             fields.push((format!("Subagents  {cue}"), true));
         } else {
             fields.push((String::new(), false));

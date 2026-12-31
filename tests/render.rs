@@ -298,8 +298,8 @@ fn render_jsonl_handles_empty_and_non_empty_rows() {
 
 #[test]
 fn render_csv_handles_empty_headers_pct_and_quoting() {
-    let base = "agent,id,started,updated,duration_seconds,total_cost,main_cost,child_cost";
-    let tail = "kids,input_tokens,cache_tokens,output_tokens,cache_pct,title";
+    let base = "agent,id,started,updated,duration_seconds,total_cost,main_cost,subagent_cost";
+    let tail = "subagents,input_tokens,cache_tokens,output_tokens,cache_pct,title";
     assert_eq!(
         render_csv(&[], false, None, true),
         format!("{base},{tail}\n")
@@ -596,9 +596,9 @@ fn pretty_by_model_aligns_cost_ordered_details_with_and_without_share() {
         assert_eq!(header.contains("SHARE"), show_pct);
         let model = header.find("MODEL").unwrap();
         let total_end = header.find("TOTAL").unwrap() + "TOTAL".len();
-        let kids_end = header.find("KIDS").unwrap() + "KIDS".len();
+        let subagents_end = header.find("KIDS").unwrap() + "KIDS".len();
         assert_eq!(lines[2][model..].split("  ").next(), Some("2 models"));
-        assert_eq!(lines[2][total_end..kids_end].contains('%'), show_pct);
+        assert_eq!(lines[2][total_end..subagents_end].contains('%'), show_pct);
         for (line, name, cost) in [
             (lines[3], "long-model-name", "$4.000"),
             (lines[4], "short", "$2.000"),
@@ -607,7 +607,7 @@ fn pretty_by_model_aligns_cost_ordered_details_with_and_without_share() {
             assert!(line[..model].trim().is_empty());
             assert!(line[model..].starts_with(&format!("  {name}")));
             assert!(line[..total_end].ends_with(cost));
-            assert!(line[total_end..kids_end].trim().is_empty());
+            assert!(line[total_end..subagents_end].trim().is_empty());
         }
         for (column, value) in [
             (" IN", "12"),
@@ -686,8 +686,8 @@ fn csv_by_model_writes_model_figures_on_each_line() {
     let out = render_csv_by_model(&[row_with_model(1.5, false)], true, None, true);
     assert_eq!(
         out,
-        "agent,id,model,started,updated,duration_seconds,total_cost,main_cost,child_cost,\
-         share_pct,kids,input_tokens,cache_tokens,output_tokens,cache_pct,title\n\
+        "agent,id,model,started,updated,duration_seconds,total_cost,main_cost,subagent_cost,\
+         share_pct,subagents,input_tokens,cache_tokens,output_tokens,cache_pct,title\n\
          claude,abcdef123456,model-a\u{1b}[31m,,,,1.5,,,,0,1000,3000,5,75.0,(untitled)\n"
     );
 }

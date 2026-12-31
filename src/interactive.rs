@@ -2,7 +2,7 @@ mod dashboard;
 mod style;
 use super::{CliOptions, INTERRUPTED, PricingError, collect_sessions};
 use agburn::{
-    aggregate::{Children, Row, WatchReport, sort_by_updated, watch_report},
+    aggregate::{Row, Subagents, WatchReport, sort_by_updated, watch_report},
     metadata::SessionKey,
     render::{
         Inspector, Placement, TableLayout, WatchList, WatchOrder, agent_name, child_header, clip,
@@ -119,7 +119,7 @@ struct View {
     detail_page: usize,
     rows: Vec<Row>,
     summary: Summary,
-    children: Children,
+    subagents: Subagents,
     roots: Option<Roots>,
     by_model: bool,
     order: WatchOrder,
@@ -170,13 +170,13 @@ impl View {
     }
 
     fn contributions(&self, root: &SessionKey) -> Option<Vec<Row>> {
-        let mut rows: Vec<_> = self.children.get(root)?.values().cloned().collect();
+        let mut rows: Vec<_> = self.subagents.get(root)?.values().cloned().collect();
         sort_by_updated(&mut rows);
         Some(rows)
     }
 
     /// Open the selected root's individual contributions from the cached report.
-    fn open_children(&mut self) {
+    fn open_subagents(&mut self) {
         let Some(row) = self.rows.get(self.selected) else {
             return;
         };
@@ -330,7 +330,7 @@ impl View {
         }
         match key.code {
             KeyCode::Right if self.screen == Screen::Explorer && self.roots.is_none() => {
-                self.open_children();
+                self.open_subagents();
                 Action::Redraw
             }
             KeyCode::Esc | KeyCode::Left if self.roots.is_some() => {
@@ -382,7 +382,7 @@ impl View {
 
     /// Reconcile the saved parent before selecting a child from the new report.
     fn replace_report(&mut self, mut report: WatchReport) {
-        self.children = report.children;
+        self.subagents = report.subagents;
         let Some(roots) = &mut self.roots else {
             self.replace(report.rows);
             return;
@@ -587,7 +587,10 @@ impl View {
         let action = if parent.is_some() {
             " | ←/Esc Back"
         } else if self.screen == Screen::Explorer
-            && self.rows.get(self.selected).is_some_and(|row| row.kids > 0)
+            && self
+                .rows
+                .get(self.selected)
+                .is_some_and(|row| row.subagents > 0)
         {
             " | → Children"
         } else {
@@ -713,7 +716,7 @@ impl View {
                 } else if action.is_empty() {
                     &model
                 } else {
-                    "→ Subagents"
+                    "→ Children"
                 };
                 let navigation = if navigation.is_empty() {
                     String::new()
@@ -847,7 +850,7 @@ fn watch(opts: CliOptions) -> io::Result<()> {
         detail_page: 0,
         rows: Vec::new(),
         summary: Summary::default(),
-        children: Children::new(),
+        subagents: Subagents::new(),
         roots: None,
         by_model: opts.by_model,
         order: WatchOrder::Updated,
