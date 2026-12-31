@@ -480,6 +480,48 @@ JSON"#,
 
 #[cfg(unix)]
 #[test]
+fn json_reports_keep_the_launcher_outside_the_row_limit() {
+    let home = TempDir::new("json-launch");
+    let ccusage = home.0.join("ccusage");
+    write_exec(
+        &ccusage,
+        r#"mkdir -p "$HOME/.claude/projects/repo" "$HOME/.codex/sessions"
+echo '{"type":"custom-title","customTitle":"Build sample"}
+{"type":"assistant","timestamp":"2026-01-01T00:00:00Z","cwd":"/work/repo","message":{"content":[{"type":"tool_use","name":"Bash","id":"call","input":{"command":"codex exec sample"}}]}}
+{"type":"user","timestamp":"2026-01-01T00:00:03Z","message":{"content":[{"type":"tool_result","tool_use_id":"call"}]}}' > "$HOME/.claude/projects/repo/parent-session.jsonl"
+echo '{"type":"session_meta","payload":{"id":"child","source":"exec","cwd":"/work/repo","timestamp":"2026-01-01T00:00:02Z"}}
+{"type":"event_msg","timestamp":"2026-01-01T00:00:04Z"}' > "$HOME/.codex/sessions/child.jsonl"
+echo '[{"agent":"codex","sessionId":"child","totalCost":1},{"agent":"claude","sessionId":"parent-session","totalCost":2}]'"#,
+    );
+    let expected = serde_json::json!({
+        "agent":"claude", "session_id":"parent-session", "title":"Build sample"
+    });
+    for format in ["json", "jsonl"] {
+        let out = run_env(&["-f", format, "-n", "1"], &home.0, &ccusage);
+        assert!(out.status.success());
+        let value: Value = serde_json::from_slice(&out.stdout).unwrap();
+        let row = if format == "json" { &value[0] } else { &value };
+        assert_eq!(row["id"], "child");
+        assert_eq!(row["launched_by"], expected);
+    }
+
+    let out = run_env(&["-f", "json", "-a", "codex"], &home.0, &ccusage);
+    let rows: Vec<Value> = serde_json::from_slice(&out.stdout).unwrap();
+    assert_eq!(rows[0].get("launched_by"), Some(&Value::Null));
+
+    let project = home.0.join(".claude/projects/repo");
+    fs::copy(
+        project.join("parent-session.jsonl"),
+        project.join("other.jsonl"),
+    )
+    .unwrap();
+    let out = run_env(&["-f", "jsonl", "--by-model", "-n", "1"], &home.0, &ccusage);
+    let row: Value = serde_json::from_slice(&out.stdout).unwrap();
+    assert_eq!(row.get("launched_by"), Some(&Value::Null));
+}
+
+#[cfg(unix)]
+#[test]
 fn all_agents_json_isolates_identical_ids_and_reports_warnings() {
     let dir = TempDir::new("all-agents-r02");
     let home = dir.0.join("home");
@@ -551,6 +593,7 @@ JSON"#,
     assert_eq!(rows[0]["agent"], "claude");
     assert_eq!(rows[0]["id"], "shared-id");
     assert_eq!(rows[0]["title"], "Claude Root");
+    assert_eq!(rows[0].get("launched_by"), Some(&Value::Null));
     assert_eq!(rows[0]["kids"], 1);
     assert_eq!(rows[0]["main_cost"], 1.0);
     assert_eq!(rows[0]["child_cost"], 0.5);

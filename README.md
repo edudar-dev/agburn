@@ -138,7 +138,7 @@ Table drops columns that do not fit.
 The inspector shows a short session ID and local times. Press Enter for the full ID,
 dates and duration.
 
-In all-agent interactive reports, Antigravity CLI, `codex exec` and Claude CLI details can show
+In all-agent reports, Antigravity CLI, `codex exec` and Claude CLI details can show
 `Launched by` with the launching session's agent and title. The recorded start must fall
 within a Claude, Codex or Antigravity shell command, including a subagent's command.
 Claude CLI starts require a recognized print-mode invocation. Antigravity uses
@@ -150,6 +150,11 @@ are skipped. The closest folder wins among the command's working directory and
 absolute paths named in it. Home and temporary directories alone are too broad.
 Ties across sessions, desktop sessions and nested sessions omit the line. Each
 launched session keeps its own row and costs.
+
+JSON and JSONL include `launched_by` on each session. It contains the launcher's `agent`,
+full `session_id` and `title` even if `-n` hides the launcher's row. It is `null` when
+there is no unique match. Selecting a single agent with `-a` disables launcher discovery,
+so the field is always `null` in those reports.
 
 Explorer keeps the tabs in place during refresh and shows the last successful
 refresh time when the header has room.

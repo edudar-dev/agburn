@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- CLI: add `launched_by` to JSON and JSONL. A single-agent `-a` filter disables discovery.
+
 - Watch: link Antigravity shell commands to Claude, Codex and Antigravity sessions.
 
 - Watch: show launchers for Claude CLI sessions.

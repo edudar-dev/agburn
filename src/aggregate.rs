@@ -10,7 +10,7 @@ const COST_NOISE: f64 = 0.000_000_5;
 #[derive(Clone, Debug, PartialEq)]
 pub struct Row {
     pub key: SessionKey,
-    pub launcher: Option<(crate::metadata::Agent, String)>,
+    pub launcher: Option<Launcher>,
     pub title: String,
     main_cost: f64,
     child_cost: f64,
@@ -24,7 +24,26 @@ pub struct Row {
     models: Vec<ModelUsage>,
 }
 
+/// The launching session's identity and display title, retained across row limits.
+#[derive(Clone, Debug, PartialEq)]
+pub struct Launcher {
+    pub key: SessionKey,
+    pub title: String,
+}
+
 impl Row {
+    /// Resolve launchers against the full metadata even when their rows were filtered out.
+    pub fn link_launcher(&mut self, metadata: &Metadata) {
+        self.launcher = metadata
+            .launches
+            .as_ref()
+            .and_then(|facts| facts.launcher(&self.key))
+            .map(|key| Launcher {
+                key: key.clone(),
+                title: metadata.title(key),
+            });
+    }
+
     fn new(key: SessionKey, metadata: &Metadata) -> Self {
         Self {
             launcher: None,
@@ -187,13 +206,7 @@ pub fn watch_report(
     );
     let mut selected = Children::new();
     for row in &mut rows {
-        if let Some(key) = metadata
-            .launches
-            .as_ref()
-            .and_then(|facts| facts.launcher(&row.key))
-        {
-            row.launcher = Some((key.agent, metadata.title(key)));
-        }
+        row.link_launcher(metadata);
         if let Some(mut group) = children.remove(&row.key) {
             for child in group.values_mut() {
                 child.finish_models()?;
