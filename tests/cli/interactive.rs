@@ -608,6 +608,24 @@ fn watch_uses_terminal_theme_and_resets_before_leaving() {
 }
 
 #[test]
+fn codex_exec_details_show_the_claude_launcher_only_in_all_agent_watch() {
+    for agent in ["all", "codex"] {
+        let home = TempDir::new("codex-launch");
+        let script = r#"mkdir -p "$HOME/.claude/projects/repo" "$HOME/.codex/sessions"
+echo '{"type":"assistant","timestamp":"2026-01-01T00:00:00Z","cwd":"/work/repo","message":{"content":[{"type":"tool_use","name":"Bash","id":"call","input":{"command":"codex exec sample"}}]}}
+{"type":"user","timestamp":"2026-01-01T00:00:03Z","message":{"content":[{"type":"tool_result","tool_use_id":"call"}]}}' > "$HOME/.claude/projects/repo/parent.jsonl"
+echo '{"type":"session_meta","payload":{"id":"child","source":"exec","cwd":"/work/repo","timestamp":"2026-01-01T00:00:02Z"}}' > "$HOME/.codex/sessions/child.jsonl"
+echo '[{"agent":"codex","sessionId":"child","totalCost":1}]'"#;
+        let mut watch = Watch::terminal_for((home, agent), script, &[], "1", "0;15");
+        watch.until("q Quit");
+        watch.key(b"\r");
+        let details = watch.until("Cache hit");
+        assert_eq!(details.contains("Launched by  claude"), agent == "all");
+        watch.quit(b"q");
+    }
+}
+
+#[test]
 fn details_show_only_a_unique_launcher_from_a_background_subagent_command() {
     let home = TempDir::new("launcher");
     let subagents = home.0.join(".claude/projects/repo/parent/subagents");

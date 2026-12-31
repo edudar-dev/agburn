@@ -23,6 +23,11 @@ pub struct Launches {
 }
 
 impl Launches {
+    pub(crate) fn merge_agent(&mut self, other: Self) {
+        self.commands.extend(other.commands);
+        self.starts.extend(other.starts);
+    }
+
     pub fn new(home: PathBuf, temporary: PathBuf) -> Self {
         Self {
             home,
