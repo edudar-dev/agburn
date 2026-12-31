@@ -54,7 +54,7 @@ pub(super) fn collect_links(
 }
 
 fn spawned_session(payload: &[u8]) -> Option<String> {
-    let (request, rest) = embedded_json(payload, br#"{"Arguments":"#)?;
+    let (request, rest) = embedded_json(payload, &[br#"{"Arguments":"#])?;
     if !matches!(
         request["ServerName"].as_str(),
         Some("telra_workers" | "tether_workers")
@@ -62,7 +62,8 @@ fn spawned_session(payload: &[u8]) -> Option<String> {
     {
         return None;
     }
-    let (response, _) = embedded_json(rest, br#"{"content":"#)?;
+    // MCP results can carry metadata before the content field.
+    let (response, _) = embedded_json(rest, &[br#"{"content":"#, br#"{"_meta":"#])?;
     let result = &response["structuredContent"];
     let worker_id = result["worker_id"].as_str().filter(|id| !id.is_empty())?;
     // The response lists other workers in the same conversation too.
@@ -74,10 +75,17 @@ fn spawned_session(payload: &[u8]) -> Option<String> {
     is_canonical_uuid(session.as_bytes()).then(|| session.to_owned())
 }
 
-fn embedded_json<'a>(payload: &'a [u8], prefix: &[u8]) -> Option<(Value, &'a [u8])> {
+fn embedded_json<'a>(payload: &'a [u8], prefixes: &[&[u8]]) -> Option<(Value, &'a [u8])> {
     let start = payload
-        .windows(prefix.len())
-        .position(|bytes| bytes == prefix)?;
+        .iter()
+        .enumerate()
+        .filter(|(_, byte)| **byte == b'{')
+        .map(|(index, _)| index)
+        .find(|&index| {
+            prefixes
+                .iter()
+                .any(|prefix| payload[index..].starts_with(prefix))
+        })?;
     let mut stream = Deserializer::from_slice(&payload[start..]).into_iter::<Value>();
     // Skip malformed or truncated records, as with native conversation metadata.
     let object = stream.next()?.ok()?;

@@ -629,9 +629,14 @@ fn explorer_opens_both_antigravity_subagents_and_counts_each_cost_once() {
     db.execute_batch("CREATE TABLE steps (step_type INTEGER, step_payload BLOB);")
         .unwrap();
     for worker in ["one", "two", "one"] {
+        let metadata = if worker == "two" {
+            r#""_meta":{"progressToken":1},"#
+        } else {
+            ""
+        };
         let payload = format!(
             r#"{{"Arguments":{{}},"ServerName":"telra_workers","ToolName":"spawn_worker"}}
-{{"content":[],"structuredContent":{{"worker_id":"{worker}","workers":[
+{{{metadata}"content":[],"structuredContent":{{"worker_id":"{worker}","workers":[
 {{"worker_id":"one","session_id":"{first}"}},
 {{"worker_id":"two","session_id":"{second}"}},
 {{"worker_id":"unrelated","session_id":"dddddddd-dddd-dddd-dddd-dddddddddddd"}}]}}}}"#
