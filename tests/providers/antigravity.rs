@@ -796,6 +796,9 @@ fn transcript_commands_link_all_three_agents_only_with_a_verified_execution() {
         (Agent::Antigravity, "run-agy-subagent --prompt-file sample"),
         (Agent::Codex, "codex exec sample"),
         (Agent::Claude, "claude -p sample"),
+        (Agent::Claude, "claude --help | grep -- --print"),
+        (Agent::Claude, "claude --version && mkdir -p build"),
+        (Agent::Claude, "claude -- -p"),
         (
             Agent::Antigravity,
             r#"node -e 'spawn("agy", ["acp", "--quiet"])'"#,
@@ -846,9 +849,12 @@ fn transcript_commands_link_all_three_agents_only_with_a_verified_execution() {
             assert_eq!(facts.launcher(&unrelated), None);
             assert_eq!(
                 facts.launcher(&child),
-                (expected && !command.starts_with("rg") && !command.starts_with("echo"))
-                    .then(|| ag_key(owner))
-                    .as_ref()
+                (expected
+                    && !command.starts_with("rg")
+                    && !command.starts_with("echo")
+                    && !command.starts_with("claude --"))
+                .then(|| ag_key(owner))
+                .as_ref()
             );
         }
     }

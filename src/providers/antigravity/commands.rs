@@ -65,7 +65,7 @@ pub(super) fn collect(db: &Path, owner: SessionKey, launches: &mut Launches, sca
 fn target(text: &str) -> Option<Agent> {
     let text = text.trim();
     let text = text.strip_prefix("set -o pipefail && ").unwrap_or(text);
-    let mut args = text.split_whitespace();
+    let mut args = super::super::invocation_args(text);
     let mut program = args.next()?;
     if program == "quiet-run" && args.next()? == "--timeout" {
         args.next()?.parse::<u64>().ok()?;

@@ -222,9 +222,7 @@ fn read_sessions(
 
 fn invokes_cli(text: &str) -> bool {
     // Codex quotes individual argv elements, while Claude records shell text.
-    let mut args = text
-        .split_whitespace()
-        .map(|arg| arg.trim_matches(['\'', '"']));
+    let mut args = super::invocation_args(text);
     let Some(program) = args.next() else {
         return false;
     };

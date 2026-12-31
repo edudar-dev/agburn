@@ -1872,6 +1872,9 @@ fn claude_cli_details_show_the_launcher_only_in_all_agent_watch() {
         ("claude", "claude -p sample"),
         ("all", "git status"),
         ("all", "rg codex src"),
+        ("all", "claude --help | grep -- --print"),
+        ("all", "claude --version && mkdir -p build"),
+        ("all", "claude -- -p"),
         ("all", "codex exec sample"),
     ] {
         let home = TempDir::new("claude-launch");
@@ -1887,7 +1890,7 @@ echo '[{"agent":"claude","sessionId":"child","totalCost":1}]'"#;
         let details = watch.until("Cache hit");
         assert_eq!(
             details.contains("Launched by  claude"),
-            agent == "all" && command.starts_with("claude")
+            agent == "all" && command == "claude -p sample"
         );
         watch.quit(b"q");
     }

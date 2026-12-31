@@ -16,6 +16,16 @@ pub use antigravity::{HostDirs, collect_antigravity};
 pub use claude::collect_claude;
 pub use codex::collect_codex;
 
+/// Only the first invocation's flags can establish an agent launch.
+fn invocation_args(text: &str) -> impl Iterator<Item = &str> {
+    text.split(['|', '&', ';', '\n'])
+        .next()
+        .unwrap_or("")
+        .split_whitespace()
+        .map(|arg| arg.trim_matches(['\'', '"']))
+        .take_while(|arg| *arg != "--")
+}
+
 /// Cancellation shared by the refresh and its metadata readers.
 #[derive(Clone, Copy, Default)]
 pub struct Scan<'a>(pub Option<&'a Arc<AtomicBool>>);
