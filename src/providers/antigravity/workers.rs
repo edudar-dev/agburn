@@ -55,24 +55,45 @@ pub(super) fn collect_links(
 
 fn spawned_session(payload: &[u8]) -> Option<String> {
     let (request, rest) = embedded_json(payload, &[br#"{"Arguments":"#])?;
-    if !matches!(
-        request["ServerName"].as_str(),
-        Some("telra_workers" | "tether_workers")
-    ) || request["ToolName"] != "spawn_worker"
-    {
+    let server = request["ServerName"].as_str()?;
+    if !worker_server(server) || request["ToolName"] != "spawn_worker" {
         return None;
     }
-    // MCP results can carry metadata before the content field.
-    let (response, _) = embedded_json(rest, &[br#"{"content":"#, br#"{"_meta":"#])?;
+    let (response, _) = embedded_json(
+        rest,
+        &[br#"{"content":"#, br#"{"_meta":"#, br#"{"worker_id":"#],
+    )?;
+    let worker = spawned_worker(&response)?;
+    let session = worker["session_id"].as_str()?;
+    is_canonical_uuid(session.as_bytes()).then(|| session.to_owned())
+}
+
+fn worker_server(server: &str) -> bool {
+    // Telra assigns each bus a 16-digit hexadecimal suffix.
+    const BUS_ID_LENGTH: usize = 16;
+    matches!(server, "telra_workers" | "tether_workers")
+        || server.strip_prefix("telra_bus_").is_some_and(|id| {
+            id.len() == BUS_ID_LENGTH && id.bytes().all(|byte| byte.is_ascii_hexdigit())
+        })
+}
+
+fn spawned_worker(response: &Value) -> Option<&Value> {
+    // Telra can return the spawned worker directly instead of a conversation snapshot.
+    if let Some(id) = response["worker_id"].as_str()
+        && !id.is_empty()
+        && response["conversation_id"]
+            .as_str()
+            .is_some_and(|id| !id.is_empty())
+    {
+        return Some(response);
+    }
     let result = &response["structuredContent"];
     let worker_id = result["worker_id"].as_str().filter(|id| !id.is_empty())?;
     // The response lists other workers in the same conversation too.
-    let worker = result["workers"]
+    result["workers"]
         .as_array()?
         .iter()
-        .find(|w| w["worker_id"] == worker_id)?;
-    let session = worker["session_id"].as_str()?;
-    is_canonical_uuid(session.as_bytes()).then(|| session.to_owned())
+        .find(|w| w["worker_id"] == worker_id)
 }
 
 fn embedded_json<'a>(payload: &'a [u8], prefixes: &[&[u8]]) -> Option<(Value, &'a [u8])> {
