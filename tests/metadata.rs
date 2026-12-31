@@ -54,6 +54,7 @@ fn colliding_ids_keep_titles_spans_and_parents_within_each_agent() {
                     started: parse_timestamp(time),
                     updated: parse_timestamp(time),
                     parent_id: Some(parent.into()),
+                    source: None,
                 },
             );
         }
@@ -81,6 +82,7 @@ fn partial_records_widen_spans_by_instant_and_preserve_absent_fields() {
         started: parse_timestamp("2026-11-30T10:00Z"),
         updated: parse_timestamp("2026-11-30T11:00Z"),
         parent_id: Some("old-parent".into()),
+        source: None,
     };
     metadata.record(session.clone(), initial.clone());
     metadata.record(

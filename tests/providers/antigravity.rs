@@ -99,6 +99,125 @@ fn only_a_complete_cli_trajectory_can_be_matched() {
     }
 }
 
+fn write_prompts(root: &Path, id: &str, prompts: &[&str]) {
+    let dir = root.join("conversations");
+    fs::create_dir_all(&dir).unwrap();
+    let db = rusqlite::Connection::open(dir.join(format!("{id}.db"))).unwrap();
+    db.execute_batch("CREATE TABLE steps (idx INTEGER, step_type INTEGER, step_payload BLOB);")
+        .unwrap();
+    for (index, prompt) in prompts.iter().enumerate().rev() {
+        // User input step 14, field 19, text field 2. Fixtures fit one-byte lengths.
+        let size = u8::try_from(prompt.len()).unwrap();
+        assert!(size < 126);
+        let mut payload = vec![0x9a, 1, size + 2, 0x12, size];
+        payload.extend_from_slice(prompt.as_bytes());
+        db.execute(
+            "INSERT INTO steps VALUES (?1, 14, ?2)",
+            (i64::try_from(index).unwrap(), payload),
+        )
+        .unwrap();
+    }
+}
+
+#[test]
+fn first_prompt_supplies_a_clean_single_line_title() {
+    let home = TempHome::new("prompt");
+    let root = home.path().join(".gemini/antigravity-cli");
+    write_prompts(
+        &root,
+        "cli",
+        &[
+            "<USER_REQUEST>  Fix\r\n   café tests </USER_REQUEST>\n<ADDITIONAL_METADATA>hidden",
+            "Later question",
+        ],
+    );
+    write_prompts(&root, "long", &[&"é".repeat(61)]);
+    write_prompts(
+        &root,
+        "empty",
+        &["<USER_REQUEST> </USER_REQUEST>", "Later question"],
+    );
+    let mut meta = Metadata::default();
+    collect_antigravity(home.path(), &HostDirs::default(), None, &mut meta);
+    let title = |id| meta.get(&ag_key(id)).unwrap().title.as_deref();
+    assert_eq!(title("cli"), Some("Fix café tests"));
+    assert_eq!(title("long"), Some("é".repeat(60).as_str()));
+    assert_eq!(title("empty"), Some("(antigravity-cli)"));
+}
+
+#[test]
+fn prompt_keeps_recorded_and_worker_titles() {
+    let home = TempHome::new("recorded");
+    let root = home.path().join(".gemini/antigravity-cli");
+    for id in ["recorded", "worker"] {
+        write_prompts(&root, id, &["Ignore this"]);
+    }
+    let ide = home.path().join(".gemini/antigravity");
+    let id = "11111111-1111-1111-1111-111111111111";
+    write_prompts(&ide, id, &["Ignore this"]);
+    write_file(
+        &ide.join(format!("brain/{id}/notes.md")),
+        b"# Existing heading",
+    );
+    annotate(&root, "recorded");
+    write_swarm_db(
+        &root.join("conversations/worker.db"),
+        "CREATE TABLE trajectory_metadata_blob (data BLOB);",
+        Some(b"\x08beta-worker\x42Native swarm worker"),
+    );
+    let mut meta = Metadata::default();
+    collect_antigravity(home.path(), &HostDirs::default(), None, &mut meta);
+    let title = |id| meta.get(&ag_key(id)).unwrap().title.as_deref();
+    assert_eq!(title(id), Some("Existing heading"));
+    assert_eq!(title("recorded"), Some("recorded"));
+    assert_eq!(title("worker"), Some("Swarm worker: beta-worker"));
+}
+
+#[test]
+fn linked_cli_child_keeps_its_fallback_even_in_an_unknown_folder() {
+    let home = TempHome::new("linked-cli");
+    let root = home.path().join(".gemini/antigravity-cli-dev");
+    let parent = "11111111-1111-1111-1111-111111111111";
+    write_prompts(&root, "child", &["Ignore this"]);
+    let link = format!("\x2a\x24{parent}\x32\x24{parent}");
+    write_swarm_db(
+        &root.join("conversations/child.db"),
+        "CREATE TABLE trajectory_metadata_blob (data BLOB);",
+        Some(link.as_bytes()),
+    );
+    let mut meta = Metadata::default();
+    collect_antigravity(home.path(), &HostDirs::default(), None, &mut meta);
+    let child = meta.get(&ag_key("child")).unwrap();
+    assert_eq!(child.parent_id.as_deref(), Some(parent));
+    assert_eq!(child.source, None);
+    assert_eq!(child.title.as_deref(), Some("(antigravity-cli)"));
+}
+
+#[test]
+fn session_source_comes_from_the_discovered_folder() {
+    let home = TempHome::new("source");
+    let cases = [
+        (".gemini/antigravity", "ide", Some("Antigravity IDE")),
+        (".gemini/antigravity-cli", "cli", Some("Antigravity CLI")),
+        (".gemini/antigravity-acp", "acp", Some("Antigravity ACP")),
+        (".gemini/antigravity-backup", "other", None),
+        (".gemini/sessions/slot", "orca", Some("Orca")),
+        (
+            ".t3/dev/providers/antigravity/p/antigravity-acp",
+            "t3",
+            Some("T3 Code"),
+        ),
+    ];
+    for (root, id, _) in cases {
+        write_prompts(&home.path().join(root), id, &["Test"]);
+    }
+    let mut meta = Metadata::default();
+    collect_antigravity(home.path(), &HostDirs::default(), None, &mut meta);
+    for (_, id, expected) in cases {
+        assert_eq!(meta.get(&ag_key(id)).unwrap().source, expected, "{id}");
+    }
+}
+
 #[test]
 fn unescapes_pbtxt_titles_including_octal_hex_unicode_and_malformed() {
     let home = TempHome::new("ag_r13");

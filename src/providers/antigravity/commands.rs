@@ -1,4 +1,4 @@
-use super::{Connection, File, Path, Scan, SessionKey, open_conversation, starts::field};
+use super::{Connection, File, Path, Scan, SessionKey, open_conversation, starts::value};
 use crate::launch::{Command, Launches};
 use crate::metadata::Agent;
 use chrono::DateTime;
@@ -148,18 +148,4 @@ fn folder(db: &Connection, index: i64, command: &str) -> Option<String> {
         return None;
     }
     String::from_utf8(value(bytes, 7)?.to_vec()).ok()
-}
-
-fn value(mut bytes: &[u8], tag: u64) -> Option<&[u8]> {
-    let mut found = None;
-    while !bytes.is_empty() {
-        let (key, data) = field(&mut bytes)?;
-        if key == tag {
-            if found.is_some() {
-                return None;
-            }
-            found = data;
-        }
-    }
-    found
 }

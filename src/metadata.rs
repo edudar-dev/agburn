@@ -18,6 +18,8 @@ pub struct SessionKey {
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct SessionMetadata {
     pub title: Option<String>,
+    /// Display name of the app that owns the session's data folder.
+    pub source: Option<&'static str>,
     pub started: Option<DateTime<FixedOffset>>,
     pub updated: Option<DateTime<FixedOffset>>,
     /// A session ID in the same agent as the owning key.
@@ -49,6 +51,9 @@ impl Metadata {
         let stored = self.sessions.entry(key).or_default();
         if record.title.is_some() {
             stored.title = record.title;
+        }
+        if record.source.is_some() {
+            stored.source = record.source;
         }
         if record.parent_id.is_some() {
             stored.parent_id = record.parent_id;

@@ -666,6 +666,7 @@ fn details_show_only_a_unique_launcher_from_a_background_subagent_command() {
         details.contains("Launched by  claude  Build sample"),
         "{details}"
     );
+    assert!(details.contains("Source: Antigravity CLI"));
     assert!(details.contains("Total    $1.000"));
     watch.quit(b"q");
 }

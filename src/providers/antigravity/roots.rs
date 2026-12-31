@@ -19,6 +19,24 @@ pub struct HostDirs {
     pub t3code_home: Option<PathBuf>,
 }
 
+pub(super) struct Root {
+    pub path: PathBuf,
+    pub source: Option<&'static str>,
+}
+
+impl Root {
+    /// Preserve CLI titles for variant folder names without guessing their source app.
+    pub fn uses_cli_fallback(&self) -> bool {
+        self.path
+            .file_name()
+            .and_then(|name| name.to_str())
+            .is_some_and(|name| name.contains("antigravity-cli"))
+    }
+}
+
+const CLI: &str = "Antigravity CLI";
+const IDE: &str = "Antigravity IDE";
+
 /// Every existing folder that can hold Antigravity `annotations/`, `conversations/` and
 /// `brain/`, each listed once however many paths lead to it. Mirrors ccusage's default
 /// discovery, so that the sessions it prices have metadata.
@@ -27,7 +45,7 @@ pub(super) fn data_roots(
     hosts: &HostDirs,
     warnings: &mut Vec<String>,
     scan: Scan,
-) -> Vec<PathBuf> {
+) -> Vec<Root> {
     let config_home = hosts
         .xdg_config_home
         .clone()
@@ -37,14 +55,29 @@ pub(super) fn data_roots(
         .clone()
         .unwrap_or_else(|| home.join("AppData/Roaming"));
 
-    let mut roots = subdirs(&home.join(".gemini"), warnings, scan);
-    roots.retain(|dir| {
-        dir.file_name()
-            .and_then(|name| name.to_str())
-            .is_some_and(|name| name.starts_with("antigravity"))
-    });
-    roots.push(home.join(".config/antigravity"));
-    roots.push(config_home.join("antigravity"));
+    let mut roots = Vec::new();
+    for path in subdirs(&home.join(".gemini"), warnings, scan) {
+        let Some(name) = path.file_name().and_then(|name| name.to_str()) else {
+            continue;
+        };
+        let source = match name {
+            "antigravity" | "antigravity-ide" => Some(IDE),
+            "antigravity-cli" => Some(CLI),
+            "antigravity-acp" => Some("Antigravity ACP"),
+            _ if name.starts_with("antigravity") => None,
+            _ => continue,
+        };
+        roots.push(Root { path, source });
+    }
+    for path in [
+        home.join(".config/antigravity"),
+        config_home.join("antigravity"),
+    ] {
+        roots.push(Root {
+            path,
+            source: Some(IDE),
+        });
+    }
 
     let orca_dirs = hosts
         .orca_user_data
@@ -56,11 +89,14 @@ pub(super) fn data_roots(
             config_home.join("orca"),
             app_data.join("orca"),
         ]);
+    let mut slots = subdirs(&home.join(".gemini/sessions"), warnings, scan);
     for orca in orca_dirs {
-        roots.extend(subdirs(&orca.join("agy-sessions"), warnings, scan));
+        slots.extend(subdirs(&orca.join("agy-sessions"), warnings, scan));
     }
-    // Orca on Windows uses this when its data folder is on another drive.
-    roots.extend(subdirs(&home.join(".gemini/sessions"), warnings, scan));
+    roots.extend(slots.into_iter().map(|path| Root {
+        path,
+        source: Some("Orca"),
+    }));
 
     let t3code_homes = hosts
         .t3code_home
@@ -74,7 +110,10 @@ pub(super) fn data_roots(
             roots.extend(
                 subdirs(&profiles, warnings, scan)
                     .into_iter()
-                    .map(|profile| profile.join("antigravity-acp")),
+                    .map(|profile| Root {
+                        path: profile.join("antigravity-acp"),
+                        source: Some("T3 Code"),
+                    }),
             );
         }
     }
@@ -83,8 +122,8 @@ pub(super) fn data_roots(
     roots.retain(|root| {
         // A path that cannot be canonicalized is still read, under its own name.
         !scan.cancelled()
-            && root.is_dir()
-            && seen.insert(fs::canonicalize(root).unwrap_or_else(|_| root.clone()))
+            && root.path.is_dir()
+            && seen.insert(fs::canonicalize(&root.path).unwrap_or_else(|_| root.path.clone()))
     });
     roots
 }

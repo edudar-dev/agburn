@@ -206,6 +206,7 @@ fn read_sessions(
                     started: record.first,
                     updated: record.last,
                     parent_id: None,
+                    source: None,
                 },
             );
         }

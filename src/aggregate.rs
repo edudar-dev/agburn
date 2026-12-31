@@ -11,6 +11,7 @@ const COST_NOISE: f64 = 0.000_000_5;
 pub struct Row {
     pub key: SessionKey,
     pub launcher: Option<Launcher>,
+    pub source: Option<&'static str>,
     pub title: String,
     main_cost: f64,
     child_cost: f64,
@@ -47,6 +48,7 @@ impl Row {
     fn new(key: SessionKey, metadata: &Metadata) -> Self {
         Self {
             launcher: None,
+            source: metadata.get(&key).and_then(|record| record.source),
             title: metadata.title(&key),
             key,
             main_cost: 0.0,
