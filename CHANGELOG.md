@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- CLI: use the first prompt for untitled Antigravity sessions.
+- Watch: show the source app for known Antigravity data folders in session details.
+
 - CLI: add `launched_by` to JSON and JSONL. A single-agent `-a` filter disables discovery.
 
 - Watch: link Antigravity shell commands to Claude, Codex and Antigravity sessions.

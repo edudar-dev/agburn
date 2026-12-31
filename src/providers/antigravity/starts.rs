@@ -63,6 +63,20 @@ pub(super) fn field<'a>(bytes: &mut &'a [u8]) -> Option<(u64, Option<&'a [u8]>)>
     Some((tag >> 3, (tag & 7 == 2).then_some(value)))
 }
 
+pub(super) fn value(mut bytes: &[u8], tag: u64) -> Option<&[u8]> {
+    let mut found = None;
+    while !bytes.is_empty() {
+        let (key, data) = field(&mut bytes)?;
+        if key == tag {
+            if found.is_some() {
+                return None;
+            }
+            found = data;
+        }
+    }
+    found
+}
+
 fn varint(bytes: &mut &[u8]) -> Option<u64> {
     let mut value = 0;
     for shift in (0..64).step_by(7) {

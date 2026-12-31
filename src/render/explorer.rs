@@ -693,6 +693,9 @@ fn detail_fields(inspector: &Inspector<'_>) -> Vec<(String, bool)> {
             ),
         );
     }
+    if let Some(source) = row.source {
+        fields.insert(2, (format!("Source: {source}"), false));
+    }
     if let Some(parent) = parent {
         fields.push((
             format!("Share of CHILD  {}", child_share(row, parent)),

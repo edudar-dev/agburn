@@ -33,6 +33,7 @@ fn build_row(
             started: started.and_then(parse_timestamp),
             updated: updated.and_then(parse_timestamp),
             parent_id: None,
+            source: None,
         },
     );
     let sessions = vec![agburn::pricing::session::PricedSession {
@@ -231,6 +232,7 @@ fn build_titled_row(
         started: times.0.and_then(parse_timestamp),
         updated: times.1.and_then(parse_timestamp),
         parent_id: None,
+        source: None,
     };
     metadata.record(key.clone(), meta);
     let session = agburn::pricing::session::PricedSession {

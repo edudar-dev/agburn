@@ -1,4 +1,5 @@
 mod commands;
+mod prompt;
 mod roots;
 mod starts;
 mod workers;
@@ -62,12 +63,20 @@ pub fn scan_antigravity(
         }
         collect_annotations(root, meta, &mut warnings, scan);
     }
-    collect_conversations(&roots, since, meta, &mut warnings, scan);
+    let prompts = collect_conversations(&roots, since, meta, &mut warnings, scan);
     for root in &roots {
         if scan.cancelled() {
             break;
         }
         collect_brain(root, meta, &mut warnings, scan);
+    }
+    for (key, title) in prompts {
+        if scan.cancelled() {
+            break;
+        }
+        if meta.get(&key).is_none_or(|record| record.title.is_none()) {
+            record_title(meta, &key.id, title, None);
+        }
     }
     warnings
 }
@@ -128,7 +137,7 @@ fn read_prefix(path: &Path, limit: usize, warnings: &mut Vec<String>) -> Option<
     Some(buf)
 }
 
-fn record_title(meta: &mut Metadata, id: &str, title: String) {
+fn record_title(meta: &mut Metadata, id: &str, title: String, source: Option<&'static str>) {
     meta.record(
         SessionKey {
             agent: Agent::Antigravity,
@@ -136,13 +145,19 @@ fn record_title(meta: &mut Metadata, id: &str, title: String) {
         },
         SessionMetadata {
             title: Some(title),
+            source,
             ..SessionMetadata::default()
         },
     );
 }
 
-fn collect_annotations(root: &Path, meta: &mut Metadata, warnings: &mut Vec<String>, scan: Scan) {
-    let dir = root.join("annotations");
+fn collect_annotations(
+    root: &roots::Root,
+    meta: &mut Metadata,
+    warnings: &mut Vec<String>,
+    scan: Scan,
+) {
+    let dir = root.path.join("annotations");
     if !dir.is_dir() {
         return;
     }
@@ -170,7 +185,12 @@ fn collect_annotations(root: &Path, meta: &mut Metadata, warnings: &mut Vec<Stri
         let unescaped = unescape_pbtxt(raw_title);
         let trimmed = unescaped.trim();
         if !trimmed.is_empty() {
-            record_title(meta, sid, trimmed.chars().take(TITLE_CHARS).collect());
+            record_title(
+                meta,
+                sid,
+                trimmed.chars().take(TITLE_CHARS).collect(),
+                root.source,
+            );
         }
     }
 }
@@ -179,46 +199,45 @@ struct ConversationDb {
     path: PathBuf,
     key: SessionKey,
     blob: Option<Vec<u8>>,
-    is_cli: bool,
+    source: Option<&'static str>,
+    prompt: Option<String>,
 }
 
 fn collect_conversations(
-    roots: &[PathBuf],
+    roots: &[roots::Root],
     since: Option<Timestamp>,
     meta: &mut Metadata,
     warnings: &mut Vec<String>,
     scan: Scan,
-) {
+) -> Vec<(SessionKey, String)> {
+    let mut prompts = Vec::new();
     let Some(utc_offset) = FixedOffset::east_opt(0) else {
-        return;
+        return prompts;
     };
 
     // An IDE session can spawn a CLI worker in a different data root.
     let mut paths = Vec::new();
     for root in roots {
         if scan.cancelled() {
-            return;
+            return prompts;
         }
-        let dir = root.join("conversations");
+        let dir = root.path.join("conversations");
         if !dir.is_dir() {
             continue;
         }
-        let is_cli = root
-            .file_name()
-            .and_then(|n| n.to_str())
-            .is_some_and(|n| n.contains("antigravity-cli"));
+        let source = root.source;
         paths.extend(
             read_dir_sorted(&dir, warnings, scan)
                 .into_iter()
-                .map(|path| (path, is_cli)),
+                .map(|path| (path, source)),
         );
     }
     let mut dbs = Vec::new();
     let mut active_keys = Vec::new();
     let mut spawned = HashMap::new();
-    for (db, is_cli) in paths {
+    for (db, source) in paths {
         if scan.cancelled() {
-            return;
+            return prompts;
         }
         if db.extension().and_then(|e| e.to_str()) != Some("db") {
             continue;
@@ -241,6 +260,11 @@ fn collect_conversations(
         {
             launches.start(key.clone(), at, folder);
         }
+        let prompt = if meta.get(&key).is_none_or(|record| record.title.is_none()) {
+            connection.as_ref().and_then(prompt::title)
+        } else {
+            None
+        };
         if let Some(connection) = connection
             && let Err(err) = workers::collect_links(&connection, sid, &mut spawned, scan)
             && !scan.cancelled()
@@ -271,7 +295,8 @@ fn collect_conversations(
             path: db,
             key,
             blob,
-            is_cli,
+            source,
+            prompt,
         });
     }
 
@@ -279,7 +304,7 @@ fn collect_conversations(
     // are ambiguous, so leave those workers separate.
     for (id, parent_id) in spawned {
         if scan.cancelled() {
-            return;
+            return prompts;
         }
         let key = SessionKey {
             agent: Agent::Antigravity,
@@ -348,6 +373,7 @@ fn collect_conversations(
         meta.record(
             entry.key.clone(),
             SessionMetadata {
+                source: entry.source,
                 started: Some(DateTime::<Utc>::from(born).with_timezone(&utc_offset)),
                 updated: Some(DateTime::<Utc>::from(mtime).with_timezone(&utc_offset)),
                 ..SessionMetadata::default()
@@ -363,12 +389,19 @@ fn collect_conversations(
                 .as_deref()
                 .and_then(|blob| extract_swarm_worker(blob, scan))
             {
-                record_title(meta, &entry.key.id, format!("Swarm worker: {name}"));
-            } else if entry.is_cli {
-                record_title(meta, &entry.key.id, CLI_FALLBACK_TITLE.to_string());
+                record_title(meta, &entry.key.id, format!("Swarm worker: {name}"), None);
+            } else if let Some(title) = entry
+                .prompt
+                .filter(|_| meta.root_of(&entry.key) == entry.key)
+            {
+                // Existing brain headings take precedence over the prompt.
+                prompts.push((entry.key, title));
+            } else if entry.source == Some(roots::CLI) {
+                record_title(meta, &entry.key.id, CLI_FALLBACK_TITLE.to_string(), None);
             }
         }
     }
+    prompts
 }
 
 fn open_conversation(db: &Path, scan: Scan) -> Option<Connection> {
@@ -470,8 +503,8 @@ fn extract_swarm_worker<'a>(blob: &'a [u8], scan: Scan) -> Option<&'a str> {
     None
 }
 
-fn collect_brain(root: &Path, meta: &mut Metadata, warnings: &mut Vec<String>, scan: Scan) {
-    let brain_dir = root.join("brain");
+fn collect_brain(root: &roots::Root, meta: &mut Metadata, warnings: &mut Vec<String>, scan: Scan) {
+    let brain_dir = root.path.join("brain");
     if !brain_dir.is_dir() {
         return;
     }
@@ -510,7 +543,7 @@ fn collect_brain(root: &Path, meta: &mut Metadata, warnings: &mut Vec<String>, s
                 if let Some(heading) = line.trim().strip_prefix("# ") {
                     let title: String = heading.chars().take(TITLE_CHARS).collect();
                     if !title.is_empty() {
-                        record_title(meta, uuid, title);
+                        record_title(meta, uuid, title, root.source);
                     }
                     break;
                 }

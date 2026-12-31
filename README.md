@@ -136,7 +136,8 @@ narrower terminals it appears below the list when height permits. At 80–119 co
 the stacked inspector fits the cost, token and time groups into three columns.
 Table drops columns that do not fit.
 The inspector shows a short session ID and local times. Press Enter for the full ID,
-dates and duration.
+dates and duration. Antigravity details show `Source` for known data folders, including
+Antigravity IDE, CLI, ACP, Orca and T3 Code.
 
 In all-agent reports, Antigravity CLI, `codex exec` and Claude CLI details can show
 `Launched by` with the launching session's agent and title. The recorded start must fall
@@ -250,6 +251,9 @@ subfolder:
 so sessions from folders named there have no title or parent link.
 
 Output includes chat titles and the start of your first prompt; review it before sharing.
+For untitled Antigravity sessions, agburn uses the first user prompt without the wrapper
+or metadata, on one line up to 60 characters. Recorded titles and worker names take
+precedence. CLI sessions without a readable prompt retain `(antigravity-cli)`.
 
 The Antigravity formats are undocumented and were reverse-engineered, so titles and
 parent links there may disappear after an Antigravity update. Antigravity subagent
