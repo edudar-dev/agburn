@@ -312,6 +312,9 @@ fn completed_command(event: &Value, root: &SessionKey) -> Option<Command> {
 
 /// Preserve literal argument boundaries unless a shell interprets a script.
 fn command_text(argv: &[&str]) -> Option<String> {
+    if argv.first()?.trim().is_empty() {
+        return None;
+    }
     let executable = argv
         .first()?
         .rsplit(['/', '\\'])

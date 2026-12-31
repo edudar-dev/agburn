@@ -340,6 +340,27 @@ fn session(home: &TempHome, id: &str, source: &str) {
 }
 
 #[test]
+fn blank_executable_cannot_launch_a_session() {
+    let home = TempHome::new("blank_executable");
+    let mut meta = launch_metadata(&home);
+    session(&home, "child", "exec");
+    let header = serde_json::json!({"type":"session_meta","payload":{"id":"caller"}});
+    let event = serde_json::json!({
+        "type":"event_msg","timestamp":"2026-01-01T00:00:03Z",
+        "payload":{"type":"item_completed","item":{
+            "type":"CommandExecution","status":"completed",
+            "command":[""],"cwd":WORKSPACE,"duration":{"secs":1,"nanos":0}
+        }}
+    });
+    write_file(
+        &home.path().join(".codex/sessions/caller.jsonl"),
+        format!("{header}\n{event}\n").as_bytes(),
+    );
+    collect_codex(home.path(), None, &mut meta);
+    assert_eq!(meta.launches.unwrap().launcher(&codex_key("child")), None);
+}
+
+#[test]
 fn shell_scripts_and_literal_arguments_compete_by_folder() {
     let home = TempHome::new("scripts");
     let mut meta = launch_metadata(&home);
