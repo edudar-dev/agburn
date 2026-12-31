@@ -96,16 +96,38 @@ fn valid(folder: &Path) -> bool {
 
 /// Match complete path arguments, never a substring of another folder or a filename.
 fn names(text: &str, folder: &Path) -> bool {
-    let Some(path) = folder.to_str() else {
-        return false;
+    let matches = |word: &str| {
+        Path::new(word) == folder
+            || word
+                .split_once('=')
+                .is_some_and(|(_, value)| Path::new(value) == folder)
     };
-    text.match_indices(path).any(|(index, _)| {
-        let before = text[..index].chars().next_back();
-        let after = text[index + path.len()..]
-            .trim_start_matches('/')
-            .chars()
-            .next();
-        let boundary = |c: char| c.is_whitespace() || "'\";&|()<>".contains(c);
-        before.is_none_or(|c| boundary(c) || c == '=') && after.is_none_or(boundary)
-    })
+    let mut quote = None;
+    let mut word = String::new();
+    let mut chars = text.chars();
+    while let Some(ch) = chars.next() {
+        if Some(ch) == quote {
+            quote = None;
+        } else if ch == '\\' && quote != Some('\'') {
+            let Some(next) = chars.next() else {
+                return false;
+            };
+            if quote == Some('"') && !"\"\\$`".contains(next) {
+                word.push(ch);
+            }
+            word.push(next);
+        } else if quote.is_some() {
+            word.push(ch);
+        } else if matches!(ch, '\'' | '"') {
+            quote = Some(ch);
+        } else if ch.is_whitespace() || ";&|()<>".contains(ch) {
+            if matches(&word) {
+                return true;
+            }
+            word.clear();
+        } else {
+            word.push(ch);
+        }
+    }
+    quote.is_none() && matches(&word)
 }
