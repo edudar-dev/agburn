@@ -1,4 +1,5 @@
 pub mod aggregate;
+pub mod launch;
 pub mod metadata;
 pub mod pricing;
 pub mod providers;

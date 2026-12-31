@@ -682,6 +682,17 @@ fn detail_fields(inspector: &Inspector<'_>) -> Vec<(String, bool)> {
         (format!("Updated  {updated}"), false),
         (format!("Total    {:>money$}", cells[TOTAL_COLUMN]), true),
     ];
+    if let Some((agent, title)) = &row.launcher {
+        let name = super::agent_name(*agent);
+        let title = super::sanitize_pretty_title(title);
+        fields.insert(
+            2,
+            (
+                shorten(format!("Launched by  {name}  {title}"), width),
+                false,
+            ),
+        );
+    }
     if let Some(parent) = parent {
         fields.push((
             format!("Share of CHILD  {}", child_share(row, parent)),

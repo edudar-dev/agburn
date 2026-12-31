@@ -35,6 +35,45 @@ fn link(metadata: &mut Metadata, child: &SessionKey, parent: &str) {
 }
 
 #[test]
+fn launcher_details_fit_without_changing_the_report() {
+    use agburn::launch::{Command, Launches};
+    use agburn::render::watch_details;
+    use unicode_width::UnicodeWidthStr;
+    let mut meta = Metadata::default();
+    let owner = key(Claude, "owner");
+    meta.record(
+        owner.clone(),
+        SessionMetadata {
+            title: Some("界".repeat(40)),
+            ..Default::default()
+        },
+    );
+    let child = priced(Antigravity, "child", 5.0);
+    let baseline = watch_report(std::slice::from_ref(&child), &meta, None, None).unwrap();
+    let at = parse_timestamp("2026-01-01T00:00:00Z").unwrap();
+    let mut facts = Launches::new("/home/user".into(), "/tmp".into());
+    facts.start(child.key.clone(), at, "/work/repo".into());
+    facts.command(Command {
+        owner,
+        started: at,
+        ended: Some(at),
+        folder: "/work/repo".into(),
+        text: "run".into(),
+    });
+    meta.launches = Some(facts);
+    let mut linked = watch_report(&[child], &meta, None, None).unwrap();
+    const WIDTH: usize = 32;
+    let lines = watch_details(&linked.rows[0], *at.offset(), WIDTH);
+    let line = lines
+        .iter()
+        .find(|line| line.starts_with("Launched by  claude"))
+        .unwrap();
+    assert!(line.ends_with('…') && line.width() <= WIDTH);
+    linked.rows[0].launcher = None;
+    assert_eq!(baseline.rows, linked.rows);
+}
+
+#[test]
 fn watch_children_reconcile_without_inheriting_descendant_usage() {
     let mut metadata = Metadata::default();
     let child = key(Claude, "child");
