@@ -54,6 +54,23 @@ fn closest_folder_wins_and_only_distinct_owners_tie() {
 }
 
 #[test]
+fn quoted_and_escaped_path_arguments_must_match_the_entire_folder() {
+    let mut facts = starts();
+    let folder = path("/home/user/repo/src");
+    let mut named = command("sibling", "/tmp");
+    named.text = format!("agy --dir='{} copy'", folder.display());
+    facts.command(named);
+    let mut escaped = command("escaped", "/tmp");
+    escaped.text = format!("agy --dir={}\\ copy", folder.display());
+    facts.command(escaped);
+    assert_eq!(facts.launcher(&key("child")), None);
+    let mut exact = command("exact", "/tmp");
+    exact.text = format!("agy --dir='{}'", folder.display());
+    facts.command(exact);
+    assert_eq!(facts.launcher(&key("child")), Some(&key("exact")));
+}
+
+#[test]
 fn broad_unrelated_self_and_unbounded_commands_do_not_match() {
     let mut facts = starts();
     let folder = "/home/user/repo/src";
