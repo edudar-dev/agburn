@@ -281,7 +281,10 @@ fn run_report(
 ) -> Result<String, String> {
     let collected = collect_sessions(opts, now, None)?;
     let rows = build_rows(&collected.sessions, &collected.metadata)?;
-    let rows = select(rows, collected.cutoff, collected.limit);
+    let mut rows = select(rows, collected.cutoff, collected.limit);
+    for row in &mut rows {
+        row.link_launcher(&collected.metadata);
+    }
     for warning in collected.warnings {
         let _ = writeln!(io::stderr().lock(), "agburn: warning: {warning}");
     }
@@ -326,7 +329,9 @@ fn collect_sessions(
     let scan = Scan(cancelled);
     let mut meta = Metadata::default();
     let mut warnings = Vec::new();
-    if cancelled.is_some() && selected_agent.is_none() {
+    let needs_launchers =
+        cancelled.is_some() || matches!(opts.format, OutputFormat::Json | OutputFormat::Jsonl);
+    if needs_launchers && selected_agent.is_none() {
         scan_launchers(&home, cutoff, scan, &mut meta, &mut warnings)?;
     } else {
         if matches!(opts.agent, AgentFilter::All | AgentFilter::Claude) {

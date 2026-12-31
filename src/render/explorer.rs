@@ -682,9 +682,9 @@ fn detail_fields(inspector: &Inspector<'_>) -> Vec<(String, bool)> {
         (format!("Updated  {updated}"), false),
         (format!("Total    {:>money$}", cells[TOTAL_COLUMN]), true),
     ];
-    if let Some((agent, title)) = &row.launcher {
-        let name = super::agent_name(*agent);
-        let title = super::sanitize_pretty_title(title);
+    if let Some(launcher) = &row.launcher {
+        let name = super::agent_name(launcher.key.agent);
+        let title = super::sanitize_pretty_title(&launcher.title);
         fields.insert(
             2,
             (
