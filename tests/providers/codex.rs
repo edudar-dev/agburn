@@ -575,31 +575,38 @@ fn archived_rollouts_supply_parent_links_and_spans() {
 #[test]
 fn codex_command_launches_a_claude_cli_session() {
     let home = TempHome::new("codex-claude");
-    let mut meta = launch_metadata(&home);
-    let header = serde_json::json!({"type":"session_meta","payload":{"id":"root","source":"exec","cwd":WORKSPACE,"timestamp":"2026-01-01T00:00:00Z"}});
-    let event = serde_json::json!({
-        "type":"event_msg","timestamp":"2026-01-01T00:00:03Z",
-        "payload":{"type":"item_completed","item":{
-            "type":"CommandExecution","status":"completed",
-            "command":["claude","-p","sample"],"cwd":WORKSPACE,"duration":{"secs":2,"nanos":0}
-        }}
-    });
-    write_file(
-        &home.path().join(".codex/sessions/root.jsonl"),
-        format!("{header}\n{event}").as_bytes(),
-    );
-    let child = serde_json::json!({"type":"attachment","entrypoint":"cli","parentUuid":null,"timestamp":"2026-01-01T00:00:02Z","cwd":WORKSPACE});
-    write_file(
-        &home.path().join(".claude/projects/repo/child.jsonl"),
-        child.to_string().as_bytes(),
-    );
-    collect_codex(home.path(), None, &mut meta);
-    agburn::providers::collect_claude(home.path(), None, &mut meta);
-    assert_eq!(
-        meta.launches.unwrap().launcher(&SessionKey {
-            agent: Agent::Claude,
-            id: "child".into()
-        }),
-        Some(&codex_key("root"))
-    );
+    for command in [
+        vec!["claude", "-p", "sample"],
+        vec!["git", "status"],
+        vec!["rg", "codex", "src"],
+        vec!["codex", "exec", "sample"],
+    ] {
+        let mut meta = launch_metadata(&home);
+        let header = serde_json::json!({"type":"session_meta","payload":{"id":"root","source":"exec","cwd":WORKSPACE,"timestamp":"2026-01-01T00:00:00Z"}});
+        let event = serde_json::json!({
+            "type":"event_msg","timestamp":"2026-01-01T00:00:03Z",
+            "payload":{"type":"item_completed","item":{
+                "type":"CommandExecution","status":"completed",
+                "command":command,"cwd":WORKSPACE,"duration":{"secs":2,"nanos":0}
+            }}
+        });
+        write_file(
+            &home.path().join(".codex/sessions/root.jsonl"),
+            format!("{header}\n{event}").as_bytes(),
+        );
+        let child = serde_json::json!({"type":"attachment","entrypoint":"cli","parentUuid":null,"timestamp":"2026-01-01T00:00:02Z","cwd":WORKSPACE});
+        write_file(
+            &home.path().join(".claude/projects/repo/child.jsonl"),
+            child.to_string().as_bytes(),
+        );
+        collect_codex(home.path(), None, &mut meta);
+        agburn::providers::collect_claude(home.path(), None, &mut meta);
+        assert_eq!(
+            meta.launches.unwrap().launcher(&SessionKey {
+                agent: Agent::Claude,
+                id: "child".into()
+            }),
+            (command[0] == "claude").then(|| codex_key("root")).as_ref()
+        );
+    }
 }

@@ -1,4 +1,4 @@
-use crate::metadata::SessionKey;
+use crate::metadata::{Agent, SessionKey};
 use crate::timestamps::Timestamp;
 use std::collections::HashMap;
 use std::path::{Component, Path, PathBuf};
@@ -18,13 +18,15 @@ pub struct Command {
 pub struct Launches {
     home: PathBuf,
     temporary: PathBuf,
-    commands: Vec<(Command, Option<crate::metadata::Agent>)>,
+    commands: Vec<(Command, Option<Agent>)>,
+    checks: HashMap<SessionKey, fn(&str) -> bool>,
     starts: HashMap<SessionKey, Option<(Timestamp, PathBuf)>>,
 }
 
 impl Launches {
     pub(crate) fn merge_agent(&mut self, other: Self) {
         self.commands.extend(other.commands);
+        self.checks.extend(other.checks);
         self.starts.extend(other.starts);
     }
 
@@ -33,6 +35,7 @@ impl Launches {
             home,
             temporary,
             commands: Vec::new(),
+            checks: HashMap::new(),
             starts: HashMap::new(),
         }
     }
@@ -49,6 +52,12 @@ impl Launches {
         if valid(&command.folder) && !command.text.trim().is_empty() {
             self.commands.push((command, target));
         }
+    }
+
+    /// Some entry points also represent interactive sessions. Their provider
+    /// supplies an invocation check for commands without a known target.
+    pub(crate) fn require_invocation(&mut self, key: SessionKey, check: fn(&str) -> bool) {
+        self.checks.insert(key, check);
     }
 
     /// Conflicting copies of a session cannot establish a unique start.
@@ -83,6 +92,9 @@ impl Launches {
                 continue;
             }
             if cmd.owner == *key || cmd.started > *at || cmd.ended.is_none_or(|end| end < *at) {
+                continue;
+            }
+            if target.is_none() && self.checks.get(key).is_some_and(|check| !check(&cmd.text)) {
                 continue;
             }
             let Some(depth) = folder

@@ -185,6 +185,7 @@ fn read_sessions(
                 && let Some(launches) = &mut meta.launches
             {
                 launches.start(entry.key.clone(), at, folder);
+                launches.require_invocation(entry.key.clone(), invokes_cli);
             }
             if let Some(calls) = record.commands {
                 commands
@@ -217,6 +218,20 @@ fn read_sessions(
             calls.finish(root, launches, scan);
         }
     }
+}
+
+fn invokes_cli(text: &str) -> bool {
+    // Codex quotes individual argv elements, while Claude records shell text.
+    let mut args = text
+        .split_whitespace()
+        .map(|arg| arg.trim_matches(['\'', '"']));
+    let Some(program) = args.next() else {
+        return false;
+    };
+    matches!(
+        program.rsplit(['/', '\\']).next(),
+        Some("claude" | "claude.exe")
+    ) && args.any(|arg| matches!(arg, "-p" | "--print"))
 }
 
 fn subagent_component_index(path: &Path) -> Option<usize> {

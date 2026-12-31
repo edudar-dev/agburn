@@ -141,7 +141,8 @@ dates and duration.
 In all-agent interactive reports, Antigravity CLI, `codex exec` and Claude CLI details can show
 `Launched by` with the launching session's agent and title. The recorded start must fall
 within a Claude, Codex or Antigravity shell command, including a subagent's command.
-Antigravity uses recognized CLI launch commands in the brain transcript and verifies
+Claude CLI starts require a recognized print-mode invocation. Antigravity uses
+recognized CLI launch commands in the brain transcript and verifies
 their working directory against the corresponding conversation step. Codex records
 the command duration at completion. For Claude background jobs,
 the interval ends at the completion notification. Commands without a recorded end
