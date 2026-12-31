@@ -59,6 +59,12 @@ impl Launches {
             .or_insert(start);
     }
 
+    /// A worker's own start never receives a launcher, even if discovered
+    /// before the provider resolved the worker's native or external parent.
+    pub(crate) fn exclude(&mut self, key: &SessionKey) {
+        self.starts.remove(key);
+    }
+
     /// Resolve a unique closest match, ignoring self-links.
     pub fn launcher(&self, key: &SessionKey) -> Option<&SessionKey> {
         let (at, folder) = self.starts.get(key)?.as_ref()?;

@@ -46,7 +46,7 @@ fn timestamp(mut bytes: &[u8]) -> Option<Timestamp> {
 
 // Walk protobuf fields by their declared lengths so a nested URI or a
 // timestamp in a payload cannot masquerade as a session start.
-fn field<'a>(bytes: &mut &'a [u8]) -> Option<(u64, Option<&'a [u8]>)> {
+pub(super) fn field<'a>(bytes: &mut &'a [u8]) -> Option<(u64, Option<&'a [u8]>)> {
     let tag = varint(bytes)?;
     let length = match tag & 7 {
         0 => {

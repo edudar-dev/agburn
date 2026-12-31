@@ -1,3 +1,4 @@
+mod commands;
 mod roots;
 mod starts;
 mod workers;
@@ -311,6 +312,15 @@ fn collect_conversations(
             && !roots.contains(&meta.root_of(&entry.key))
         {
             continue;
+        }
+        if meta.launches.is_some() {
+            let owner = meta.root_of(&entry.key);
+            if let Some(launches) = &mut meta.launches {
+                if owner != entry.key {
+                    launches.exclude(&entry.key);
+                }
+                commands::collect(&entry.path, owner, launches, scan);
+            }
         }
         let st = match fs::metadata(&entry.path) {
             Ok(st) => st,
