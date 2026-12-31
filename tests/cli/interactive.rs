@@ -1864,3 +1864,34 @@ fn stacked_paging_keeps_every_session_visible_across_model_counts() {
     assert!(next.contains("first") && next.contains("last"));
     watch.quit(b"q");
 }
+
+#[test]
+fn claude_cli_details_show_the_launcher_only_in_all_agent_watch() {
+    for (agent, command) in [
+        ("all", "claude -p sample"),
+        ("claude", "claude -p sample"),
+        ("all", "git status"),
+        ("all", "rg codex src"),
+        ("all", "claude --help | grep -- --print"),
+        ("all", "claude --version && mkdir -p build"),
+        ("all", "claude -- -p"),
+        ("all", "codex exec sample"),
+    ] {
+        let home = TempDir::new("claude-launch");
+        let script = r#"mkdir -p "$HOME/.claude/projects/repo"
+echo '{"type":"assistant","timestamp":"2026-01-01T00:00:00Z","cwd":"/work/repo","message":{"content":[{"type":"tool_use","name":"Bash","id":"call","input":{"command":"claude -p sample"}}]}}
+{"type":"user","timestamp":"2026-01-01T00:00:03Z","message":{"content":[{"type":"tool_result","tool_use_id":"call"}]}}' > "$HOME/.claude/projects/repo/parent.jsonl"
+echo '{"type":"user","entrypoint":"cli","parentUuid":null,"cwd":"/work/repo","timestamp":"2026-01-01T00:00:02Z"}' > "$HOME/.claude/projects/repo/child.jsonl"
+echo '[{"agent":"claude","sessionId":"child","totalCost":1}]'"#;
+        let script = script.replace("claude -p sample", command);
+        let mut watch = Watch::terminal_for((home, agent), &script, &[], "1", "0;15");
+        watch.until("q Quit");
+        watch.key(b"\r");
+        let details = watch.until("Cache hit");
+        assert_eq!(
+            details.contains("Launched by  claude"),
+            agent == "all" && command == "claude -p sample"
+        );
+        watch.quit(b"q");
+    }
+}

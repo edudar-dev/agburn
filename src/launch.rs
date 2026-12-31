@@ -1,4 +1,4 @@
-use crate::metadata::SessionKey;
+use crate::metadata::{Agent, SessionKey};
 use crate::timestamps::Timestamp;
 use std::collections::HashMap;
 use std::path::{Component, Path, PathBuf};
@@ -18,13 +18,15 @@ pub struct Command {
 pub struct Launches {
     home: PathBuf,
     temporary: PathBuf,
-    commands: Vec<Command>,
+    commands: Vec<(Command, Option<Agent>)>,
+    checks: HashMap<SessionKey, fn(&str) -> bool>,
     starts: HashMap<SessionKey, Option<(Timestamp, PathBuf)>>,
 }
 
 impl Launches {
     pub(crate) fn merge_agent(&mut self, other: Self) {
         self.commands.extend(other.commands);
+        self.checks.extend(other.checks);
         self.starts.extend(other.starts);
     }
 
@@ -33,14 +35,29 @@ impl Launches {
             home,
             temporary,
             commands: Vec::new(),
+            checks: HashMap::new(),
             starts: HashMap::new(),
         }
     }
 
     pub fn command(&mut self, command: Command) {
+        self.record(command, None);
+    }
+
+    pub(crate) fn command_for(&mut self, command: Command, target: crate::metadata::Agent) {
+        self.record(command, Some(target));
+    }
+
+    fn record(&mut self, command: Command, target: Option<crate::metadata::Agent>) {
         if valid(&command.folder) && !command.text.trim().is_empty() {
-            self.commands.push(command);
+            self.commands.push((command, target));
         }
+    }
+
+    /// Some entry points also represent interactive sessions. Their provider
+    /// supplies an invocation check for commands without a known target.
+    pub(crate) fn require_invocation(&mut self, key: SessionKey, check: fn(&str) -> bool) {
+        self.checks.insert(key, check);
     }
 
     /// Conflicting copies of a session cannot establish a unique start.
@@ -59,13 +76,25 @@ impl Launches {
             .or_insert(start);
     }
 
+    /// A worker's own start never receives a launcher, even if discovered
+    /// before the provider resolved the worker's native or external parent.
+    pub(crate) fn exclude(&mut self, key: &SessionKey) {
+        self.starts.remove(key);
+    }
+
     /// Resolve a unique closest match, ignoring self-links.
     pub fn launcher(&self, key: &SessionKey) -> Option<&SessionKey> {
         let (at, folder) = self.starts.get(key)?.as_ref()?;
         let mut best = 0;
         let mut owner = None;
-        for cmd in &self.commands {
+        for (cmd, target) in &self.commands {
+            if target.is_some_and(|agent| agent != key.agent) {
+                continue;
+            }
             if cmd.owner == *key || cmd.started > *at || cmd.ended.is_none_or(|end| end < *at) {
+                continue;
+            }
+            if target.is_none() && self.checks.get(key).is_some_and(|check| !check(&cmd.text)) {
                 continue;
             }
             let Some(depth) = folder

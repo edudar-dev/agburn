@@ -763,3 +763,155 @@ fn reads_a_root_reached_by_two_paths_only_once() {
     let warnings = collect_antigravity(home.path(), &HostDirs::default(), None, &mut meta);
     assert_eq!(warnings.len(), 1, "one unreadable file: {warnings:?}");
 }
+
+#[test]
+fn transcript_commands_link_all_three_agents_only_with_a_verified_execution() {
+    use agburn::launch::Launches;
+    let home = TempHome::new("commands");
+    let root = home.path().join(".gemini/antigravity");
+    let owner = "11111111-1111-1111-1111-111111111111";
+    let path = root.join(format!(
+        "brain/{owner}/.system_generated/logs/transcript.jsonl"
+    ));
+    let conv = root.join("conversations");
+    fs::create_dir_all(&conv).unwrap();
+    let db = rusqlite::Connection::open(conv.join(format!("{owner}.db"))).unwrap();
+    db.execute_batch(
+        "CREATE TABLE steps (idx INTEGER, step_type INTEGER, status INTEGER, step_payload BLOB);",
+    )
+    .unwrap();
+    #[cfg(not(windows))]
+    let folder = PathBuf::from("/work/repo");
+    #[cfg(windows)]
+    let folder = PathBuf::from("C:/work/repo");
+    let encode = |tag: u8, value: &[u8]| {
+        let mut field = vec![tag, u8::try_from(value.len()).unwrap()];
+        field.extend_from_slice(value);
+        field
+    };
+    let output = r#"{"step_index":2,"type":"GENERIC","status":"DONE","source":"MODEL","exit_code":0,"created_at":"2026-01-01T00:00:01Z","content":"Created At: 2026-01-01T00:00:01Z\nCompleted At: 2026-01-01T00:00:03Z\nCommand exited with code 0."}"#;
+    let at = parse_timestamp("2026-01-01T00:00:02Z").unwrap();
+    for (agent, command) in [
+        (Agent::Antigravity, "agy -p sample"),
+        (Agent::Antigravity, "run-agy-subagent --prompt-file sample"),
+        (Agent::Codex, "codex exec sample"),
+        (Agent::Claude, "claude -p sample"),
+        (Agent::Claude, "claude --help | grep -- --print"),
+        (Agent::Claude, "claude --version && mkdir -p build"),
+        (Agent::Claude, "claude -- -p"),
+        (
+            Agent::Antigravity,
+            r#"node -e 'spawn("agy", ["acp", "--quiet"])'"#,
+        ),
+        (Agent::Codex, "rg codex src"),
+        (Agent::Antigravity, r#"echo 'spawn("agy", ["acp"])'"#),
+        (Agent::Antigravity, r#"echo "test && agy -p sample""#),
+        (Agent::Antigravity, "set -o pipefail && agy -p sample"),
+        (
+            Agent::Antigravity,
+            r#"quiet-run --timeout 25 node -e 'spawn("agy", ["acp"])'"#,
+        ),
+    ] {
+        let mut execution = encode(0x32, command.as_bytes());
+        execution.extend(encode(0x3a, folder.to_str().unwrap().as_bytes()));
+        let mut payload = vec![0x08, 132, 1, 0x20, 3, 0xe2, 8];
+        let result = encode(0x12, &encode(0x32, &encode(0x12, &execution)));
+        payload.push(u8::try_from(result.len()).unwrap());
+        payload.extend(result);
+        db.execute("DELETE FROM steps", []).unwrap();
+        db.execute("INSERT INTO steps VALUES (2, 132, 3, ?1)", [payload])
+            .unwrap();
+        let encoded = serde_json::to_string(&serde_json::to_string(command).unwrap()).unwrap();
+        let planner = format!(
+            r#"{{"step_index":1,"type":"PLANNER_RESPONSE","status":"DONE","source":"MODEL","tool_calls":[{{"name":"run_command","args":{{"CommandLine":{encoded}}}}}]}}"#
+        );
+        for (result, expected) in [(output, true), ("{}", false), ("", false)] {
+            write_file(&path, format!("{planner}\n{result}").as_bytes());
+            let mut meta = Metadata::default();
+            let mut facts = Launches::new(home.path().into(), std::env::temp_dir());
+            let child = SessionKey {
+                agent,
+                id: "child".into(),
+            };
+            facts.start(child.clone(), at, folder.clone());
+            let unrelated = SessionKey {
+                agent: if agent == Agent::Claude {
+                    Agent::Codex
+                } else {
+                    Agent::Claude
+                },
+                id: "unrelated".into(),
+            };
+            facts.start(unrelated.clone(), at, folder.clone());
+            meta.launches = Some(facts);
+            collect_antigravity(home.path(), &HostDirs::default(), None, &mut meta);
+            let facts = meta.launches.unwrap();
+            assert_eq!(facts.launcher(&unrelated), None);
+            assert_eq!(
+                facts.launcher(&child),
+                (expected
+                    && !command.starts_with("rg")
+                    && !command.starts_with("echo")
+                    && !command.starts_with("claude --"))
+                .then(|| ag_key(owner))
+                .as_ref()
+            );
+        }
+    }
+}
+
+#[test]
+fn worker_starts_are_excluded_after_parent_discovery() {
+    use agburn::launch::{Command, Launches};
+    let home = TempHome::new("worker-launch");
+    let conv = home.path().join(".gemini/antigravity/conversations");
+    fs::create_dir_all(&conv).unwrap();
+    let parent = "aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa";
+    let caller = rusqlite::Connection::open(conv.join(format!("{parent}.db"))).unwrap();
+    caller
+        .execute_batch("CREATE TABLE steps (step_type INTEGER, step_payload BLOB);")
+        .unwrap();
+    let mut facts = Launches::new(home.path().into(), std::env::temp_dir());
+    let at = parse_timestamp("2026-01-01T00:00:02Z").unwrap();
+    let folder = home.path().join("repo");
+    facts.command(Command {
+        owner: ag_key("launcher"),
+        started: at,
+        ended: Some(at),
+        folder: folder.clone(),
+        text: "agy -p test".into(),
+    });
+    let workers = [
+        ("bbbbbbbb-bbbb-bbbb-bbbb-bbbbbbbbbbbb", "native"),
+        ("cccccccc-cccc-cccc-cccc-cccccccccccc", "telra_workers"),
+        ("dddddddd-dddd-dddd-dddd-dddddddddddd", "tether_workers"),
+    ];
+    for (id, server) in workers {
+        facts.start(ag_key(id), at, folder.clone());
+        let path = conv.join(format!("{id}.db"));
+        if server == "native" {
+            let link = format!("*${parent}2${parent}");
+            write_swarm_db(
+                &path,
+                "CREATE TABLE trajectory_metadata_blob (data BLOB);",
+                Some(link.as_bytes()),
+            );
+        } else {
+            rusqlite::Connection::open(path).unwrap();
+            let payload = format!(
+                r#"{{"Arguments":{{}},"ServerName":"{server}","ToolName":"spawn_worker"}}
+{{"worker_id":"one","conversation_id":"room","session_id":"{id}"}}"#
+            );
+            caller
+                .execute("INSERT INTO steps VALUES (132, ?1)", [payload.as_bytes()])
+                .unwrap();
+        }
+    }
+    let mut meta = Metadata::default();
+    meta.launches = Some(facts);
+    collect_antigravity(home.path(), &HostDirs::default(), None, &mut meta);
+    for (id, _) in workers {
+        assert_eq!(meta.root_of(&ag_key(id)), ag_key(parent));
+        assert_eq!(meta.launches.as_ref().unwrap().launcher(&ag_key(id)), None);
+    }
+}

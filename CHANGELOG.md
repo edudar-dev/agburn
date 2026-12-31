@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+- Watch: link Antigravity shell commands to Claude, Codex and Antigravity sessions.
+
+- Watch: show launchers for Claude CLI sessions.
+
 - Watch: link Codex commands to Antigravity CLI and `codex exec` sessions, and Claude
   commands to `codex exec` sessions.
 

@@ -138,9 +138,12 @@ Table drops columns that do not fit.
 The inspector shows a short session ID and local times. Press Enter for the full ID,
 dates and duration.
 
-In an all-agent interactive report, Antigravity CLI and `codex exec` details can show
+In all-agent interactive reports, Antigravity CLI, `codex exec` and Claude CLI details can show
 `Launched by` with the launching session's agent and title. The recorded start must fall
-within a Claude or Codex shell command, including a subagent's command. Codex records
+within a Claude, Codex or Antigravity shell command, including a subagent's command.
+Claude CLI starts require a recognized print-mode invocation. Antigravity uses
+recognized CLI launch commands in the brain transcript and verifies
+their working directory against the corresponding conversation step. Codex records
 the command duration at completion. For Claude background jobs,
 the interval ends at the completion notification. Commands without a recorded end
 are skipped. The closest folder wins among the command's working directory and
