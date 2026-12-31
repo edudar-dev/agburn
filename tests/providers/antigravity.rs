@@ -60,7 +60,7 @@ fn only_a_complete_cli_trajectory_can_be_matched() {
     );
     #[cfg(windows)]
     let (data, workspace) = (
-        b"\x12\x06\x08\x82\xf2\xd6\xca\x06\x3a\x13file:///C:/work/repo",
+        b"\x12\x06\x08\x82\xf2\xd6\xca\x06\x3a\x14file:///C:/work/repo",
         "C:/work/repo",
     );
     for (id, source, blob) in [
