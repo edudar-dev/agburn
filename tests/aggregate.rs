@@ -52,12 +52,13 @@ fn launcher_details_fit_without_changing_the_report() {
     let baseline = watch_report(std::slice::from_ref(&child), &meta, None, None).unwrap();
     let at = parse_timestamp("2026-01-01T00:00:00Z").unwrap();
     let mut facts = Launches::new("/home/user".into(), "/tmp".into());
-    facts.start(child.key.clone(), at, "/work/repo".into());
+    let folder = std::env::temp_dir().join("repo");
+    facts.start(child.key.clone(), at, folder.clone());
     facts.command(Command {
         owner,
         started: at,
         ended: Some(at),
-        folder: "/work/repo".into(),
+        folder,
         text: "run".into(),
     });
     meta.launches = Some(facts);
