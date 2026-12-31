@@ -5,7 +5,7 @@ use std::collections::HashMap;
 #[derive(Default)]
 pub(super) struct Commands {
     calls: HashMap<String, Command>,
-    background: HashMap<String, String>,
+    background: HashMap<String, Option<String>>,
     completed: HashMap<String, (String, Timestamp)>,
 }
 
@@ -29,6 +29,9 @@ impl Commands {
                     let Some(text) = non_empty_str(use_["input"].get("command")) else {
                         continue;
                     };
+                    if use_["input"]["run_in_background"] == true {
+                        self.background.insert(id.into(), None);
+                    }
                     self.calls.insert(
                         id.into(),
                         Command {
@@ -60,9 +63,9 @@ impl Commands {
                         .and_then(|r| r.get("backgroundTaskId"))
                     {
                         Some(Value::String(job)) if !job.is_empty() => {
-                            self.background.insert(id.into(), job.clone());
+                            self.background.insert(id.into(), Some(job.clone()));
                         }
-                        None => command.ended = Some(at),
+                        None if !self.background.contains_key(id) => command.ended = Some(at),
                         _ => {}
                     }
                 }
@@ -108,7 +111,7 @@ impl Commands {
                 call.ended = self
                     .completed
                     .get(&id)
-                    .filter(|(task, _)| task == job)
+                    .filter(|(task, _)| Some(task) == job.as_ref())
                     .map(|(_, at)| *at);
             }
             call.owner = root.clone();
