@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- CLI: show launchers for Claude CLI sessions and include `launched_by` in JSON and JSONL.
+
 - Watch: link Codex commands to Antigravity CLI and `codex exec` sessions, and Claude
   commands to `codex exec` sessions.
 

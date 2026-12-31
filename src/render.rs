@@ -115,6 +115,12 @@ pub fn row_to_json(row: &Row, show_pct: bool, display_offset: Option<FixedOffset
     obj.insert("cache_pct".into(), json!(cache_pct));
     obj.insert("cache_pct_fmt".into(), json!(cache_pct_fmt));
     obj.insert("title".into(), json!(row.title));
+    if let Some((agent, title)) = &row.launcher {
+        obj.insert(
+            "launched_by".into(),
+            json!({"agent":agent_name(*agent),"title":title}),
+        );
+    }
     Value::Object(obj)
 }
 

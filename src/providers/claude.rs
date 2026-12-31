@@ -28,6 +28,8 @@ struct DiscoveredFile {
 #[derive(Default)]
 struct SessionScan {
     commands: Option<commands::Commands>,
+    start: Option<(Timestamp, PathBuf)>,
+    entrypoint_seen: bool,
     first: Option<Timestamp>,
     last: Option<Timestamp>,
     custom: Option<String>,
@@ -172,14 +174,34 @@ fn read_sessions(
             }
             None => read_session(entry, warnings, scan, track),
         };
-        if let Some((record, calls)) = record {
-            if let Some(calls) = calls {
+        if let Some(record) = record {
+            if !entry.is_subagent
+                && let Some((at, folder)) = record.start
+                && let Some(launches) = &mut meta.launches
+            {
+                launches.start(entry.key.clone(), at, folder);
+            }
+            if let Some(calls) = record.commands {
                 commands
                     .entry(meta.root_of(&entry.key))
                     .or_default()
                     .merge(calls);
             }
-            meta.record(entry.key.clone(), record);
+            meta.record(
+                entry.key.clone(),
+                SessionMetadata {
+                    title: (!entry.is_subagent).then(|| {
+                        record
+                            .custom
+                            .or(record.ai)
+                            .or(record.prompt)
+                            .unwrap_or_else(|| UNTITLED.to_string())
+                    }),
+                    started: record.first,
+                    updated: record.last,
+                    parent_id: None,
+                },
+            );
         }
     }
     if let Some(launches) = &mut meta.launches {
@@ -213,7 +235,7 @@ fn read_session(
     warnings: &mut Vec<String>,
     scan: Scan,
     track: bool,
-) -> Option<(SessionMetadata, Option<commands::Commands>)> {
+) -> Option<SessionScan> {
     let path = &entry.path;
     let file = match File::open(path) {
         Ok(file) => file,
@@ -243,32 +265,29 @@ fn read_session(
         }
     }
 
-    let title = if entry.is_subagent {
-        None
-    } else {
-        Some(
-            session
-                .custom
-                .or(session.ai)
-                .or(session.prompt)
-                .unwrap_or_else(|| UNTITLED.to_string()),
-        )
-    };
-    Some((
-        SessionMetadata {
-            title,
-            started: session.first,
-            updated: session.last,
-            parent_id: None,
-        },
-        session.commands,
-    ))
+    Some(session)
 }
 
 fn scan_line(key: &SessionKey, line: &str, scan: &mut SessionScan) {
     let Ok(Value::Object(obj)) = serde_json::from_str::<Value>(line) else {
         return;
     };
+    if scan.commands.is_some()
+        && let Some(entry) = obj.get("entrypoint")
+    {
+        if entry != "cli" {
+            scan.start = None;
+        } else if !scan.entrypoint_seen
+            && obj.get("parentUuid") == Some(&Value::Null)
+            && obj.get("isSidechain") != Some(&Value::Bool(true))
+            && obj.get("sessionId").is_none_or(|id| id == &key.id)
+            && let Some(at) = non_empty_str(obj.get("timestamp")).and_then(parse_timestamp)
+            && let Some(folder) = non_empty_str(obj.get("cwd"))
+        {
+            scan.start = Some((at, folder.into()));
+        }
+        scan.entrypoint_seen = true;
+    }
     if let Some(ts) = extract_timestamp(&obj) {
         if let Some(commands) = &mut scan.commands {
             commands.record(key, &obj, ts);

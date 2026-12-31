@@ -833,3 +833,64 @@ JSON"#,
     let rows: Vec<Value> = serde_json::from_slice(&out.stdout).unwrap();
     assert_eq!(rows[0]["title"], "Orca Task");
 }
+
+#[cfg(unix)]
+#[test]
+fn machine_reports_link_only_cli_starts_in_all_agent_mode() {
+    let dir = TempDir::new("launch");
+    let project = dir.0.join(".claude/projects/repo");
+    fs::create_dir_all(&project).unwrap();
+    let cwd = serde_json::to_string(&project).unwrap();
+    fs::write(project.join("caller.jsonl"), format!(r#"{{"type":"custom-title","customTitle":"Build"}}
+{{"type":"assistant","timestamp":"2026-01-01T00:00:00Z","cwd":{cwd},"message":{{"content":[{{"type":"tool_use","name":"Bash","id":"call","input":{{"command":"claude -p test"}}}}]}}}}
+{{"type":"user","timestamp":"2026-01-01T00:00:03Z","message":{{"content":[{{"type":"tool_result","tool_use_id":"call"}}]}}}}"#)).unwrap();
+    for (id, entry) in [
+        ("child", "cli"),
+        ("desktop", "claude-desktop"),
+        ("unknown", "other"),
+    ] {
+        fs::write(project.join(format!("{id}.jsonl")), format!(r#"{{"type":"attachment","parentUuid":null,"entrypoint":"{entry}","timestamp":"2026-01-01T00:00:01Z","cwd":{cwd}}}"#)).unwrap();
+    }
+    let ccusage = dir.0.join("ccusage");
+    write_exec(
+        &ccusage,
+        r#"cat <<'JSON'
+{"sessions":[
+{"agent":"claude","sessionId":"caller","totalCost":1},
+{"agent":"claude","sessionId":"child","totalCost":2},
+{"agent":"claude","sessionId":"desktop","totalCost":3},
+{"agent":"claude","sessionId":"unknown","totalCost":4}]}
+JSON"#,
+    );
+    for format in ["json", "jsonl"] {
+        let out = run_env(&["-f", format, "--by-model"], &dir.0, &ccusage);
+        assert!(out.status.success());
+        let rows: Vec<Value> = if format == "json" {
+            serde_json::from_slice(&out.stdout).unwrap()
+        } else {
+            serde_json::Deserializer::from_slice(&out.stdout)
+                .into_iter()
+                .map(Result::unwrap)
+                .collect()
+        };
+        assert_eq!(rows.len(), 4);
+        for row in rows {
+            if row["id"] == "child" {
+                assert_eq!(
+                    row["launched_by"],
+                    serde_json::json!({"agent":"claude","title":"Build"})
+                );
+                assert_eq!(row["total_cost"], 2.0);
+            } else {
+                assert!(row.get("launched_by").is_none());
+            }
+        }
+    }
+    let out = run_env(&["-f", "json", "-a", "claude"], &dir.0, &ccusage);
+    assert!(out.status.success());
+    assert!(
+        !String::from_utf8(out.stdout)
+            .unwrap()
+            .contains("launched_by")
+    );
+}
