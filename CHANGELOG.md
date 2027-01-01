@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+## 0.7.0 — 2026-12-31
+
 - Explorer: show the subagent count and subtotal together in the session inspector.
 
 - CLI: use Subagents and Subagent cost throughout. Breaking change for CSV, JSON and
