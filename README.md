@@ -2,6 +2,8 @@
 
 # agburn
 
+[![Covane line and region coverage](https://edudar-dev.github.io/agburn/badge.svg)](https://edudar-dev.github.io/agburn/)
+
 See which coding sessions cost the most and what their subagents spent.
 
 ![agburn Explorer showing a $12 Codex session with $8 in main work, $4 across two children and a two-model breakdown](docs/watch-explorer.png)
