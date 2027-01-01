@@ -14,7 +14,7 @@ agburn --watch
 
 `agburn` joins cost and token data from [ccusage](https://github.com/ryoppippi/ccusage)
 with session titles and activity times read from each agent's local files. Subagent
-and subagents are folded into their parent.
+usage is folded into the parent session.
 
 Supported agents: **Claude Code**, **Codex CLI**, **Antigravity** (IDE and CLI).
 

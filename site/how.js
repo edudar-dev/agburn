@@ -60,7 +60,7 @@ ${REPORTS.map(report).join("\n")}
 </section>`;
 
 const receipt = (session) => {
-  const { agent, title, id, main, subagents, duration } = session;
+  const { agent, title, id, main, subagents } = session;
   return `<div class="receipt" data-session="${agent}">
 <div class="paper"><p class="shop">agburn</p><p>${agent} #${id}</p><p class="job">${title}</p>
 <dl><dt>Main</dt><dd>${usd(main)}</dd>

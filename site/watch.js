@@ -47,7 +47,7 @@ ${usage(first)}
 ${facts([["Model", first.model]])}</div>`;
 const subagentLines = `<div class="list" data-focus="subagents" style="${ink(parent.agent)}">
 <p><label for="session-${PARENT}"><i>← Parent</i></label> <span class="dim">2 subagents of</span> ${parent.title}</p>
-${head("Subagent cost", "Share")}
+${head("Subagent", "Share")}
 ${parent.subagents.map((subagent, i) => `<div class="line${i ? "" : " picked"}">${line({ ...subagent, agent: parent.agent }, subagent.share, subagent.cost, subagent.cost / first.cost)}</div>`).join("\n")}</div>`;
 
 const explorer = `<div class="view explorer">
