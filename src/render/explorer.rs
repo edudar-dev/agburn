@@ -34,6 +34,12 @@ pub fn explorer_list(
     compact_list(rows, offset, order, width, None)
 }
 
+/// Label the subtotal with the count and show navigation only for nonempty groups.
+fn subagent_label(row: &Row) -> String {
+    let arrow = if row.subagents > 0 { " →" } else { "" };
+    format!("Subagents  {}{arrow}", row.subagents)
+}
+
 fn subagent_share(row: &Row, parent: &Row) -> String {
     const PERCENT: f64 = 100.0;
     let subtotal = parent.subagent_cost();
@@ -385,17 +391,18 @@ impl<'a> Inspector<'a> {
                 None => value,
             }
         };
+        let label = subagent_label(row);
         let costs = if let Some(parent) = self.parent {
-            [
+            vec![
                 ("Total", amount(row.total_cost()), Bold),
                 ("Duration", cells[DURATION_COLUMN].clone(), Text),
                 ("Share of subagent cost", subagent_share(row, parent), Text),
             ]
         } else {
-            [
+            let style = if row.subagents > 0 { Action } else { Bold };
+            vec![
                 ("Main", amount(row.main_cost()), Bold),
-                ("Subagent cost", amount(row.subagent_cost()), Bold),
-                ("Subagents", format!("{} →", row.subagents), Action),
+                (&label, amount(row.subagent_cost()), style),
             ]
         };
         let usage = [
@@ -409,7 +416,7 @@ impl<'a> Inspector<'a> {
             ("Cache hit", cells[super::CACHE_PCT_COLUMN].clone(), Accent),
         ];
         let multiple = row.models().len() > 1;
-        let groups = [costs, usage, times];
+        let groups = [costs, Vec::from(usage), Vec::from(times)];
         const GROUP_GAPS: usize = 4;
         const IDENTITY: usize = 2;
         let fixed = IDENTITY + groups.iter().map(|group| group.len()).sum::<usize>() + 1;
@@ -422,8 +429,12 @@ impl<'a> Inspector<'a> {
             vec![(cells[TITLE_COLUMN].clone(), Bold)],
             pair(&cells[AGENT], id, Agent, Muted, width),
         ];
-        let field_width = if grid { (width - GAP * 2) / 3 } else { width };
         for group in groups {
+            let field_width = if grid {
+                (width - GAP * (group.len() - 1)) / group.len()
+            } else {
+                width
+            };
             if spacious {
                 lines.push(vec![]);
             }
@@ -434,11 +445,7 @@ impl<'a> Inspector<'a> {
                 } else {
                     Muted
                 };
-                let field = if matches!(role, Action) && row.subagents == 0 {
-                    pair("Subagents", "0".into(), Muted, Text, field_width)
-                } else {
-                    pair(label, value, style, role, field_width)
-                };
+                let field = pair(label, value, style, role, field_width);
                 if grid {
                     if !fields.is_empty() {
                         fields.push((" ".repeat(GAP), Text));
@@ -687,12 +694,8 @@ fn detail_fields(inspector: &Inspector<'_>) -> Vec<(String, bool)> {
         .max(cells[MAIN].width())
         .max(cells[SUBAGENT_COST].width());
     let updated = format!("{}  ({})", cells[UPDATED_COLUMN], cells[DURATION_COLUMN]);
-    let cost_label = if width >= "Subagent cost".len() + GAP + money {
-        "Subagent cost"
-    } else {
-        "Subagent"
-    };
-    let label_width = cost_label.len() + GAP;
+    let cost_label = subagent_label(row);
+    let label_width = (cost_label.width() + GAP).min(width.saturating_sub(money));
     let mut fields = vec![
         (cells[TITLE_COLUMN].clone(), false),
         (format!("{}  {id}", cells[AGENT]), true),
@@ -732,12 +735,6 @@ fn detail_fields(inspector: &Inspector<'_>) -> Vec<(String, bool)> {
             format!("{cost_label:<label_width$}{:>money$}", cells[SUBAGENT_COST]),
             true,
         ));
-        if row.subagents > 0 {
-            let cue = format!("{} →", row.subagents);
-            fields.push((format!("Subagents  {cue}"), true));
-        } else {
-            fields.push((String::new(), false));
-        }
     }
     if row.models().len() > 1 {
         fields.push(("Model breakdown".into(), false));

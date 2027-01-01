@@ -728,7 +728,7 @@ fn explorer_opens_both_antigravity_subagents_and_counts_each_cost_once() {
     assert!(row.split('│').map(str::trim).any(|field| field == "+2"));
     assert!(row.contains("$1.300") && roots.contains("1 session"));
     assert!(!roots.contains("#bbbbbbbb") && !roots.contains("#cccccccc"));
-    for (label, amount) in [("Main", "$1.000"), ("Subagent cost", "$0.300")] {
+    for (label, amount) in [("Main", "$1.000"), ("Subagents  2 →", "$0.300")] {
         assert!(
             roots
                 .lines()
@@ -736,6 +736,15 @@ fn explorer_opens_both_antigravity_subagents_and_counts_each_cost_once() {
             "{roots}"
         );
     }
+    watch.key(b"\r");
+    let details = watch.until("Cache hit");
+    assert!(
+        details
+            .lines()
+            .any(|line| line.contains("Subagents  2 →") && line.ends_with("$0.300"))
+    );
+    watch.key(b"\x1b");
+    watch.until("q Quit");
     watch.key(b"\x1b[C");
     let subagents = watch.until("q Quit");
     assert!(subagents.contains("Share of subagent cost"));
@@ -772,16 +781,20 @@ echo '[{"agent":"codex","period":"c7a129be-parent","firstActivity":"2025-01-02T1
             .unwrap();
         let panel = &lines[identity..];
         assert!(!panel[0].contains("parent"));
-        for blank in [1, 5, 9, 13] {
+        for blank in [1, 4, 8, 12] {
             assert!(panel[blank].contains("    "), "{panel:?}");
         }
         assert!(panel[2].contains("Main") && panel[2].contains("$3.000"));
-        assert!(panel[4].contains("Subagents") && panel[4].contains(accent));
-        assert!(panel[10].contains("Started") && !panel[10].contains("01-02"));
-        assert!(panel[12].contains("Cache hit") && panel[12].contains(accent));
-        assert!(panel[14].contains("Model breakdown"));
-        assert!(panel[15].contains("75%") && panel[16].contains("25%"));
-        assert!(panel[16].contains(&format!("{track}m██████")));
+        assert!(
+            panel[3].contains("Subagents")
+                && panel[3].contains(accent)
+                && panel[3].contains("$1.000")
+        );
+        assert!(panel[9].contains("Started") && !panel[9].contains("01-02"));
+        assert!(panel[11].contains("Cache hit") && panel[11].contains(accent));
+        assert!(panel[13].contains("Model breakdown"));
+        assert!(panel[14].contains("75%") && panel[15].contains("25%"));
+        assert!(panel[15].contains(&format!("{track}m██████")));
         watch.key(b"\r");
         let details = watch.until("Cache hit");
         assert!(details.contains("c7a129be-parent") && details.contains("01-02"));
@@ -1088,9 +1101,7 @@ fn explorer_places_the_inspector_by_width_during_refresh() {
             assert!((65..=72).contains(&(left.width() * 100 / usize::from(width))));
         }
         assert!(
-            frame.contains("Started")
-                && frame.contains("Subagent cost")
-                && frame.contains("Output")
+            frame.contains("Started") && frame.contains("Subagents") && frame.contains("Output")
         );
     }
     fs::remove_file(pending).unwrap();
@@ -1871,7 +1882,7 @@ fn stacked_paging_keeps_every_session_visible_across_model_counts() {
     assert!(
         first
             .lines()
-            .any(|line| line.contains("Main") && line.contains("Subagent cost"))
+            .any(|line| line.contains("Main") && line.contains("Subagents"))
     );
     assert!(first.contains("1–3 of 9") && next.contains("4–6 of 9"));
     assert!(next.contains("first") && next.contains("last"));

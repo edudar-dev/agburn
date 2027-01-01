@@ -65,7 +65,7 @@ test("the watch preview offers every view, session and subagent before the insta
   const [preview] = (await homePage()).split("curl -fsSL");
 
   assert.doesNotMatch(preview.replace(/<[^>]+>/g, ""), /\b(?:children|kids)\b/i);
-  assert.match(preview, /Subagent cost/);
+  assert.match(preview, /Subagents 2 →<\/i><\/label><\/dt><dd>\$4\.000<\/dd>/);
   assert.match(preview, /<span>Subagent<\/span>.*<span class="wide">Share<\/span>/);
   for (const view of ["explorer", "dashboard", "table"]) assert.match(preview, new RegExp(`for="view-${view}"`));
   for (const { title, subagents } of SESSIONS) {

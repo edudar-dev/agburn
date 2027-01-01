@@ -34,8 +34,10 @@ const models = ({ models: used, model }) => used
 const toSubagents = (text) => `<label for="session-subagents"><i>${text}</i></label>`;
 const inspector = (session, i) => `<div class="inspector" data-focus="${i}" style="${ink(session.agent)}">
 <b>${session.title}</b><p class="who"><span class="agent">${session.agent}</span><span class="dim">#${session.id}</span></p>
-${facts([["Main", usd(session.main)], ["Subagent cost", usd(subagentCost(session))], session.subagents.length
-  ? [toSubagents("Subagents"), toSubagents(`${session.subagents.length} →`)] : ["Subagents", 0]])}
+${facts([["Main", usd(session.main)], [
+  session.subagents.length ? toSubagents(`Subagents ${session.subagents.length} →`) : "Subagents 0",
+  usd(subagentCost(session)),
+]])}
 ${usage(session)}
 ${models(session)}</div>`;
 

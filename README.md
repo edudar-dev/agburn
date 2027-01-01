@@ -109,7 +109,7 @@ in Explorer. Follow the example above to trace a $20 report.
 
 1. Press **2** for Dashboard. Codex accounts for $14 (70%) across two sessions.
 2. Press **1** and select **Refactor billing export**. Explorer shows $12 for the
-   whole session, including $8 for the parent and $4 for its two subagents. Across
+   whole session. The inspector shows $8 for the parent and $4 beside Subagents 2 →. Across
    the tree, gpt-5.4 accounts for $8 and gpt-5.4-mini for $4.
 3. Press **Right** to see where the $4 went. **Audit rounding** cost $3 (75%) and
    **Check fixtures** cost $1 (25%). Press **Left** to return.
