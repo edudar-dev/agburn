@@ -4,9 +4,9 @@ use crate::metadata::Agent;
 use crate::timestamps::Timestamp;
 use chrono::{FixedOffset, SecondsFormat};
 pub use explorer::{
-    Emphasis, Inspector, Placement, child_header, clip, compact_list, detail_lines, explorer_list,
-    inspector_lines, inspector_preview, report_list, watch_details, watch_explorer,
-    watch_inspector,
+    Emphasis, Inspector, Placement, clip, compact_list, detail_lines, explorer_list,
+    inspector_lines, inspector_preview, report_list, subagent_header, watch_details,
+    watch_explorer, watch_inspector,
 };
 use serde_json::{Map, Value, json};
 use std::{fmt::Write, ops::Range};
@@ -100,7 +100,10 @@ pub fn row_to_json(row: &Row, show_pct: bool, display_offset: Option<FixedOffset
     obj.insert("duration_fmt".into(), json!(fmt_duration(duration_seconds)));
     obj.insert("total_cost".into(), json!(round_cost(row.total_cost())));
     obj.insert("main_cost".into(), json!(round_cost(row.main_cost())));
-    obj.insert("child_cost".into(), json!(round_cost(row.child_cost())));
+    obj.insert(
+        "subagent_cost".into(),
+        json!(round_cost(row.subagent_cost())),
+    );
     if show_pct {
         obj.insert("share_pct".into(), json!(row.share_pct));
         obj.insert(
@@ -108,7 +111,7 @@ pub fn row_to_json(row: &Row, show_pct: bool, display_offset: Option<FixedOffset
             json!(format!("{:.1}%", row.share_pct)),
         );
     }
-    obj.insert("kids".into(), json!(row.kids));
+    obj.insert("subagents".into(), json!(row.subagents));
     obj.insert("input_tokens".into(), json!(row.input_tokens));
     obj.insert("cache_tokens".into(), json!(row.cache_tokens));
     obj.insert("output_tokens".into(), json!(row.output_tokens));
@@ -212,7 +215,7 @@ fn row_to_json_by_model(row: &Row, show_pct: bool, display_offset: Option<FixedO
 }
 
 /// CSV with one line per session and model. Cost and token columns are the model's;
-/// `main_cost`, `child_cost` and `share_pct` have no per-model value and stay empty.
+/// `main_cost`, `subagent_cost` and `share_pct` have no per-model value and stay empty.
 /// A session without model usage keeps one line with its own totals.
 pub fn render_csv_by_model(
     rows: &[Row],
@@ -225,8 +228,8 @@ pub fn render_csv_by_model(
         let share_hdr = if show_pct { "share_pct," } else { "" };
         let _ = writeln!(
             out,
-            "agent,id,model,started,updated,duration_seconds,total_cost,main_cost,child_cost,\
-             {share_hdr}kids,input_tokens,cache_tokens,output_tokens,cache_pct,title"
+            "agent,id,model,started,updated,duration_seconds,total_cost,main_cost,subagent_cost,\
+             {share_hdr}subagents,input_tokens,cache_tokens,output_tokens,cache_pct,title"
         );
     }
     let share = if show_pct { "," } else { "" };
@@ -251,7 +254,7 @@ pub fn render_csv_by_model(
                 "{session},{},{span},{},,,{share}{},{input},{cached},{output},{},{title}",
                 csv_escape(model),
                 number(cost),
-                row.kids,
+                row.subagents,
                 percent(cache),
             );
         };
@@ -281,8 +284,8 @@ pub fn render_csv(
         let share_hdr = if show_pct { "share_pct," } else { "" };
         let _ = writeln!(
             out,
-            "agent,id,started,updated,duration_seconds,total_cost,main_cost,child_cost,{share_hdr}\
-             kids,input_tokens,cache_tokens,output_tokens,cache_pct,title"
+            "agent,id,started,updated,duration_seconds,total_cost,main_cost,subagent_cost,{share_hdr}\
+             subagents,input_tokens,cache_tokens,output_tokens,cache_pct,title"
         );
     }
     for row in rows {
@@ -308,8 +311,8 @@ pub fn render_csv(
             csv_escape(&updated),
             round_cost(row.total_cost()),
             round_cost(row.main_cost()),
-            round_cost(row.child_cost()),
-            row.kids,
+            round_cost(row.subagent_cost()),
+            row.subagents,
             row.input_tokens,
             row.cache_tokens,
             row.output_tokens,
@@ -515,7 +518,7 @@ fn format_sessions(
 #[rustfmt::skip]
 const PRETTY_HEADER: [&str; 16] = [
     "AGENT      ", "ID      ", "STARTED    ", "UPDATED    ", "   DUR", "MODEL",
-    "  TOTAL", "   MAIN", "  CHILD", " SHARE", "KIDS", "     IN", "   CACHE",
+    "  TOTAL", "   MAIN", "SUBAGENT COST", " SHARE", "SUBAGENTS", "     IN", "   CACHE",
     "    OUT", "CACHE%", "CHAT NAME",
 ];
 const PRETTY_COLUMNS: usize = PRETTY_HEADER.len();
@@ -589,13 +592,22 @@ impl PrettyTable {
             self.widths.fill(0);
             return;
         }
-        for column in TOTAL_COLUMN + 1..PRETTY_COLUMNS {
+        for column in TOTAL_COLUMN + 1..TITLE_COLUMN {
             if self.column(column).end > width {
                 self.widths[column..].fill(0);
                 return;
             }
         }
-        self.widths[TITLE_COLUMN] = width - self.column(TITLE_COLUMN).start;
+        // The wider subagent columns can leave too little room for the title.
+        // Yield trailing token columns to the title when the numeric report fits.
+        let title_space = self.separator.width() + PRETTY_HEADER[TITLE_COLUMN].len();
+        for column in (INPUT_COLUMN..TITLE_COLUMN).rev() {
+            if self.column(column).end + title_space <= width {
+                break;
+            }
+            self.widths[column] = 0;
+        }
+        self.widths[TITLE_COLUMN] = width.saturating_sub(self.column(TITLE_COLUMN).start);
     }
 
     fn fit(&mut self, line: &PrettyCells) {
@@ -690,10 +702,10 @@ fn session_cells(row: &Row, offset: Option<FixedOffset>) -> PrettyCells {
         String::new(),
         fmt_usd(row.total_cost()),
         fmt_usd(row.main_cost()),
-        fmt_usd(row.child_cost()),
+        fmt_usd(row.subagent_cost()),
         format!("{:.1}%", row.share_pct),
-        if row.kids > 0 {
-            format!("+{}", row.kids)
+        if row.subagents > 0 {
+            format!("+{}", row.subagents)
         } else {
             "0".into()
         },

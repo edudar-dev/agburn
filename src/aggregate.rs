@@ -14,8 +14,8 @@ pub struct Row {
     pub source: Option<&'static str>,
     pub title: String,
     main_cost: f64,
-    child_cost: f64,
-    pub kids: usize,
+    subagent_cost: f64,
+    pub subagents: usize,
     pub input_tokens: u64,
     pub cache_tokens: u64,
     pub output_tokens: u64,
@@ -52,8 +52,8 @@ impl Row {
             title: metadata.title(&key),
             key,
             main_cost: 0.0,
-            child_cost: 0.0,
-            kids: 0,
+            subagent_cost: 0.0,
+            subagents: 0,
             input_tokens: 0,
             cache_tokens: 0,
             output_tokens: 0,
@@ -100,8 +100,8 @@ impl Row {
         self.main_cost
     }
 
-    pub fn child_cost(&self) -> f64 {
-        self.child_cost
+    pub fn subagent_cost(&self) -> f64 {
+        self.subagent_cost
     }
 
     /// Usage by model across the whole tree, costliest first. Tree usage that no model
@@ -112,7 +112,7 @@ impl Row {
 
     /// The finite, unrounded sum validated during row construction.
     pub fn total_cost(&self) -> f64 {
-        self.main_cost + self.child_cost
+        self.main_cost + self.subagent_cost
     }
 
     /// Overflow-free sum of input, cache, and output tokens.
@@ -182,15 +182,15 @@ fn round_tenths(value: f64) -> f64 {
     (value * 10.0).round() / 10.0
 }
 
-/// Root key to contributing session keys. Each child row holds only its own usage
+/// Root key to contributing session keys. Each subagent row holds only its own usage
 /// in main_cost. The root report's share_pct applies only to the selected roots.
-pub type Children = HashMap<SessionKey, HashMap<SessionKey, Row>>;
+pub type Subagents = HashMap<SessionKey, HashMap<SessionKey, Row>>;
 
-/// Selected roots and the individual contributions to each root's child subtotal.
+/// Selected roots and the individual contributions to each root's subagent subtotal.
 #[derive(Debug, Default)]
 pub struct WatchReport {
     pub rows: Vec<Row>,
-    pub children: Children,
+    pub subagents: Subagents,
 }
 
 /// Apply the window and limit to roots only, keeping each selected root's descendants.
@@ -200,25 +200,25 @@ pub fn watch_report(
     cutoff: Option<Timestamp>,
     limit: Option<usize>,
 ) -> Result<WatchReport, String> {
-    let mut children = Children::new();
+    let mut subagents = Subagents::new();
     let mut rows = select(
-        fold(sessions, metadata, Some(&mut children))?,
+        fold(sessions, metadata, Some(&mut subagents))?,
         cutoff,
         limit,
     );
-    let mut selected = Children::new();
+    let mut selected = Subagents::new();
     for row in &mut rows {
         row.link_launcher(metadata);
-        if let Some(mut group) = children.remove(&row.key) {
-            for child in group.values_mut() {
-                child.finish_models()?;
+        if let Some(mut group) = subagents.remove(&row.key) {
+            for subagent in group.values_mut() {
+                subagent.finish_models()?;
             }
             selected.insert(row.key.clone(), group);
         }
     }
     Ok(WatchReport {
         rows,
-        children: selected,
+        subagents: selected,
     })
 }
 
@@ -236,7 +236,7 @@ pub fn build_rows(sessions: &[PricedSession], metadata: &Metadata) -> Result<Vec
 fn fold(
     sessions: &[PricedSession],
     metadata: &Metadata,
-    mut children: Option<&mut Children>,
+    mut subagents: Option<&mut Subagents>,
 ) -> Result<Vec<Row>, String> {
     let mut counted: HashMap<&SessionKey, Vec<&PricedSession>> = HashMap::new();
     let mut roots = HashMap::new();
@@ -257,21 +257,24 @@ fn fold(
         if session.key == row.key {
             row.main_cost = add_cost(row.main_cost, session.cost)?;
         } else {
-            if let Some(groups) = children.as_deref_mut() {
-                let child = groups
+            if let Some(groups) = subagents.as_deref_mut() {
+                let subagent = groups
                     .entry(row.key.clone())
                     .or_default()
                     .entry(session.key.clone())
                     .or_insert_with(|| Row::new(session.key.clone(), metadata));
-                child.main_cost = add_cost(child.main_cost, session.cost)?;
-                child.add_record(session, metadata)?;
+                subagent.main_cost = add_cost(subagent.main_cost, session.cost)?;
+                subagent.add_record(session, metadata)?;
             }
-            row.child_cost = add_cost(row.child_cost, session.cost)?;
+            row.subagent_cost = add_cost(row.subagent_cost, session.cost)?;
             if is_first_record {
-                row.kids = row.kids.checked_add(1).ok_or("child count exceeds usize")?;
+                row.subagents = row
+                    .subagents
+                    .checked_add(1)
+                    .ok_or("subagent count exceeds usize")?;
             }
         }
-        add_cost(row.main_cost, row.child_cost)?;
+        add_cost(row.main_cost, row.subagent_cost)?;
         row.add_record(session, metadata)?;
     }
     let mut rows: Vec<Row> = roots.into_values().collect();

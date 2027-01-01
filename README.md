@@ -6,7 +6,7 @@
 
 See which coding sessions cost the most and what their subagents spent.
 
-![agburn Explorer showing a $12 Codex session with $8 in main work, $4 across two children and a two-model breakdown](docs/watch-explorer.png)
+![Explorer showing $8 in main work and $4 across two subagents](docs/watch-explorer.png)
 
 This example uses synthetic data. After [installing agburn](#install), run
 
@@ -16,7 +16,7 @@ agburn --watch
 
 `agburn` joins cost and token data from [ccusage](https://github.com/ryoppippi/ccusage)
 with session titles and activity times read from each agent's local files. Subagent
-and child sessions are folded into their parent.
+usage is folded into the parent session.
 
 Supported agents: **Claude Code**, **Codex CLI**, **Antigravity** (IDE and CLI).
 
@@ -111,17 +111,17 @@ in Explorer. Follow the example above to trace a $20 report.
 
 1. Press **2** for Dashboard. Codex accounts for $14 (70%) across two sessions.
 2. Press **1** and select **Refactor billing export**. Explorer shows $12 for the
-   whole session, including $8 for the parent and $4 for its two children. Across
+   whole session. The inspector shows $8 for the parent and $4 beside Subagents 2 →. Across
    the tree, gpt-5.4 accounts for $8 and gpt-5.4-mini for $4.
 3. Press **Right** to see where the $4 went. **Audit rounding** cost $3 (75%) and
    **Check fixtures** cost $1 (25%). Press **Left** to return.
-4. Press **3** for Table to compare the main and child costs across all three sessions.
+4. Press **3** for Table to compare the main and subagent costs across all three sessions.
 
 | Keys | Action |
 | --- | --- |
 | `1` / `2` / `3` | Explorer / Dashboard / Table |
 | ↑ / ↓ | Select a session |
-| Right / Left | Open children in Explorer / return to the parent |
+| Right / Left | Open subagents in Explorer / return to the parent |
 | Enter / Esc | Open full details / go back |
 | Page Up / Page Down | Page through sessions, details or model lines |
 | `s` | Sort the selected report by last update or total cost, highest first |
@@ -172,8 +172,8 @@ compares each cost with the largest session total in the current list.
 
 | Column | Meaning |
 | --- | --- |
-| TOTAL / MAIN / CHILD | Cost of the whole tree / the root session / its subagents |
-| KIDS | Number of child sessions folded in |
+| TOTAL / MAIN / SUBAGENT COST | Cost of the whole tree / the root session / its subagents |
+| SUBAGENTS | Number of subagents folded in |
 | IN / CACHE / OUT | Uncached input (incl. cache writes) / cache reads / output incl. reasoning |
 | CACHE% | Cache reads as a share of all input |
 
@@ -197,7 +197,7 @@ a price keeps a detail line with `-` for its cost. MODEL shows `-` when usage is
 JSON and JSONL add a `models` array to each
 session (`model`, `cost`, token counts, `cache_pct`; `cost` is `null` without a price).
 CSV writes one line per session and model with a `model` column after `id`; cost and tokens
-are that model's, and `main_cost`, `child_cost` and `share_pct` are empty.
+are that model's, and `main_cost`, `subagent_cost` and `share_pct` are empty.
 
 Pretty and watch costs show three decimal places, including trailing zeros (`$12.500`).
 Costs are rounded to six decimals first; JSON, JSONL and CSV keep that precision.

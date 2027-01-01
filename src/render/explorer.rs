@@ -9,8 +9,8 @@ use unicode_width::UnicodeWidthStr;
 const MIN_TITLE: usize = 12;
 const STARTED: usize = 2;
 const MAIN: usize = 7;
-const CHILD: usize = 8;
-const KIDS: usize = 10;
+const SUBAGENT_COST: usize = 8;
+const SUBAGENTS: usize = 10;
 const AGENT: usize = 0;
 const GAP: usize = 2;
 
@@ -34,9 +34,15 @@ pub fn explorer_list(
     compact_list(rows, offset, order, width, None)
 }
 
-fn child_share(row: &Row, parent: &Row) -> String {
+/// Label the subtotal with the count and show navigation only for nonempty groups.
+fn subagent_label(row: &Row) -> String {
+    let arrow = if row.subagents > 0 { " →" } else { "" };
+    format!("Subagents  {}{arrow}", row.subagents)
+}
+
+fn subagent_share(row: &Row, parent: &Row) -> String {
     const PERCENT: f64 = 100.0;
-    let subtotal = parent.child_cost();
+    let subtotal = parent.subagent_cost();
     if subtotal == 0.0 {
         return "-".into();
     }
@@ -45,16 +51,16 @@ fn child_share(row: &Row, parent: &Row) -> String {
 }
 
 /// Fit the parent title after the amounts so a long title cannot hide the subtotal.
-pub fn child_header(parent: &Row, width: usize) -> String {
-    let noun = if parent.kids == 1 {
-        "child"
+pub fn subagent_header(parent: &Row, width: usize) -> String {
+    let noun = if parent.subagents == 1 {
+        "subagent"
     } else {
-        "children"
+        "subagents"
     };
     let amounts = format!(
-        "  {} {noun}  CHILD {}  TOTAL {}  ",
-        parent.kids,
-        super::fmt_usd(parent.child_cost()),
+        "  {} {noun}  SUBAGENT COST {}  TOTAL {}  ",
+        parent.subagents,
+        super::fmt_usd(parent.subagent_cost()),
         super::fmt_usd(parent.total_cost())
     );
     let title = super::sanitize_pretty_title(&parent.title);
@@ -69,7 +75,7 @@ fn recent(updated: Option<Timestamp>, refreshed: Timestamp) -> bool {
     updated.is_some_and(|time| (chrono::TimeDelta::zero()..=WINDOW).contains(&(refreshed - time)))
 }
 
-/// In the child list, replace KIDS with each contribution's share of CHILD.
+/// In the subagent list, show each contribution's share of the subagent cost.
 pub fn compact_list(
     rows: &[Row],
     offset: FixedOffset,
@@ -118,7 +124,7 @@ fn list(
         WatchOrder::Total => header[TOTAL_COLUMN] = "TOTAL ↓".into(),
     }
     if parent.is_some() {
-        header[KIDS] = "SHARE".into();
+        header[SUBAGENTS] = "SHARE".into();
     }
     let mut lines = vec![header];
     lines.extend(rows.iter().map(|row| {
@@ -139,21 +145,33 @@ fn list(
                 cells[UPDATED_COLUMN] =
                     format!("{marker}{}", updated.with_timezone(&offset).format("%H:%M"));
             }
-            if row.kids == 0 {
-                cells[KIDS] = "·".into();
+            if row.subagents == 0 {
+                cells[SUBAGENTS] = "·".into();
             }
         }
         if let Some(parent) = parent {
-            cells[KIDS] = child_share(row, parent);
+            cells[SUBAGENTS] = subagent_share(row, parent);
         }
         cells
     }));
     let mut widths = [0; super::PRETTY_COLUMNS];
     let mut remaining = width.saturating_sub(if refreshed.is_some() { GAP } else { 0 });
     let columns = if parent.is_some() {
-        [TOTAL_COLUMN, KIDS, AGENT, UPDATED_COLUMN, DURATION_COLUMN]
+        [
+            TOTAL_COLUMN,
+            SUBAGENTS,
+            AGENT,
+            UPDATED_COLUMN,
+            DURATION_COLUMN,
+        ]
     } else {
-        [TOTAL_COLUMN, AGENT, UPDATED_COLUMN, DURATION_COLUMN, KIDS]
+        [
+            TOTAL_COLUMN,
+            AGENT,
+            UPDATED_COLUMN,
+            DURATION_COLUMN,
+            SUBAGENTS,
+        ]
     };
     for column in columns {
         let needed = lines
@@ -168,7 +186,7 @@ fn list(
         };
         if refreshed.is_some()
             && width < 68
-            && matches!(column, DURATION_COLUMN | KIDS)
+            && matches!(column, DURATION_COLUMN | SUBAGENTS)
             && parent.is_none()
         {
             continue;
@@ -187,7 +205,7 @@ fn list(
             TITLE_COLUMN,
             UPDATED_COLUMN,
             DURATION_COLUMN,
-            KIDS,
+            SUBAGENTS,
             TOTAL_COLUMN,
         ] {
             let value = &line[column];
@@ -249,7 +267,7 @@ fn report_width(column: usize, needed: usize) -> usize {
         AGENT => 11,
         UPDATED_COLUMN => 9,
         DURATION_COLUMN => 7,
-        KIDS => 5,
+        SUBAGENTS => super::PRETTY_HEADER[SUBAGENTS].len(),
         TOTAL_COLUMN => 8,
         _ => 0,
     };
@@ -373,17 +391,18 @@ impl<'a> Inspector<'a> {
                 None => value,
             }
         };
+        let label = subagent_label(row);
         let costs = if let Some(parent) = self.parent {
-            [
+            vec![
                 ("Total", amount(row.total_cost()), Bold),
                 ("Duration", cells[DURATION_COLUMN].clone(), Text),
-                ("Share of CHILD", child_share(row, parent), Text),
+                ("Share of subagent cost", subagent_share(row, parent), Text),
             ]
         } else {
-            [
+            let style = if row.subagents > 0 { Action } else { Bold };
+            vec![
                 ("Main", amount(row.main_cost()), Bold),
-                ("Child", amount(row.child_cost()), Bold),
-                ("Subagents", format!("{} →", row.kids), Action),
+                (&label, amount(row.subagent_cost()), style),
             ]
         };
         let usage = [
@@ -397,7 +416,7 @@ impl<'a> Inspector<'a> {
             ("Cache hit", cells[super::CACHE_PCT_COLUMN].clone(), Accent),
         ];
         let multiple = row.models().len() > 1;
-        let groups = [costs, usage, times];
+        let groups = [costs, Vec::from(usage), Vec::from(times)];
         const GROUP_GAPS: usize = 4;
         const IDENTITY: usize = 2;
         let fixed = IDENTITY + groups.iter().map(|group| group.len()).sum::<usize>() + 1;
@@ -410,8 +429,12 @@ impl<'a> Inspector<'a> {
             vec![(cells[TITLE_COLUMN].clone(), Bold)],
             pair(&cells[AGENT], id, Agent, Muted, width),
         ];
-        let field_width = if grid { (width - GAP * 2) / 3 } else { width };
         for group in groups {
+            let field_width = if grid {
+                (width - GAP * (group.len() - 1)) / group.len()
+            } else {
+                width
+            };
             if spacious {
                 lines.push(vec![]);
             }
@@ -422,11 +445,7 @@ impl<'a> Inspector<'a> {
                 } else {
                     Muted
                 };
-                let field = if matches!(role, Action) && row.kids == 0 {
-                    pair("Children", "0".into(), Muted, Text, field_width)
-                } else {
-                    pair(label, value, style, role, field_width)
-                };
+                let field = pair(label, value, style, role, field_width);
                 if grid {
                     if !fields.is_empty() {
                         fields.push((" ".repeat(GAP), Text));
@@ -673,14 +692,19 @@ fn detail_fields(inspector: &Inspector<'_>) -> Vec<(String, bool)> {
     let money = cells[TOTAL_COLUMN]
         .width()
         .max(cells[MAIN].width())
-        .max(cells[CHILD].width());
+        .max(cells[SUBAGENT_COST].width());
     let updated = format!("{}  ({})", cells[UPDATED_COLUMN], cells[DURATION_COLUMN]);
+    let cost_label = shorten(subagent_label(row), width.saturating_sub(money + GAP));
+    let label_width = (cost_label.width() + GAP).min(width.saturating_sub(money));
     let mut fields = vec![
         (cells[TITLE_COLUMN].clone(), false),
         (format!("{}  {id}", cells[AGENT]), true),
         (format!("Started  {}", cells[STARTED]), false),
         (format!("Updated  {updated}"), false),
-        (format!("Total    {:>money$}", cells[TOTAL_COLUMN]), true),
+        (
+            format!("{:<label_width$}{:>money$}", "Total", cells[TOTAL_COLUMN]),
+            true,
+        ),
     ];
     if let Some(launcher) = &row.launcher {
         let name = super::agent_name(launcher.key.agent);
@@ -698,19 +722,19 @@ fn detail_fields(inspector: &Inspector<'_>) -> Vec<(String, bool)> {
     }
     if let Some(parent) = parent {
         fields.push((
-            format!("Share of CHILD  {}", child_share(row, parent)),
+            format!("Share of subagent cost  {}", subagent_share(row, parent)),
             true,
         ));
         fields.push((String::new(), false));
     } else {
-        fields.push((format!("Main     {:>money$}", cells[MAIN]), true));
-        fields.push((format!("Child    {:>money$}", cells[CHILD]), true));
-        if row.kids > 0 {
-            let cue = format!("{} →", row.kids);
-            fields.push((format!("Subagents  {cue}"), true));
-        } else {
-            fields.push((String::new(), false));
-        }
+        fields.push((
+            format!("{:<label_width$}{:>money$}", "Main", cells[MAIN]),
+            true,
+        ));
+        fields.push((
+            format!("{cost_label:<label_width$}{:>money$}", cells[SUBAGENT_COST]),
+            true,
+        ));
     }
     if row.models().len() > 1 {
         fields.push(("Model breakdown".into(), false));

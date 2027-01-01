@@ -2,11 +2,11 @@ mod dashboard;
 mod style;
 use super::{CliOptions, INTERRUPTED, PricingError, collect_sessions};
 use agburn::{
-    aggregate::{Children, Row, WatchReport, sort_by_updated, watch_report},
+    aggregate::{Row, Subagents, WatchReport, sort_by_updated, watch_report},
     metadata::SessionKey,
     render::{
-        Inspector, Placement, TableLayout, WatchList, WatchOrder, agent_name, child_header, clip,
-        report_list,
+        Inspector, Placement, TableLayout, WatchList, WatchOrder, agent_name, clip, report_list,
+        subagent_header,
     },
 };
 use chrono::{DateTime, Local};
@@ -119,7 +119,7 @@ struct View {
     detail_page: usize,
     rows: Vec<Row>,
     summary: Summary,
-    children: Children,
+    subagents: Subagents,
     roots: Option<Roots>,
     by_model: bool,
     order: WatchOrder,
@@ -164,19 +164,19 @@ fn aligned(left: &str, right: &str, width: usize) -> String {
 impl View {
     fn report_space(&self, height: usize) -> (usize, bool) {
         let remaining = height.saturating_sub(STATUS_LINES + usize::from(!self.message.is_empty()));
-        // Keep the sole remaining row for the selected child.
+        // Keep the sole remaining row for the selected subagent.
         let show_parent = self.roots.is_some() && remaining > 1;
         (remaining - usize::from(show_parent), show_parent)
     }
 
     fn contributions(&self, root: &SessionKey) -> Option<Vec<Row>> {
-        let mut rows: Vec<_> = self.children.get(root)?.values().cloned().collect();
+        let mut rows: Vec<_> = self.subagents.get(root)?.values().cloned().collect();
         sort_by_updated(&mut rows);
         Some(rows)
     }
 
     /// Open the selected root's individual contributions from the cached report.
-    fn open_children(&mut self) {
+    fn open_subagents(&mut self) {
         let Some(row) = self.rows.get(self.selected) else {
             return;
         };
@@ -330,7 +330,7 @@ impl View {
         }
         match key.code {
             KeyCode::Right if self.screen == Screen::Explorer && self.roots.is_none() => {
-                self.open_children();
+                self.open_subagents();
                 Action::Redraw
             }
             KeyCode::Esc | KeyCode::Left if self.roots.is_some() => {
@@ -380,9 +380,9 @@ impl View {
         }
     }
 
-    /// Reconcile the saved parent before selecting a child from the new report.
+    /// Reconcile the saved parent before selecting a subagent from the new report.
     fn replace_report(&mut self, mut report: WatchReport) {
-        self.children = report.children;
+        self.subagents = report.subagents;
         let Some(roots) = &mut self.roots else {
             self.replace(report.rows);
             return;
@@ -435,7 +435,7 @@ impl View {
         let parent = self.roots.as_ref().map(|roots| &roots.rows[roots.selected]);
         let parent_header = parent
             .filter(|_| show_parent)
-            .map(|root| self.theme.banner(&child_header(root, width), ""));
+            .map(|root| self.theme.banner(&subagent_header(root, width), ""));
         if let Some(scroll) = &mut self.details
             && let Some((last, row)) = selected
         {
@@ -587,9 +587,12 @@ impl View {
         let action = if parent.is_some() {
             " | ←/Esc Back"
         } else if self.screen == Screen::Explorer
-            && self.rows.get(self.selected).is_some_and(|row| row.kids > 0)
+            && self
+                .rows
+                .get(self.selected)
+                .is_some_and(|row| row.subagents > 0)
         {
-            " | → Children"
+            " | → Subagents"
         } else {
             ""
         };
@@ -847,7 +850,7 @@ fn watch(opts: CliOptions) -> io::Result<()> {
         detail_page: 0,
         rows: Vec::new(),
         summary: Summary::default(),
-        children: Children::new(),
+        subagents: Subagents::new(),
         roots: None,
         by_model: opts.by_model,
         order: WatchOrder::Updated,

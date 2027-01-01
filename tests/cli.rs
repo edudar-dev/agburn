@@ -101,6 +101,7 @@ fn help_and_version_exit_zero() {
         assert!(out.stderr.is_empty());
         let stdout = String::from_utf8(out.stdout).unwrap();
         assert!(stdout.contains("Usage: agburn"));
+        assert!(stdout.contains("Right opens subagents"));
         for flag in [
             "--help",
             "--version",
@@ -303,9 +304,9 @@ JSON"#
     assert_eq!(rows.len(), 1);
     assert_eq!(rows[0]["id"], parent_id);
     assert_eq!(rows[0]["title"], "Parent Task");
-    assert_eq!(rows[0]["kids"], 1);
+    assert_eq!(rows[0]["subagents"], 1);
     assert_eq!(rows[0]["main_cost"], 3.0);
-    assert_eq!(rows[0]["child_cost"], 1.5);
+    assert_eq!(rows[0]["subagent_cost"], 1.5);
     assert_eq!(rows[0]["total_cost"], 4.5);
 }
 
@@ -369,9 +370,9 @@ JSON"#,
     assert_eq!(rows.len(), 2);
     assert_eq!(rows[0]["id"], "root-1");
     assert_eq!(rows[0]["title"], "Root Title");
-    assert_eq!(rows[0]["kids"], 1);
+    assert_eq!(rows[0]["subagents"], 1);
     assert_eq!(rows[0]["main_cost"], 3.0);
-    assert_eq!(rows[0]["child_cost"], 1.0);
+    assert_eq!(rows[0]["subagent_cost"], 1.0);
     assert_eq!(rows[0]["total_cost"], 4.0);
     assert_eq!(rows[0]["input_tokens"], 140);
     assert_eq!(rows[0]["cache_tokens"], 60);
@@ -462,9 +463,9 @@ JSON"#,
     assert_eq!(rows[0]["agent"], "codex");
     assert_eq!(rows[0]["id"], "cx-root");
     assert_eq!(rows[0]["title"], "Codex Index Title");
-    assert_eq!(rows[0]["kids"], 1);
+    assert_eq!(rows[0]["subagents"], 1);
     assert_eq!(rows[0]["main_cost"], 3.0);
-    assert_eq!(rows[0]["child_cost"], 1.0);
+    assert_eq!(rows[0]["subagent_cost"], 1.0);
     assert_eq!(rows[0]["total_cost"], 4.0);
     assert_eq!(rows[0]["input_tokens"], 120);
     assert_eq!(rows[0]["cache_tokens"], 120);
@@ -594,9 +595,9 @@ JSON"#,
     assert_eq!(rows[0]["id"], "shared-id");
     assert_eq!(rows[0]["title"], "Claude Root");
     assert_eq!(rows[0].get("launched_by"), Some(&Value::Null));
-    assert_eq!(rows[0]["kids"], 1);
+    assert_eq!(rows[0]["subagents"], 1);
     assert_eq!(rows[0]["main_cost"], 1.0);
-    assert_eq!(rows[0]["child_cost"], 0.5);
+    assert_eq!(rows[0]["subagent_cost"], 0.5);
     assert_eq!(rows[0]["total_cost"], 1.5);
     assert_eq!(rows[0]["input_tokens"], 15);
     assert_eq!(rows[0]["output_tokens"], 3);
@@ -605,9 +606,9 @@ JSON"#,
     assert_eq!(rows[1]["agent"], "codex");
     assert_eq!(rows[1]["id"], "shared-id");
     assert_eq!(rows[1]["title"], "Codex Root");
-    assert_eq!(rows[1]["kids"], 1);
+    assert_eq!(rows[1]["subagents"], 1);
     assert_eq!(rows[1]["main_cost"], 2.0);
-    assert_eq!(rows[1]["child_cost"], 0.25);
+    assert_eq!(rows[1]["subagent_cost"], 0.25);
     assert_eq!(rows[1]["total_cost"], 2.25);
     assert_eq!(rows[1]["input_tokens"], 26);
     assert_eq!(rows[1]["output_tokens"], 6);
@@ -658,7 +659,7 @@ fn pretty_csv_and_jsonl_formats_and_r14_title_sanitization() {
     assert_eq!(csv.status.code(), Some(0));
     let csv_stdout = String::from_utf8(csv.stdout).unwrap();
     assert!(csv_stdout.starts_with(
-        "agent,id,started,updated,duration_seconds,total_cost,main_cost,child_cost,share_pct,kids,input_tokens,cache_tokens,output_tokens,cache_pct,title\n"
+        "agent,id,started,updated,duration_seconds,total_cost,main_cost,subagent_cost,share_pct,subagents,input_tokens,cache_tokens,output_tokens,cache_pct,title\n"
     ));
     assert!(
         csv_stdout.contains("\"\x1b[31mLine1\x1b[0m\nLine2\""),

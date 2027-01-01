@@ -75,7 +75,7 @@ fn launcher_details_fit_without_changing_the_report() {
 }
 
 #[test]
-fn watch_children_reconcile_without_inheriting_descendant_usage() {
+fn watch_subagents_reconcile_without_inheriting_descendant_usage() {
     let mut metadata = Metadata::default();
     let child = key(Claude, "child");
     let leaf = key(Claude, "leaf");
@@ -108,16 +108,16 @@ fn watch_children_reconcile_without_inheriting_descendant_usage() {
     assert_eq!(report.rows.len(), 1);
     let root = &report.rows[0];
     assert_eq!(root.key, key(Claude, "missing"));
-    let children = &report.children[&root.key];
-    assert_eq!(children.len(), root.kids);
+    let subagents = &report.subagents[&root.key];
+    assert_eq!(subagents.len(), root.subagents);
     assert_eq!(
-        children.values().map(|row| row.total_cost()).sum::<f64>(),
-        root.child_cost()
+        subagents.values().map(|row| row.total_cost()).sum::<f64>(),
+        root.subagent_cost()
     );
-    let worker = &children[&child];
+    let worker = &subagents[&child];
     assert_eq!(worker.title, "Worker");
     assert_eq!((worker.started, worker.updated), (started, updated));
-    assert_eq!(worker.kids, 0);
+    assert_eq!(worker.subagents, 0);
     assert_eq!(worker.total_cost(), 3.0);
     assert_eq!(
         (
@@ -136,14 +136,14 @@ fn watch_children_reconcile_without_inheriting_descendant_usage() {
             ..usage("model", 3.0)
         }]
     );
-    assert_eq!(children[&leaf].title, "(untitled)");
-    assert_eq!(children[&leaf].updated, None);
-    assert_eq!(children[&leaf].total_cost(), 0.0);
-    assert_eq!(children[&leaf].models()[0].known_cost(), None);
+    assert_eq!(subagents[&leaf].title, "(untitled)");
+    assert_eq!(subagents[&leaf].updated, None);
+    assert_eq!(subagents[&leaf].total_cost(), 0.0);
+    assert_eq!(subagents[&leaf].models()[0].known_cost(), None);
 }
 
 #[test]
-fn watch_children_follow_selected_agent_qualified_roots() {
+fn watch_subagents_follow_selected_agent_qualified_roots() {
     let mut metadata = Metadata::default();
     for agent in [Claude, Codex] {
         link(&mut metadata, &key(agent, "child"), "root");
@@ -152,21 +152,21 @@ fn watch_children_follow_selected_agent_qualified_roots() {
     free.models.push(usage("free", 0.0));
     let sessions = [free, priced(Codex, "child", 2.0)];
     let report = watch_report(&sessions, &metadata, None, Some(1)).unwrap();
-    assert_eq!(report.children.len(), 1);
+    assert_eq!(report.subagents.len(), 1);
     let root = &report.rows[0];
     assert_eq!(root.key, key(Claude, "root"));
-    assert_eq!(root.child_cost(), 0.0);
-    let children = &report.children[&root.key];
-    assert_eq!(children.len(), root.kids);
-    assert_eq!(children[&key(Claude, "child")].total_cost(), 0.0);
+    assert_eq!(root.subagent_cost(), 0.0);
+    let subagents = &report.subagents[&root.key];
+    assert_eq!(subagents.len(), root.subagents);
+    assert_eq!(subagents[&key(Claude, "child")].total_cost(), 0.0);
     assert_eq!(
-        children[&key(Claude, "child")].models()[0].known_cost(),
+        subagents[&key(Claude, "child")].models()[0].known_cost(),
         Some(0.0)
     );
 }
 
 #[test]
-fn colliding_root_and_child_ids_roll_up_independently_in_any_input_order() {
+fn colliding_root_and_subagent_ids_roll_up_independently_in_any_input_order() {
     let mut metadata = Metadata::default();
     let mut sessions = Vec::new();
     let agents = [
@@ -192,10 +192,10 @@ fn colliding_root_and_child_ids_roll_up_independently_in_any_input_order() {
         assert_eq!(row.key, key(agent, "root"));
         assert_eq!(row.title, title);
         assert_eq!(
-            (row.main_cost(), row.child_cost(), row.total_cost()),
+            (row.main_cost(), row.subagent_cost(), row.total_cost()),
             (cost, cost, cost * 2.0)
         );
-        assert_eq!(row.kids, 1);
+        assert_eq!(row.subagents, 1);
         assert_eq!(row.input_tokens, 20);
         assert_eq!(row.cache_tokens, 40);
         assert_eq!(row.output_tokens, 6);
@@ -217,7 +217,7 @@ fn root_session_split_over_several_records_adds_them_up() {
     let first = priced(Codex, "split", 2.0);
     let continuation = priced(Codex, "split", 3.0);
     let rows = build_rows(&[first, continuation], &Metadata::default()).unwrap();
-    assert_eq!((rows[0].main_cost(), rows[0].child_cost()), (5.0, 0.0));
+    assert_eq!((rows[0].main_cost(), rows[0].subagent_cost()), (5.0, 0.0));
     assert_eq!(
         (
             rows[0].input_tokens,
@@ -229,13 +229,13 @@ fn root_session_split_over_several_records_adds_them_up() {
 }
 
 #[test]
-fn child_session_split_over_several_records_is_one_kid() {
+fn subagent_session_split_over_several_records_is_one_subagent() {
     let mut metadata = Metadata::default();
     link(&mut metadata, &key(Codex, "child"), "root");
     let first = priced(Codex, "child", 2.0);
     let continuation = priced(Codex, "child", 3.0);
     let rows = build_rows(&[first, continuation], &metadata).unwrap();
-    assert_eq!((rows[0].child_cost(), rows[0].kids), (5.0, 1));
+    assert_eq!((rows[0].subagent_cost(), rows[0].subagents), (5.0, 1));
     assert_eq!(rows[0].input_tokens, 20);
 }
 
@@ -261,7 +261,11 @@ fn deep_descendants_fold_into_an_unpriced_missing_root_once() {
     assert_eq!(rows.len(), 1);
     assert_eq!(rows[0].key, key(Claude, &DEPTH.to_string()));
     assert_eq!(
-        (rows[0].main_cost(), rows[0].child_cost(), rows[0].kids),
+        (
+            rows[0].main_cost(),
+            rows[0].subagent_cost(),
+            rows[0].subagents
+        ),
         (0.0, DEPTH as f64, DEPTH)
     );
     assert_eq!(rows[0].input_tokens, DEPTH as u64 * 10);
@@ -273,7 +277,11 @@ fn self_link_counts_as_a_priced_root() {
     link(&mut metadata, &key(Codex, "self"), "self");
     let rows = build_rows(&[priced(Codex, "self", 2.0)], &metadata).unwrap();
     assert_eq!(
-        (rows[0].main_cost(), rows[0].child_cost(), rows[0].kids),
+        (
+            rows[0].main_cost(),
+            rows[0].subagent_cost(),
+            rows[0].subagents
+        ),
         (2.0, 0.0, 0)
     );
 }
@@ -292,13 +300,17 @@ fn cycles_and_descendants_count_each_price_once_under_smallest_cycle_id() {
     assert_eq!(rows.len(), 1);
     assert_eq!(rows[0].key, key(Codex, "b"));
     assert_eq!(
-        (rows[0].main_cost(), rows[0].child_cost(), rows[0].kids),
+        (
+            rows[0].main_cost(),
+            rows[0].subagent_cost(),
+            rows[0].subagents
+        ),
         (1.0, 3.0, 3)
     );
 }
 
 #[test]
-fn root_titles_preserve_empty_and_never_inherit_child_titles() {
+fn root_titles_preserve_empty_and_never_inherit_subagent_titles() {
     for title in [Some("Root title"), Some(""), None] {
         let mut metadata = Metadata::default();
         metadata.record(
@@ -312,7 +324,7 @@ fn root_titles_preserve_empty_and_never_inherit_child_titles() {
             key(Claude, "child"),
             SessionMetadata {
                 parent_id: Some("root".into()),
-                title: Some("Child title".into()),
+                title: Some("Subagent title".into()),
                 ..SessionMetadata::default()
             },
         );
@@ -346,7 +358,7 @@ fn nonfinite_typed_costs_are_errors() {
 }
 
 #[test]
-fn cost_overflow_is_an_error_for_children_and_combined_total() {
+fn cost_overflow_is_an_error_for_subagents_and_combined_total() {
     for root_cost in [0.0, f64::MAX] {
         let mut metadata = Metadata::default();
         for id in ["a", "b"] {
@@ -396,7 +408,7 @@ fn normalized_compatibility_prices_form_three_trees_totaling_seventeen() {
 }
 
 #[test]
-fn tree_timestamps_merge_pricing_and_metadata_across_root_and_children() {
+fn tree_timestamps_merge_pricing_and_metadata_across_root_and_subagents() {
     let mut metadata = Metadata::default();
     metadata.record(
         key(Claude, "root"),
@@ -705,8 +717,8 @@ fn compatibility_fixture_matches_expected_row_metrics() {
         assert_eq!(row.title, exp["title"].as_str().unwrap());
         assert_eq!(row.total_cost(), exp["total_cost"].as_f64().unwrap());
         assert_eq!(row.main_cost(), exp["main_cost"].as_f64().unwrap());
-        assert_eq!(row.child_cost(), exp["child_cost"].as_f64().unwrap());
-        assert_eq!(row.kids, exp["kids"].as_u64().unwrap() as usize);
+        assert_eq!(row.subagent_cost(), exp["subagent_cost"].as_f64().unwrap());
+        assert_eq!(row.subagents, exp["subagents"].as_u64().unwrap() as usize);
         assert_eq!(row.input_tokens, exp["input_tokens"].as_u64().unwrap());
         assert_eq!(row.cache_tokens, exp["cache_tokens"].as_u64().unwrap());
         assert_eq!(row.output_tokens, exp["output_tokens"].as_u64().unwrap());

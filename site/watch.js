@@ -1,10 +1,10 @@
 // Interactive watch as a working miniature: native radio buttons stand in for its keys.
-import { childCost, SESSIONS, totalCost, usd } from "./sample.js";
+import { subagentCost, SESSIONS, totalCost, usd } from "./sample.js";
 
 const VIEWS = ["Explorer", "Dashboard", "Table"];
 const REPORT_TOTAL = SESSIONS.reduce((sum, session) => sum + totalCost(session), 0);
 const COSTLIEST = Math.max(...SESSIONS.map(totalCost));
-const PARENT = SESSIONS.findIndex(({ children }) => children.length);
+const PARENT = SESSIONS.findIndex(({ subagents }) => subagents.length);
 const [parent] = SESSIONS.slice(PARENT);
 
 const AGENTS = [...new Set(SESSIONS.map(({ agent }) => agent))].sort().map((agent) => {
@@ -18,10 +18,10 @@ const head = (name, count) =>
 const line = ({ agent, title, updated, live, duration }, count, cost, share) =>
   `<b class="agent">${agent}</b><span class="title">${title}</span><span class="dim">${live ? "<i>●</i> " : ""}${updated}</span>
 <span class="dim wide">${duration}</span><span class="dim wide">${count}</span><span class="cost" style="--share:${Math.round(share * 100)}%">${usd(cost)}</span>`;
-const kids = ({ children }) => (children.length ? `<i>+${children.length}</i>` : "·");
+const subagentCount = ({ subagents }) => (subagents.length ? `<i>+${subagents.length}</i>` : "·");
 const sessionLine = (session, i, view) => {
   const cost = totalCost(session);
-  return `<label class="line row-${i}" for="session-${i}" style="${ink(session.agent)}">${line(session, kids(session), cost, cost / COSTLIEST)}</label>`;
+  return `<label class="line row-${i}" for="session-${i}" style="${ink(session.agent)}">${line(session, subagentCount(session), cost, cost / COSTLIEST)}</label>`;
 };
 
 const facts = (entries) => `<dl>${entries.map(([name, value]) => `<div><dt>${name}</dt><dd>${value}</dd></div>`).join("")}</dl>`;
@@ -31,43 +31,45 @@ const models = ({ models: used, model }) => used
   ? `<b>Model breakdown</b>${used.map(([name, cost, share]) => `<p class="model"><span>${name}</span><s style="--share:${share}%"></s><span>${usd(cost)}</span><span class="dim">${share}%</span></p>`).join("")}`
   : facts([["Model", model]]);
 
-const toChildren = (text) => `<label for="session-children"><i>${text}</i></label>`;
+const toSubagents = (text) => `<label for="session-subagents"><i>${text}</i></label>`;
 const inspector = (session, i) => `<div class="inspector" data-focus="${i}" style="${ink(session.agent)}">
 <b>${session.title}</b><p class="who"><span class="agent">${session.agent}</span><span class="dim">#${session.id}</span></p>
-${facts([["Main", usd(session.main)], ["Child", usd(childCost(session))], session.children.length
-  ? [toChildren("Subagents"), toChildren(`${session.children.length} →`)] : ["Children", 0]])}
+${facts([["Main", usd(session.main)], [
+  session.subagents.length ? toSubagents(`Subagents ${session.subagents.length} →`) : "Subagents 0",
+  usd(subagentCost(session)),
+]])}
 ${usage(session)}
 ${models(session)}</div>`;
 
-const [first] = parent.children;
-const childInspector = `<div class="inspector" data-focus="children" style="${ink(parent.agent)}">
+const [first] = parent.subagents;
+const subagentInspector = `<div class="inspector" data-focus="subagents" style="${ink(parent.agent)}">
 <b>${first.title}</b><p class="who"><span class="agent">${parent.agent}</span><span class="dim">#${first.id}</span></p>
-${facts([["Total", usd(first.cost)], ["Duration", first.duration], ["Share of CHILD", first.share]])}
+${facts([["Total", usd(first.cost)], ["Duration", first.duration], ["Share of subagent cost", first.share]])}
 ${usage(first)}
 ${facts([["Model", first.model]])}</div>`;
-const childLines = `<div class="list" data-focus="children" style="${ink(parent.agent)}">
-<p><label for="session-${PARENT}"><i>← Parent</i></label> <span class="dim">2 children of</span> ${parent.title}</p>
+const subagentLines = `<div class="list" data-focus="subagents" style="${ink(parent.agent)}">
+<p><label for="session-${PARENT}"><i>← Parent</i></label> <span class="dim">2 subagents of</span> ${parent.title}</p>
 ${head("Subagent", "Share")}
-${parent.children.map((child, i) => `<div class="line${i ? "" : " picked"}">${line({ ...child, agent: parent.agent }, child.share, child.cost, child.cost / first.cost)}</div>`).join("\n")}</div>`;
+${parent.subagents.map((subagent, i) => `<div class="line${i ? "" : " picked"}">${line({ ...subagent, agent: parent.agent }, subagent.share, subagent.cost, subagent.cost / first.cost)}</div>`).join("\n")}</div>`;
 
 const explorer = `<div class="view explorer">
-<div class="list" data-focus="sessions">${head("Session", "Kids")}
+<div class="list" data-focus="sessions">${head("Session", "Subagents")}
 ${SESSIONS.map(sessionLine).join("\n")}</div>
-${childLines}
+${subagentLines}
 ${SESSIONS.map(inspector).join("\n")}
-${childInspector}</div>`;
+${subagentInspector}</div>`;
 
 const dashboard = `<div class="view dashboard"><div class="list">
 <p><b>Spend by agent</b> <span class="dim">all time · limit 15</span></p>
 ${AGENTS.map(({ agent, cost, share }) => `<p class="spent" style="${ink(agent)}"><b class="agent">${agent}</b><span>${usd(cost)}</span><span class="dim">${share.toFixed(1)}%</span><s style="--share:${share}%"></s></p>`).join("\n")}
-${head("Session", "Kids")}
+${head("Session", "Subagents")}
 ${SESSIONS.map(sessionLine).join("\n")}</div></div>`;
 
 const COLUMNS = [
   ["Agent", ({ agent }) => `<b class="agent">${agent}</b>`], ["ID", ({ id }) => id, "wide"],
   ["Updated ↓", ({ updated }) => updated, "wide"], ["Dur", ({ duration }) => duration, "wide"],
-  ["Total", (session) => `<b class="agent">${usd(totalCost(session))}</b>`], ["Main", ({ main }) => usd(main)], ["Child", (session) => usd(childCost(session))],
-  ["Kids", kids], ["In", ({ input }) => input, "wide"], ["Cache", ({ cache }) => cache, "wide"],
+  ["Total", (session) => `<b class="agent">${usd(totalCost(session))}</b>`], ["Main", ({ main }) => usd(main)], ["Subagent cost", (session) => usd(subagentCost(session))],
+  ["Subagents", subagentCount], ["In", ({ input }) => input, "wide"], ["Cache", ({ cache }) => cache, "wide"],
 ];
 const cell = (tag, content, name) => `<${tag}${name ? ` class="${name}"` : ""}>${content}</${tag}>`;
 const table = `<div class="view table"><table>
@@ -75,7 +77,7 @@ const table = `<div class="view table"><table>
 <tbody>${SESSIONS.map((session, i) => `<tr class="row-${i}" style="${ink(session.agent)}">${COLUMNS.map(([, value, width]) => cell("td", value(session), width)).join("")}</tr>`).join("\n")}</tbody>
 </table></div>`;
 
-const FOCUS = [...SESSIONS.map(({ title }, i) => [String(i), title]), ["children", `Subagents of ${parent.title}`]];
+const FOCUS = [...SESSIONS.map(({ title }, i) => [String(i), title]), ["subagents", `Subagents of ${parent.title}`]];
 
 const sessionInput = ([id, title]) =>
   `<input type="radio" name="session" id="session-${id}" aria-label="${title}"${id === "0" ? " checked" : ""}>`;
@@ -89,7 +91,7 @@ const shownView = (view) =>
 const hiddenFocus = ([id]) => `.tui:not(:has(#session-${id}:checked)) [data-focus="${id}"]`;
 const pickedRow = (_, i) => {
   // A parent stays picked in the other views while Explorer lists its subagents.
-  const picked = i === PARENT ? `:is(#session-${i}, #session-children)` : `#session-${i}`;
+  const picked = i === PARENT ? `:is(#session-${i}, #session-subagents)` : `#session-${i}`;
   return `.tui:has(${picked}:checked) .row-${i} { background: var(--pick); }
 .tui:has(${picked}:checked) .line.row-${i}::before { ${MARKER} }`;
 };
@@ -143,7 +145,7 @@ legend { position: absolute; clip-path: inset(50%); }
 .list { padding: .35rem 0; min-width: 0; }
 .list > p { padding: 0 1rem; }
 .line {
-  display: grid; grid-template-columns: 8.4em minmax(0, 1fr) 6.6em 4.4em 4.6em 6.4em; gap: 0 1em; padding: 0 1rem 0 1.9rem; position: relative;
+  display: grid; grid-template-columns: 8.4em minmax(0, 1fr) 6.6em 4.4em 7.6em 6.4em; gap: 0 1em; padding: 0 1rem 0 1.9rem; position: relative;
 }
 .line > :nth-child(n+3) { text-align: right; }
 .head { color: var(--dim); background: var(--panel); text-transform: uppercase; font-weight: 600; }
@@ -177,11 +179,11 @@ legend { position: absolute; clip-path: inset(50%); }
 label.line:hover { background: var(--pick); }
 ${VIEWS.map(shownView).join("\n")}
 ${FOCUS.map(hiddenFocus).join(",\n")},
-.tui:has(#session-children:checked) [data-focus="sessions"] { display: none; }
+.tui:has(#session-subagents:checked) [data-focus="sessions"] { display: none; }
 ${SESSIONS.map(pickedRow).join("\n")}
 .tui:has([name="session"]:focus-visible) { outline: 2px solid var(--link); outline-offset: 2px; }
 @media (max-width: 57rem) { .inspector { gap: 0 1.6rem; } }
-@media (max-width: 39rem) {
+@media (max-width: 46rem) {
   .tui { font-size: .74rem; }
   .tui .wide { display: none; }
   .bar { padding: 0 .6rem; gap: 0 .8rem; }
@@ -198,6 +200,7 @@ ${SESSIONS.map(pickedRow).join("\n")}
   .spent { grid-template-columns: 4em 4.4em 3.4em 1fr; }
   .list > p { padding: 0 .6rem; }
   .table :is(th, td) { padding: .25rem .25rem; }
+  .table th { font-size: .62rem; overflow-wrap: anywhere; }
   .table :is(th, td):first-child { padding-left: .6rem; }
 }
 `;

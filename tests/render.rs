@@ -298,8 +298,8 @@ fn render_jsonl_handles_empty_and_non_empty_rows() {
 
 #[test]
 fn render_csv_handles_empty_headers_pct_and_quoting() {
-    let base = "agent,id,started,updated,duration_seconds,total_cost,main_cost,child_cost";
-    let tail = "kids,input_tokens,cache_tokens,output_tokens,cache_pct,title";
+    let base = "agent,id,started,updated,duration_seconds,total_cost,main_cost,subagent_cost";
+    let tail = "subagents,input_tokens,cache_tokens,output_tokens,cache_pct,title";
     assert_eq!(
         render_csv(&[], false, None, true),
         format!("{base},{tail}\n")
@@ -367,7 +367,7 @@ fn render_pretty_handles_empty_pct_and_r14_sanitization() {
     assert_eq!(p_lines.len(), 3);
     assert_eq!(
         p_lines[2],
-        "claude      | abcdef12 | 11-30 10:00 | 11-30 11:05 |  1h05m | $12.500 | $12.500 |  $0.000 | 100.0% |    0 |    1.5k |      500 |   1.20M |    25% | Café RedLink Next  Tab🚀"
+        "claude      | abcdef12 | 11-30 10:00 | 11-30 11:05 |  1h05m | $12.500 | $12.500 |        $0.000 | 100.0% |         0 |    1.5k |      500 |   1.20M |    25% | Café RedLink Next  Tab🚀"
     );
 
     let jsonl = render_jsonl(std::slice::from_ref(&row), false, Some(utc)).unwrap();
@@ -554,6 +554,40 @@ fn watch_model_breakdown_fits_narrow_unicode_and_zero_costs() {
 }
 
 #[test]
+fn watch_details_keep_the_subagent_cost_whole_on_narrow_terminals() {
+    use unicode_width::UnicodeWidthStr;
+    let sessions = parse_sessions(
+        r#"[{"period":"root","totalCost":4},{"period":"first","totalCost":4},
+        {"period":"second","totalCost":4}]"#,
+    )
+    .unwrap();
+    let mut metadata = Metadata::default();
+    for id in ["first", "second"] {
+        metadata.record(
+            SessionKey {
+                agent: Agent::Claude,
+                id: id.into(),
+            },
+            SessionMetadata {
+                parent_id: Some("root".into()),
+                ..SessionMetadata::default()
+            },
+        );
+    }
+    let rows = build_rows(&normalize_unified_sessions(&sessions).unwrap(), &metadata).unwrap();
+    let offset = FixedOffset::east_opt(0).unwrap();
+    for width in [18, 19, 20] {
+        let lines = watch_details(&rows[0], offset, width);
+        assert!(
+            lines.iter().any(|line| line.starts_with("Sub")
+                && line.ends_with("$8.000")
+                && line.width() == width),
+            "{width}: {lines:?}"
+        );
+    }
+}
+
+#[test]
 fn pretty_by_model_inlines_single_entries_and_marks_missing_usage() {
     let mut single = row_with_model(1.5, false);
     single.title = "Sample\nchat".into();
@@ -596,9 +630,10 @@ fn pretty_by_model_aligns_cost_ordered_details_with_and_without_share() {
         assert_eq!(header.contains("SHARE"), show_pct);
         let model = header.find("MODEL").unwrap();
         let total_end = header.find("TOTAL").unwrap() + "TOTAL".len();
-        let kids_end = header.find("KIDS").unwrap() + "KIDS".len();
+        assert!(header.contains("SUBAGENT COST"));
+        let subagents_end = header.find("SUBAGENTS").unwrap() + "SUBAGENTS".len();
         assert_eq!(lines[2][model..].split("  ").next(), Some("2 models"));
-        assert_eq!(lines[2][total_end..kids_end].contains('%'), show_pct);
+        assert_eq!(lines[2][total_end..subagents_end].contains('%'), show_pct);
         for (line, name, cost) in [
             (lines[3], "long-model-name", "$4.000"),
             (lines[4], "short", "$2.000"),
@@ -607,7 +642,7 @@ fn pretty_by_model_aligns_cost_ordered_details_with_and_without_share() {
             assert!(line[..model].trim().is_empty());
             assert!(line[model..].starts_with(&format!("  {name}")));
             assert!(line[..total_end].ends_with(cost));
-            assert!(line[total_end..kids_end].trim().is_empty());
+            assert!(line[total_end..subagents_end].trim().is_empty());
         }
         for (column, value) in [
             (" IN", "12"),
@@ -686,8 +721,8 @@ fn csv_by_model_writes_model_figures_on_each_line() {
     let out = render_csv_by_model(&[row_with_model(1.5, false)], true, None, true);
     assert_eq!(
         out,
-        "agent,id,model,started,updated,duration_seconds,total_cost,main_cost,child_cost,\
-         share_pct,kids,input_tokens,cache_tokens,output_tokens,cache_pct,title\n\
+        "agent,id,model,started,updated,duration_seconds,total_cost,main_cost,subagent_cost,\
+         share_pct,subagents,input_tokens,cache_tokens,output_tokens,cache_pct,title\n\
          claude,abcdef123456,model-a\u{1b}[31m,,,,1.5,,,,0,1000,3000,5,75.0,(untitled)\n"
     );
 }
@@ -702,7 +737,7 @@ fn csv_by_model_keeps_a_session_without_model_usage() {
 #[test]
 fn explorer_columns_reserve_the_same_cells_for_short_and_full_lists() {
     const WIDTH: usize = 77;
-    const SEPARATORS: [usize; 4] = [40, 51, 60, 67];
+    const SEPARATORS: [usize; 4] = [36, 47, 56, 67];
     let now = parse_timestamp("2025-01-01T12:00:00Z").unwrap();
     let row = build_row(Agent::Codex, "session", 1.0, 0, None, None);
     let list = report_list(&[row], now, WatchOrder::Updated, WIDTH, None);

@@ -1,6 +1,6 @@
 // How a report is made, and the receipt that one session tree adds up to.
 import { sprite } from "./pixels.js";
-import { childCost, RECEIPTS, totalCost, usd } from "./sample.js";
+import { subagentCost, RECEIPTS, totalCost, usd } from "./sample.js";
 
 const LOG_FILES = sprite(
   [
@@ -60,11 +60,11 @@ ${REPORTS.map(report).join("\n")}
 </section>`;
 
 const receipt = (session) => {
-  const { agent, title, id, main, children, duration } = session;
+  const { agent, title, id, main, subagents } = session;
   return `<div class="receipt" data-session="${agent}">
 <div class="paper"><p class="shop">agburn</p><p>${agent} #${id}</p><p class="job">${title}</p>
 <dl><dt>Main</dt><dd>${usd(main)}</dd>
-${children.map(({ title: child, cost }) => `<dt>${child}</dt><dd>${usd(cost)}</dd>`).join("\n") || "<dt>No subagents</dt><dd>–</dd>"}</dl>
+${subagents.map(({ title: subagent, cost }) => `<dt>${subagent}</dt><dd>${usd(cost)}</dd>`).join("\n") || "<dt>No subagents</dt><dd>–</dd>"}</dl>
 <dl class="total"><dt>Total</dt><dd>${usd(totalCost(session))}</dd></dl>
 <i class="barcode"></i></div></div>`;
 };
@@ -73,7 +73,7 @@ const choice = ({ agent, label }, i) =>
   `<input type="radio" name="receipt" id="receipt-${agent}"${i ? "" : " checked"}><label for="receipt-${agent}">${label}</label>`;
 const reading = (session) => `<div class="reading" data-session="${session.agent}">
 <dl><dt>Cost and tokens</dt><dd>ccusage</dd><dt>Titles and times</dt><dd><code>${session.files}</code></dd>
-<dt>Main</dt><dd>${usd(session.main)}</dd><dt>Subagents</dt><dd>${usd(childCost(session))}</dd></dl>
+<dt>Main</dt><dd>${usd(session.main)}</dd><dt>Subagent cost</dt><dd>${usd(subagentCost(session))}</dd></dl>
 <pre class="call"><code><span>agburn</span> -a ${session.agent}</code></pre></div>`;
 
 export const wholeBill = `<section id="agents">

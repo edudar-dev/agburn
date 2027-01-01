@@ -45,6 +45,7 @@ Options:
   -f, --format, --output FMT  Output format: pretty, csv, json, jsonl (default: pretty)
   -w, --watch                 Refresh continuously
                               Pretty terminal: 1 Explorer (default), 2 Dashboard, 3 Table
+                              Right opens subagents in Explorer, Left returns to parent
                               m models in Table
                               Enter details, Esc back, s sort by updated or cost
                               Up/Down select, Page Up/Down page, r refresh, q or Ctrl+C quit

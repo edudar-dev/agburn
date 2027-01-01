@@ -3,24 +3,24 @@
 
 const WIDTH = 1200;
 const FUSE_X = 46;
-// Each branch is [y, agent, start, main cost, child costs], in drawing units.
+// Each branch is [y, agent, start, main cost, subagent costs], in drawing units.
 const TREES = [
   { height: 330, branches: [[60, "codex", 96, 250, [110, 44]], [210, "claude", 150, 180, []], [280, "antigravity", 96, 84, [36]]] },
   { height: 250, branches: [[50, "claude", 130, 210, [70, 52, 30]], [200, "codex", 96, 120, []]] },
   { height: 300, branches: [[50, "antigravity", 110, 130, [60]], [140, "codex", 96, 300, [90, 60, 24]], [270, "claude", 170, 70, []]] },
 ];
 const LAST = { height: 170, branches: [[36, "codex", 96, 220, [80]], [130, "claude", 140, 150, []]] };
-const CHILD_PITCH = 22;
+const SUBAGENT_PITCH = 22;
 const BAR_HEIGHT = 11;
 
-function branch([y, agent, start, cost, children]) {
+function branch([y, agent, start, cost, subagents]) {
   const bar = (x, top, width, name) => `<rect class="${name}" x="${x}" y="${top - BAR_HEIGHT / 2}" width="${width}" height="${BAR_HEIGHT}"/>`;
-  const childX = start + 34;
-  const kids = children.map((child, i) => {
-    const top = y + CHILD_PITCH * (i + 1);
-    return `<path class="twig" d="M${start + 14} ${y + BAR_HEIGHT / 2}V${top}H${childX}"/>${bar(childX, top, child * 2.4, "child")}`;
+  const subagentX = start + 34;
+  const subagentBars = subagents.map((subagent, i) => {
+    const top = y + SUBAGENT_PITCH * (i + 1);
+    return `<path class="twig" d="M${start + 14} ${y + BAR_HEIGHT / 2}V${top}H${subagentX}"/>${bar(subagentX, top, subagent * 2.4, "subagent")}`;
   });
-  return `<g style="color:var(--${agent})"><path class="twig" d="M${FUSE_X} ${y}H${start}"/>${bar(start, y, cost * 2.1, "main")}${kids.join("")}
+  return `<g style="color:var(--${agent})"><path class="twig" d="M${FUSE_X} ${y}H${start}"/>${bar(start, y, cost * 2.1, "main")}${subagentBars.join("")}
 <rect class="knot" x="${FUSE_X - 5}" y="${y - 5}" width="10" height="10"/></g>`;
 }
 const tree = ({ height, branches }) => `<svg viewBox="0 0 ${WIDTH} ${height}"><path class="fuse" d="M${FUSE_X} 0V${height}"/>${branches.map(branch).join("")}</svg>`;
@@ -55,7 +55,7 @@ export const gutterStyles = `
   .fuse { stroke: var(--fuse); stroke-width: 2; stroke-dasharray: 5 3; vector-effect: non-scaling-stroke; }
   .twig { fill: none; stroke: currentColor; opacity: .4; vector-effect: non-scaling-stroke; }
   .main { fill: currentColor; opacity: .3; }
-  .child { fill: currentColor; opacity: .17; }
+  .subagent { fill: currentColor; opacity: .17; }
   .knot { fill: var(--page); stroke: currentColor; stroke-width: 2.4; }
   .gutter b { display: none; }
 }
