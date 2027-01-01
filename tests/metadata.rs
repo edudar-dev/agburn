@@ -8,9 +8,9 @@ fn key(agent: Agent, id: &str) -> SessionKey {
     }
 }
 
-fn link(metadata: &mut Metadata, agent: Agent, child: &str, parent: &str) {
+fn link(metadata: &mut Metadata, agent: Agent, subagent: &str, parent: &str) {
     metadata.record(
-        key(agent, child),
+        key(agent, subagent),
         SessionMetadata {
             parent_id: Some(parent.into()),
             ..SessionMetadata::default()
@@ -161,12 +161,12 @@ fn cycles_and_descendants_choose_the_smallest_cycle_id_in_any_order() {
         if reverse {
             ordered.reverse();
         }
-        for (child, parent) in ordered {
-            link(&mut metadata, Agent::Codex, child, parent);
+        for (subagent, parent) in ordered {
+            link(&mut metadata, Agent::Codex, subagent, parent);
         }
-        for (child, _) in links {
+        for (subagent, _) in links {
             assert_eq!(
-                metadata.root_of(&key(Agent::Codex, child)),
+                metadata.root_of(&key(Agent::Codex, subagent)),
                 key(Agent::Codex, "b")
             );
         }

@@ -257,7 +257,7 @@ fn antigravity_json_subagent_folds_into_parent() {
     fs::create_dir_all(ag_root.join("conversations")).unwrap();
 
     let parent_id = "aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa";
-    let child_id = "bbbbbbbb-bbbb-bbbb-bbbb-bbbbbbbbbbbb";
+    let subagent_id = "bbbbbbbb-bbbb-bbbb-bbbb-bbbbbbbbbbbb";
 
     fs::write(
         ag_root.join(format!("annotations/{parent_id}.pbtxt")),
@@ -270,8 +270,8 @@ fn antigravity_json_subagent_folds_into_parent() {
     blob.extend_from_slice(parent_id.as_bytes());
     blob.extend_from_slice(b"\x32\x24");
     blob.extend_from_slice(parent_id.as_bytes());
-    let child_db = ag_root.join(format!("conversations/{child_id}.db"));
-    let con = rusqlite::Connection::open(&child_db).unwrap();
+    let subagent_db = ag_root.join(format!("conversations/{subagent_id}.db"));
+    let con = rusqlite::Connection::open(&subagent_db).unwrap();
     con.execute_batch("CREATE TABLE trajectory_metadata_blob (data BLOB);")
         .unwrap();
     con.execute(
@@ -287,7 +287,7 @@ fn antigravity_json_subagent_folds_into_parent() {
             r#"cat <<'JSON'
 {{"sessions":[
   {{"agent":"antigravity","sessionId":"{parent_id}","totalCost":3.0,"inputTokens":100,"cacheReadTokens":25,"outputTokens":10}},
-  {{"agent":"antigravity","sessionId":"{child_id}","totalCost":1.5,"inputTokens":40,"cacheReadTokens":10,"outputTokens":5}}
+  {{"agent":"antigravity","sessionId":"{subagent_id}","totalCost":1.5,"inputTokens":40,"cacheReadTokens":10,"outputTokens":5}}
 ]}}
 JSON"#
         ),
@@ -427,8 +427,8 @@ fn codex_json_nested_rollup_index_title_unified_tokens_and_share_pct() {
     )
     .unwrap();
     fs::write(
-        sessions_dir.join("rollout-child.jsonl"),
-        "{\"timestamp\":\"2026-11-30T09:15:00Z\",\"type\":\"session_meta\",\"payload\":{\"id\":\"cx-child\",\"timestamp\":\"2026-11-30T09:15:00Z\",\"source\":{\"subagent\":{\"thread_spawn\":{\"parent_thread_id\":\"cx-root\"}}}}}\n\
+        sessions_dir.join("rollout-subagent.jsonl"),
+        "{\"timestamp\":\"2026-11-30T09:15:00Z\",\"type\":\"session_meta\",\"payload\":{\"id\":\"cx-subagent\",\"timestamp\":\"2026-11-30T09:15:00Z\",\"source\":{\"subagent\":{\"thread_spawn\":{\"parent_thread_id\":\"cx-root\"}}}}}\n\
          {\"timestamp\":\"2026-11-30T10:30:00Z\",\"type\":\"event_msg\"}\n",
     )
     .unwrap();
@@ -444,7 +444,7 @@ fn codex_json_nested_rollup_index_title_unified_tokens_and_share_pct() {
         r#"cat <<'JSON'
 {"sessions":[
   {"agent":"codex","sessionId":"cx-root","totalCost":3.0,"inputTokens":100,"cacheReadTokens":40,"outputTokens":10},
-  {"agent":"codex","sessionId":"cx-child","totalCost":1.0,"inputTokens":20,"cacheReadTokens":80,"outputTokens":5},
+  {"agent":"codex","sessionId":"cx-subagent","totalCost":1.0,"inputTokens":20,"cacheReadTokens":80,"outputTokens":5},
   {"agent":"codex","sessionId":"cx-two","totalCost":4.0,"inputTokens":50,"cacheReadTokens":0,"outputTokens":10},
   {"agent":"claude","sessionId":"cl-ignored","totalCost":99.0,"inputTokens":1,"outputTokens":1}
 ]}
@@ -534,7 +534,7 @@ fn all_agents_json_isolates_identical_ids_and_reports_warnings() {
     )
     .unwrap();
     fs::write(
-        claude_proj.join("shared-id/subagents/shared-child.jsonl"),
+        claude_proj.join("shared-id/subagents/shared-subagent.jsonl"),
         "{\"type\":\"user\",\"message\":{\"content\":\"Sub\"},\"timestamp\":\"2026-11-30T10:30:00Z\"}\n",
     )
     .unwrap();
@@ -559,8 +559,8 @@ fn all_agents_json_isolates_identical_ids_and_reports_warnings() {
     )
     .unwrap();
     fs::write(
-        codex_sessions.join("rollout-child.jsonl"),
-        "{\"timestamp\":\"2026-11-30T09:10:00Z\",\"type\":\"session_meta\",\"payload\":{\"id\":\"shared-child\",\"timestamp\":\"2026-11-30T09:10:00Z\",\"source\":{\"subagent\":{\"thread_spawn\":{\"parent_thread_id\":\"shared-id\"}}}}}\n\
+        codex_sessions.join("rollout-subagent.jsonl"),
+        "{\"timestamp\":\"2026-11-30T09:10:00Z\",\"type\":\"session_meta\",\"payload\":{\"id\":\"shared-subagent\",\"timestamp\":\"2026-11-30T09:10:00Z\",\"source\":{\"subagent\":{\"thread_spawn\":{\"parent_thread_id\":\"shared-id\"}}}}}\n\
          {\"timestamp\":\"2026-11-30T09:40:00Z\",\"type\":\"event_msg\"}\n",
     )
     .unwrap();
@@ -576,9 +576,9 @@ fn all_agents_json_isolates_identical_ids_and_reports_warnings() {
         r#"cat <<'JSON'
 {"sessions":[
   {"agent":"claude","sessionId":"shared-id","totalCost":1.0,"inputTokens":10,"outputTokens":2},
-  {"agent":"claude","sessionId":"shared-child","totalCost":0.5,"inputTokens":5,"outputTokens":1},
+  {"agent":"claude","sessionId":"shared-subagent","totalCost":0.5,"inputTokens":5,"outputTokens":1},
   {"agent":"codex","sessionId":"shared-id","totalCost":2.0,"inputTokens":20,"outputTokens":4},
-  {"agent":"codex","sessionId":"shared-child","totalCost":0.25,"inputTokens":6,"outputTokens":2}
+  {"agent":"codex","sessionId":"shared-subagent","totalCost":0.25,"inputTokens":6,"outputTokens":2}
 ]}
 JSON"#,
     );
