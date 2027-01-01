@@ -554,6 +554,40 @@ fn watch_model_breakdown_fits_narrow_unicode_and_zero_costs() {
 }
 
 #[test]
+fn watch_details_keep_the_subagent_cost_whole_on_narrow_terminals() {
+    use unicode_width::UnicodeWidthStr;
+    let sessions = parse_sessions(
+        r#"[{"period":"root","totalCost":4},{"period":"first","totalCost":4},
+        {"period":"second","totalCost":4}]"#,
+    )
+    .unwrap();
+    let mut metadata = Metadata::default();
+    for id in ["first", "second"] {
+        metadata.record(
+            SessionKey {
+                agent: Agent::Claude,
+                id: id.into(),
+            },
+            SessionMetadata {
+                parent_id: Some("root".into()),
+                ..SessionMetadata::default()
+            },
+        );
+    }
+    let rows = build_rows(&normalize_unified_sessions(&sessions).unwrap(), &metadata).unwrap();
+    let offset = FixedOffset::east_opt(0).unwrap();
+    for width in [18, 19, 20] {
+        let lines = watch_details(&rows[0], offset, width);
+        assert!(
+            lines.iter().any(|line| line.starts_with("Sub")
+                && line.ends_with("$8.000")
+                && line.width() == width),
+            "{width}: {lines:?}"
+        );
+    }
+}
+
+#[test]
 fn pretty_by_model_inlines_single_entries_and_marks_missing_usage() {
     let mut single = row_with_model(1.5, false);
     single.title = "Sample\nchat".into();

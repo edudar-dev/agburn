@@ -694,7 +694,7 @@ fn detail_fields(inspector: &Inspector<'_>) -> Vec<(String, bool)> {
         .max(cells[MAIN].width())
         .max(cells[SUBAGENT_COST].width());
     let updated = format!("{}  ({})", cells[UPDATED_COLUMN], cells[DURATION_COLUMN]);
-    let cost_label = subagent_label(row);
+    let cost_label = shorten(subagent_label(row), width.saturating_sub(money + GAP));
     let label_width = (cost_label.width() + GAP).min(width.saturating_sub(money));
     let mut fields = vec![
         (cells[TITLE_COLUMN].clone(), false),
