@@ -240,7 +240,7 @@ fn collects_legacy_config_claude_root() {
 }
 
 #[test]
-fn time_window_preserves_stale_child_and_stale_root_trees_while_skipping_unrelated() {
+fn time_window_preserves_stale_subagent_and_stale_root_trees_while_skipping_unrelated() {
     let home = TempHome::new("claude_r01");
     let proj = home.path().join(".claude/projects/proj");
 
@@ -248,7 +248,7 @@ fn time_window_preserves_stale_child_and_stale_root_trees_while_skipping_unrelat
     let recent_mtime = SystemTime::now();
     let since = parse_timestamp("2026-01-01T00:00:00Z");
 
-    // Case 1: active root, stale child
+    // Case 1: active root, stale subagent
     let active_root = proj.join("active-root.jsonl");
     write_file(
         &active_root,
@@ -256,11 +256,14 @@ fn time_window_preserves_stale_child_and_stale_root_trees_while_skipping_unrelat
     );
     set_mtime(&active_root, recent_mtime);
 
-    let stale_child = proj.join("active-root/subagents/stale-child.jsonl");
-    write_file(&stale_child, b"{\"timestamp\":\"2026-11-28T08:00:00Z\"}\n");
-    set_mtime(&stale_child, old_mtime);
+    let stale_subagent = proj.join("active-root/subagents/stale-subagent.jsonl");
+    write_file(
+        &stale_subagent,
+        b"{\"timestamp\":\"2026-11-28T08:00:00Z\"}\n",
+    );
+    set_mtime(&stale_subagent, old_mtime);
 
-    // Case 2: stale root, active child
+    // Case 2: stale root, active subagent
     let stale_root = proj.join("stale-root.jsonl");
     write_file(
         &stale_root,
@@ -268,9 +271,12 @@ fn time_window_preserves_stale_child_and_stale_root_trees_while_skipping_unrelat
     );
     set_mtime(&stale_root, old_mtime);
 
-    let active_child = proj.join("stale-root/subagents/active-child.jsonl");
-    write_file(&active_child, b"{\"timestamp\":\"2026-11-30T12:00:00Z\"}\n");
-    set_mtime(&active_child, recent_mtime);
+    let active_subagent = proj.join("stale-root/subagents/active-subagent.jsonl");
+    write_file(
+        &active_subagent,
+        b"{\"timestamp\":\"2026-11-30T12:00:00Z\"}\n",
+    );
+    set_mtime(&active_subagent, recent_mtime);
 
     // Case 3: unrelated stale file
     let unrelated = proj.join("unrelated-stale.jsonl");
@@ -291,14 +297,14 @@ fn time_window_preserves_stale_child_and_stale_root_trees_while_skipping_unrelat
             .as_deref(),
         Some("Active Root")
     );
-    let sc = meta.get(&claude_key("stale-child")).unwrap();
+    let sc = meta.get(&claude_key("stale-subagent")).unwrap();
     assert_eq!(sc.parent_id.as_deref(), Some("active-root"));
     assert_eq!(sc.started, parse_timestamp("2026-11-28T08:00:00Z"));
 
     let sr = meta.get(&claude_key("stale-root")).unwrap();
     assert_eq!(sr.title.as_deref(), Some("Stale Root Title"));
     assert_eq!(sr.started, parse_timestamp("2026-11-28T09:00:00Z"));
-    let ac = meta.get(&claude_key("active-child")).unwrap();
+    let ac = meta.get(&claude_key("active-subagent")).unwrap();
     assert_eq!(ac.parent_id.as_deref(), Some("stale-root"));
     assert_eq!(ac.updated, parse_timestamp("2026-11-30T12:00:00Z"));
 

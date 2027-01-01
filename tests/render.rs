@@ -146,7 +146,7 @@ fn render_json_matches_compatibility_fixture_expected_rows() {
     )
     .unwrap();
     let mut metadata = Metadata::default();
-    for (agent, child, parent) in [
+    for (agent, subagent, parent) in [
         (
             Agent::Claude,
             "agent-abc123",
@@ -161,7 +161,7 @@ fn render_json_matches_compatibility_fixture_expected_rows() {
         metadata.record(
             SessionKey {
                 agent,
-                id: child.into(),
+                id: subagent.into(),
             },
             SessionMetadata {
                 parent_id: Some(parent.into()),

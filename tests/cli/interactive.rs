@@ -261,10 +261,10 @@ fi"#;
     );
     watch.key(b"\x1b[C");
     // The model name follows Cache hit and can arrive in a separate PTY read.
-    let child = watch.until("q Quit");
+    let subagent = watch.until("q Quit");
     assert!(
-        child.contains("new-model") && child.contains("SUBAGENT COST $3.000"),
-        "{child}"
+        subagent.contains("new-model") && subagent.contains("SUBAGENT COST $3.000"),
+        "{subagent}"
     );
     assert_eq!(
         fs::read_to_string(watch.home.0.join("calls")).unwrap(),
@@ -458,7 +458,7 @@ echo '[{"agent":"codex","period":"root","totalCost":4},
     watch.select(b"s", "$11.000");
     let root = watch.select(b"\x1b[B", "$10.000");
     assert!(root.contains("3–4 of 4 end") && root.contains("→ Subagents"));
-    let child = watch.select(b"\x1b[C", "$2.000");
+    let subagent = watch.select(b"\x1b[C", "$2.000");
     for field in [
         "Review changes",
         "3 subagents",
@@ -466,7 +466,7 @@ echo '[{"agent":"codex","period":"root","totalCost":4},
         "TOTAL $10.000",
         "33.3%",
     ] {
-        assert!(child.contains(field), "{child}");
+        assert!(subagent.contains(field), "{subagent}");
     }
     assert!(watch.select(b"\x1b[6~", "$3.000").contains("50.0%"));
     watch.select(b"\x1b[5~", "$2.000");
@@ -494,7 +494,7 @@ echo '[{"agent":"codex","period":"root","totalCost":4},
     assert!(worker.contains("alpha") && worker.contains("beta") && !worker.contains("gamma"));
     watch.resize(80, 5);
     let back = watch.select(b"\x1b[D", "$10.000");
-    assert!(child.contains("←/Esc Back"));
+    assert!(subagent.contains("←/Esc Back"));
     assert!(back.contains("3–4 of 4 end") && back.contains("TOTAL ↓"));
     watch.select(b"\x1b[C", "$2.000");
     watch.select(b"\x1b", "$10.000");
@@ -555,8 +555,8 @@ esac"#;
 #[test]
 fn detail_costs_align_across_mixed_precision() {
     let script = r#"mkdir -p "$HOME/.codex/sessions"
-echo '{"type":"session_meta","payload":{"id":"child","source":{"subagent":{"thread_spawn":{"parent_thread_id":"parent"}}}}}' > "$HOME/.codex/sessions/rollout-child.jsonl"
-echo '[{"agent":"codex","period":"parent","totalCost":0.555},{"agent":"codex","period":"child","totalCost":0.445}]'"#;
+echo '{"type":"session_meta","payload":{"id":"subagent","source":{"subagent":{"thread_spawn":{"parent_thread_id":"parent"}}}}}' > "$HOME/.codex/sessions/rollout-subagent.jsonl"
+echo '[{"agent":"codex","period":"parent","totalCost":0.555},{"agent":"codex","period":"subagent","totalCost":0.445}]'"#;
     let mut watch = Watch::start(script, &[]);
     for key in [b"".as_slice(), b"\r"] {
         watch.key(key);
@@ -755,8 +755,8 @@ fn explorer_opens_both_antigravity_subagents_and_counts_each_cost_once() {
 #[test]
 fn explorer_groups_the_preview_and_keeps_full_identity_in_details() {
     const REPORT: &str = r#"mkdir -p "$HOME/.codex/sessions"
-echo '{"type":"session_meta","payload":{"id":"child","source":{"subagent":{"thread_spawn":{"parent_thread_id":"c7a129be-parent"}}}}}' > "$HOME/.codex/sessions/rollout-child.jsonl"
-echo '[{"agent":"codex","period":"c7a129be-parent","firstActivity":"2025-01-02T13:10:00Z","lastActivity":"2025-01-02T16:43:00Z","totalCost":3,"inputTokens":100,"cacheReadTokens":900,"modelBreakdowns":[{"modelName":"alpha","cost":3,"inputTokens":100,"cacheReadTokens":900}]},{"agent":"codex","period":"child","totalCost":1,"modelBreakdowns":[{"modelName":"beta","cost":1}]}]'"#;
+echo '{"type":"session_meta","payload":{"id":"subagent","source":{"subagent":{"thread_spawn":{"parent_thread_id":"c7a129be-parent"}}}}}' > "$HOME/.codex/sessions/rollout-subagent.jsonl"
+echo '[{"agent":"codex","period":"c7a129be-parent","firstActivity":"2025-01-02T13:10:00Z","lastActivity":"2025-01-02T16:43:00Z","totalCost":3,"inputTokens":100,"cacheReadTokens":900,"modelBreakdowns":[{"modelName":"alpha","cost":3,"inputTokens":100,"cacheReadTokens":900}]},{"agent":"codex","period":"subagent","totalCost":1,"modelBreakdowns":[{"modelName":"beta","cost":1}]}]'"#;
     const WIDTH: u16 = 120;
     const HEIGHT: u16 = 26;
     for (colors, accent, track) in [

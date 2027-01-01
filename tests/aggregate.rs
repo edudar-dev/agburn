@@ -77,12 +77,12 @@ fn launcher_details_fit_without_changing_the_report() {
 #[test]
 fn watch_subagents_reconcile_without_inheriting_descendant_usage() {
     let mut metadata = Metadata::default();
-    let child = key(Claude, "child");
+    let subagent = key(Claude, "subagent");
     let leaf = key(Claude, "leaf");
     let started = parse_timestamp("2026-11-30T09:00:00Z");
     let updated = parse_timestamp("2026-11-30T10:00:00Z");
     metadata.record(
-        child.clone(),
+        subagent.clone(),
         SessionMetadata {
             title: Some("Worker".into()),
             started,
@@ -90,10 +90,10 @@ fn watch_subagents_reconcile_without_inheriting_descendant_usage() {
             ..SessionMetadata::default()
         },
     );
-    link(&mut metadata, &leaf, "child");
-    let mut first = priced(Claude, "child", 1.0);
+    link(&mut metadata, &leaf, "subagent");
+    let mut first = priced(Claude, "subagent", 1.0);
     first.models.push(usage("model", first.cost));
-    let mut resumed = priced(Claude, "child", 2.0);
+    let mut resumed = priced(Claude, "subagent", 2.0);
     resumed.updated = updated;
     resumed.models.push(usage("model", resumed.cost));
     let mut free = priced(Claude, "leaf", 0.0);
@@ -114,7 +114,7 @@ fn watch_subagents_reconcile_without_inheriting_descendant_usage() {
         subagents.values().map(|row| row.total_cost()).sum::<f64>(),
         root.subagent_cost()
     );
-    let worker = &subagents[&child];
+    let worker = &subagents[&subagent];
     assert_eq!(worker.title, "Worker");
     assert_eq!((worker.started, worker.updated), (started, updated));
     assert_eq!(worker.subagents, 0);
@@ -146,11 +146,11 @@ fn watch_subagents_reconcile_without_inheriting_descendant_usage() {
 fn watch_subagents_follow_selected_agent_qualified_roots() {
     let mut metadata = Metadata::default();
     for agent in [Claude, Codex] {
-        link(&mut metadata, &key(agent, "child"), "root");
+        link(&mut metadata, &key(agent, "subagent"), "root");
     }
-    let mut free = priced(Claude, "child", 0.0);
+    let mut free = priced(Claude, "subagent", 0.0);
     free.models.push(usage("free", 0.0));
-    let sessions = [free, priced(Codex, "child", 2.0)];
+    let sessions = [free, priced(Codex, "subagent", 2.0)];
     let report = watch_report(&sessions, &metadata, None, Some(1)).unwrap();
     assert_eq!(report.subagents.len(), 1);
     let root = &report.rows[0];
@@ -158,9 +158,9 @@ fn watch_subagents_follow_selected_agent_qualified_roots() {
     assert_eq!(root.subagent_cost(), 0.0);
     let subagents = &report.subagents[&root.key];
     assert_eq!(subagents.len(), root.subagents);
-    assert_eq!(subagents[&key(Claude, "child")].total_cost(), 0.0);
+    assert_eq!(subagents[&key(Claude, "subagent")].total_cost(), 0.0);
     assert_eq!(
-        subagents[&key(Claude, "child")].models()[0].known_cost(),
+        subagents[&key(Claude, "subagent")].models()[0].known_cost(),
         Some(0.0)
     );
 }
@@ -182,8 +182,8 @@ fn colliding_root_and_subagent_ids_roll_up_independently_in_any_input_order() {
                 ..SessionMetadata::default()
             },
         );
-        link(&mut metadata, &key(agent, "child"), "root");
-        sessions.extend([priced(agent, "root", cost), priced(agent, "child", cost)]);
+        link(&mut metadata, &key(agent, "subagent"), "root");
+        sessions.extend([priced(agent, "root", cost), priced(agent, "subagent", cost)]);
     }
     let original = sessions.clone();
     let rows = build_rows(&sessions, &metadata).unwrap();
@@ -209,7 +209,10 @@ fn colliding_root_and_subagent_ids_roll_up_independently_in_any_input_order() {
     assert_eq!(sessions, original);
     sessions.reverse();
     assert_eq!(build_rows(&sessions, &metadata).unwrap(), rows);
-    assert_eq!(metadata.root_of(&key(Codex, "child")), key(Codex, "root"));
+    assert_eq!(
+        metadata.root_of(&key(Codex, "subagent")),
+        key(Codex, "root")
+    );
 }
 
 #[test]
@@ -231,9 +234,9 @@ fn root_session_split_over_several_records_adds_them_up() {
 #[test]
 fn subagent_session_split_over_several_records_is_one_subagent() {
     let mut metadata = Metadata::default();
-    link(&mut metadata, &key(Codex, "child"), "root");
-    let first = priced(Codex, "child", 2.0);
-    let continuation = priced(Codex, "child", 3.0);
+    link(&mut metadata, &key(Codex, "subagent"), "root");
+    let first = priced(Codex, "subagent", 2.0);
+    let continuation = priced(Codex, "subagent", 3.0);
     let rows = build_rows(&[first, continuation], &metadata).unwrap();
     assert_eq!((rows[0].subagent_cost(), rows[0].subagents), (5.0, 1));
     assert_eq!(rows[0].input_tokens, 20);
@@ -321,14 +324,14 @@ fn root_titles_preserve_empty_and_never_inherit_subagent_titles() {
             },
         );
         metadata.record(
-            key(Claude, "child"),
+            key(Claude, "subagent"),
             SessionMetadata {
                 parent_id: Some("root".into()),
                 title: Some("Subagent title".into()),
                 ..SessionMetadata::default()
             },
         );
-        let rows = build_rows(&[priced(Claude, "child", 1.0)], &metadata).unwrap();
+        let rows = build_rows(&[priced(Claude, "subagent", 1.0)], &metadata).unwrap();
         assert_eq!(rows[0].title, title.unwrap_or("(untitled)"));
     }
 }
@@ -337,14 +340,14 @@ fn root_titles_preserve_empty_and_never_inherit_subagent_titles() {
 fn token_overflow_is_an_error_for_each_counter() {
     for field in ["input", "cache", "output"] {
         let mut metadata = Metadata::default();
-        link(&mut metadata, &key(Claude, "child"), "root");
+        link(&mut metadata, &key(Claude, "subagent"), "root");
         let mut root = priced(Claude, "root", 1.0);
         match field {
             "input" => root.input_tokens = u64::MAX,
             "cache" => root.cache_tokens = u64::MAX,
             _ => root.output_tokens = u64::MAX,
         }
-        let error = build_rows(&[root, priced(Claude, "child", 1.0)], &metadata).unwrap_err();
+        let error = build_rows(&[root, priced(Claude, "subagent", 1.0)], &metadata).unwrap_err();
         assert!(error.contains(field), "{error}");
     }
 }
@@ -384,7 +387,7 @@ fn normalized_compatibility_prices_form_three_trees_totaling_seventeen() {
     )
     .unwrap();
     let mut metadata = Metadata::default();
-    for (agent, child, root) in [
+    for (agent, subagent, root) in [
         (
             Claude,
             "agent-abc123",
@@ -396,7 +399,7 @@ fn normalized_compatibility_prices_form_three_trees_totaling_seventeen() {
             "22222222-2222-4222-8222-222222222222",
         ),
     ] {
-        link(&mut metadata, &key(agent, child), root);
+        link(&mut metadata, &key(agent, subagent), root);
     }
     let rows = build_rows(&sessions, &metadata).unwrap();
     assert_eq!(rows.len(), 3);
@@ -419,7 +422,7 @@ fn tree_timestamps_merge_pricing_and_metadata_across_root_and_subagents() {
         },
     );
     metadata.record(
-        key(Claude, "child-1"),
+        key(Claude, "subagent-1"),
         SessionMetadata {
             parent_id: Some("root".into()),
             started: parse_timestamp("2026-11-30T08:45:00Z"),
@@ -427,23 +430,23 @@ fn tree_timestamps_merge_pricing_and_metadata_across_root_and_subagents() {
         },
     );
     metadata.record(
-        key(Claude, "child-2"),
+        key(Claude, "subagent-2"),
         SessionMetadata {
             parent_id: Some("root".into()),
             updated: parse_timestamp("2026-11-30T11:00:00+02:00"),
             ..SessionMetadata::default()
         },
     );
-    link(&mut metadata, &key(Claude, "child-3"), "root");
+    link(&mut metadata, &key(Claude, "subagent-3"), "root");
 
-    let mut child_1 = priced(Claude, "child-1", 1.0);
-    child_1.started = parse_timestamp("2026-11-30T08:30:00Z");
+    let mut subagent_1 = priced(Claude, "subagent-1", 1.0);
+    subagent_1.started = parse_timestamp("2026-11-30T08:30:00Z");
 
-    let mut child_2 = priced(Claude, "child-2", 1.0);
-    child_2.started = parse_timestamp("2026-11-30T10:00:00+02:00");
+    let mut subagent_2 = priced(Claude, "subagent-2", 1.0);
+    subagent_2.started = parse_timestamp("2026-11-30T10:00:00+02:00");
 
-    let mut child_3 = priced(Claude, "child-3", 1.0);
-    child_3.updated = parse_timestamp("2026-11-30T12:00:00-05:00");
+    let mut subagent_3 = priced(Claude, "subagent-3", 1.0);
+    subagent_3.updated = parse_timestamp("2026-11-30T12:00:00-05:00");
 
     let mut start_only = priced(Codex, "start-only", 1.0);
     start_only.started = parse_timestamp("2026-11-29T10:00:00Z");
@@ -451,9 +454,9 @@ fn tree_timestamps_merge_pricing_and_metadata_across_root_and_subagents() {
     let rows = build_rows(
         &[
             priced(Claude, "root", 2.0),
-            child_1,
-            child_2,
-            child_3,
+            subagent_1,
+            subagent_2,
+            subagent_3,
             start_only,
             priced(Antigravity, "untimed", 1.0),
         ],
@@ -747,10 +750,10 @@ fn usage(model: &str, cost: f64) -> ModelUsage {
     }
 }
 
-fn tree_models(parent: Vec<ModelUsage>, child: Vec<ModelUsage>) -> Vec<ModelUsage> {
+fn tree_models(parent: Vec<ModelUsage>, subagent: Vec<ModelUsage>) -> Vec<ModelUsage> {
     let mut metadata = Metadata::default();
-    link(&mut metadata, &key(Claude, "child"), "root");
-    let sessions = [("root", parent), ("child", child)].map(|(id, models)| {
+    link(&mut metadata, &key(Claude, "subagent"), "root");
+    let sessions = [("root", parent), ("subagent", subagent)].map(|(id, models)| {
         let mut session = priced(Claude, id, models.iter().map(|usage| usage.cost).sum());
         session.models = models;
         session

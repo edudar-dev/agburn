@@ -180,31 +180,31 @@ fn stale_topology_preserves_related_trees_and_skips_unrelated_spans() {
         b"{\"id\":\"old-root\",\"thread_name\":\"Old Root\"}\n",
     );
     let dir = home.path().join(".codex/sessions/2026/11/30");
-    let (old_root, active_child, active_root, old_child, unrelated) = (
+    let (old_root, active_subagent, active_root, old_subagent, unrelated) = (
         dir.join("old_root.jsonl"),
-        dir.join("active_child.jsonl"),
+        dir.join("active_subagent.jsonl"),
         dir.join("active_root.jsonl"),
-        dir.join("old_child.jsonl"),
+        dir.join("old_subagent.jsonl"),
         dir.join("unrelated.jsonl"),
     );
     write_file(
         &old_root,
         b"{\"payload\":{\"id\":\"old-root\",\"timestamp\":\"2026-11-28T08:00:00Z\"}}\n",
     );
-    write_file(&active_child, b"{\"payload\":{\"id\":\"active-child\",\"parent_thread_id\":\"old-root\",\"timestamp\":\"2026-11-30T10:00:00Z\"}}\n");
+    write_file(&active_subagent, b"{\"payload\":{\"id\":\"active-subagent\",\"parent_thread_id\":\"old-root\",\"timestamp\":\"2026-11-30T10:00:00Z\"}}\n");
     write_file(
         &active_root,
         b"{\"payload\":{\"id\":\"active-root\",\"timestamp\":\"2026-11-30T09:00:00Z\"}}\n",
     );
-    write_file(&old_child, b"{\"payload\":{\"id\":\"old-child\",\"parent_session_id\":\"active-root\",\"timestamp\":\"2026-11-28T07:00:00Z\"}}\n");
+    write_file(&old_subagent, b"{\"payload\":{\"id\":\"old-subagent\",\"parent_session_id\":\"active-root\",\"timestamp\":\"2026-11-28T07:00:00Z\"}}\n");
     write_file(&unrelated, b"{\"payload\":{\"id\":\"unrelated\",\"parent_thread_id\":\"other\",\"timestamp\":\"2026-11-28T06:00:00Z\"}}\n");
 
     let now = SystemTime::now();
     let old_time = now - Duration::from_secs(7200);
-    for p in [&old_root, &old_child, &unrelated] {
+    for p in [&old_root, &old_subagent, &unrelated] {
         set_mtime(p, old_time);
     }
-    for p in [&active_child, &active_root] {
+    for p in [&active_subagent, &active_root] {
         set_mtime(p, now);
     }
 
@@ -218,10 +218,10 @@ fn stale_topology_preserves_related_trees_and_skips_unrelated_spans() {
         old_root_meta.started,
         parse_timestamp("2026-11-28T08:00:00Z")
     );
-    let old_child_meta = meta.get(&codex_key("old-child")).unwrap();
-    assert_eq!(old_child_meta.parent_id.as_deref(), Some("active-root"));
+    let old_subagent_meta = meta.get(&codex_key("old-subagent")).unwrap();
+    assert_eq!(old_subagent_meta.parent_id.as_deref(), Some("active-root"));
     assert_eq!(
-        old_child_meta.started,
+        old_subagent_meta.started,
         parse_timestamp("2026-11-28T07:00:00Z")
     );
     let unrelated_meta = meta.get(&codex_key("unrelated")).unwrap();
@@ -293,9 +293,9 @@ fn compressed_rollouts_supply_parent_links_and_spans() {
     write_compressed(
         &home
             .path()
-            .join(".codex/sessions/2026/11/30/child.jsonl.zst"),
+            .join(".codex/sessions/2026/11/30/subagent.jsonl.zst"),
         concat!(
-            "{\"payload\":{\"id\":\"child\",\"parent_thread_id\":\"root\",",
+            "{\"payload\":{\"id\":\"subagent\",\"parent_thread_id\":\"root\",",
             "\"timestamp\":\"2026-11-30T09:00:00Z\"}}\n",
             "{\"timestamp\":\"2026-11-30T09:30:00Z\"}\n",
             "{\"timestamp\":\"2026-11-30T10:00:00Z\"}\n",
@@ -305,10 +305,10 @@ fn compressed_rollouts_supply_parent_links_and_spans() {
     let mut meta = Metadata::default();
     let warnings = collect_codex(home.path(), None, &mut meta);
     assert!(warnings.is_empty(), "unexpected warnings: {warnings:?}");
-    let child = meta.get(&codex_key("child")).unwrap();
-    assert_eq!(child.parent_id.as_deref(), Some("root"));
-    assert_eq!(child.started, parse_timestamp("2026-11-30T09:00:00Z"));
-    assert_eq!(child.updated, parse_timestamp("2026-11-30T10:00:00Z"));
+    let subagent = meta.get(&codex_key("subagent")).unwrap();
+    assert_eq!(subagent.parent_id.as_deref(), Some("root"));
+    assert_eq!(subagent.started, parse_timestamp("2026-11-30T09:00:00Z"));
+    assert_eq!(subagent.updated, parse_timestamp("2026-11-30T10:00:00Z"));
 }
 
 fn launch_metadata(home: &TempHome) -> Metadata {
@@ -555,9 +555,9 @@ fn truncated_compressed_rollout_keeps_parent_link_and_start() {
 fn archived_rollouts_supply_parent_links_and_spans() {
     let home = TempHome::new("archived");
     write_file(
-        &home.path().join(".codex/archived_sessions/child.jsonl"),
+        &home.path().join(".codex/archived_sessions/subagent.jsonl"),
         concat!(
-            "{\"payload\":{\"id\":\"child\",\"parent_thread_id\":\"root\",",
+            "{\"payload\":{\"id\":\"subagent\",\"parent_thread_id\":\"root\",",
             "\"timestamp\":\"2026-11-30T09:00:00Z\"}}\n",
             "{\"timestamp\":\"2026-11-30T10:00:00Z\"}\n",
         )
@@ -566,10 +566,10 @@ fn archived_rollouts_supply_parent_links_and_spans() {
     let mut meta = Metadata::default();
     let warnings = collect_codex(home.path(), None, &mut meta);
     assert!(warnings.is_empty(), "unexpected warnings: {warnings:?}");
-    let child = meta.get(&codex_key("child")).unwrap();
-    assert_eq!(child.parent_id.as_deref(), Some("root"));
-    assert_eq!(child.started, parse_timestamp("2026-11-30T09:00:00Z"));
-    assert_eq!(child.updated, parse_timestamp("2026-11-30T10:00:00Z"));
+    let subagent = meta.get(&codex_key("subagent")).unwrap();
+    assert_eq!(subagent.parent_id.as_deref(), Some("root"));
+    assert_eq!(subagent.started, parse_timestamp("2026-11-30T09:00:00Z"));
+    assert_eq!(subagent.updated, parse_timestamp("2026-11-30T10:00:00Z"));
 }
 
 #[test]

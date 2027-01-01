@@ -174,23 +174,23 @@ fn prompt_keeps_recorded_and_worker_titles() {
 }
 
 #[test]
-fn linked_cli_child_keeps_its_fallback_even_in_an_unknown_folder() {
+fn linked_cli_subagent_keeps_its_fallback_even_in_an_unknown_folder() {
     let home = TempHome::new("linked-cli");
     let root = home.path().join(".gemini/antigravity-cli-dev");
     let parent = "11111111-1111-1111-1111-111111111111";
-    write_prompts(&root, "child", &["Ignore this"]);
+    write_prompts(&root, "subagent", &["Ignore this"]);
     let link = format!("\x2a\x24{parent}\x32\x24{parent}");
     write_swarm_db(
-        &root.join("conversations/child.db"),
+        &root.join("conversations/subagent.db"),
         "CREATE TABLE trajectory_metadata_blob (data BLOB);",
         Some(link.as_bytes()),
     );
     let mut meta = Metadata::default();
     collect_antigravity(home.path(), &HostDirs::default(), None, &mut meta);
-    let child = meta.get(&ag_key("child")).unwrap();
-    assert_eq!(child.parent_id.as_deref(), Some(parent));
-    assert_eq!(child.source, None);
-    assert_eq!(child.title.as_deref(), Some("(antigravity-cli)"));
+    let subagent = meta.get(&ag_key("subagent")).unwrap();
+    assert_eq!(subagent.parent_id.as_deref(), Some(parent));
+    assert_eq!(subagent.source, None);
+    assert_eq!(subagent.title.as_deref(), Some("(antigravity-cli)"));
 }
 
 #[test]
@@ -508,8 +508,8 @@ fn extracts_parent_id_from_trajectory_metadata_blob_and_ignores_self_links() {
     let conv = home.path().join(".gemini/antigravity/conversations");
 
     let root = "11111111-1111-1111-1111-111111111111";
-    let child = "22222222-2222-2222-2222-222222222222";
-    let grandchild = "33333333-3333-3333-3333-333333333333";
+    let subagent = "22222222-2222-2222-2222-222222222222";
+    let nested_subagent = "33333333-3333-3333-3333-333333333333";
     let self_link = "44444444-4444-4444-4444-444444444444";
     let malformed = "55555555-5555-5555-5555-555555555555";
 
@@ -519,24 +519,24 @@ fn extracts_parent_id_from_trajectory_metadata_blob_and_ignores_self_links() {
         Some(b"plain root metadata"),
     );
 
-    let mut child_blob = b"\x00\x01\x2a\x24".to_vec();
-    child_blob.extend_from_slice(root.as_bytes());
-    child_blob.extend_from_slice(b"\x32\x24");
-    child_blob.extend_from_slice(root.as_bytes());
+    let mut subagent_blob = b"\x00\x01\x2a\x24".to_vec();
+    subagent_blob.extend_from_slice(root.as_bytes());
+    subagent_blob.extend_from_slice(b"\x32\x24");
+    subagent_blob.extend_from_slice(root.as_bytes());
     write_swarm_db(
-        &conv.join(format!("{child}.db")),
+        &conv.join(format!("{subagent}.db")),
         "CREATE TABLE trajectory_metadata_blob (data BLOB);",
-        Some(&child_blob),
+        Some(&subagent_blob),
     );
 
-    let mut grandchild_blob = b"\x2a\x24".to_vec();
-    grandchild_blob.extend_from_slice(child.as_bytes());
-    grandchild_blob.extend_from_slice(b"\x32\x24");
-    grandchild_blob.extend_from_slice(root.as_bytes());
+    let mut nested_subagent_blob = b"\x2a\x24".to_vec();
+    nested_subagent_blob.extend_from_slice(subagent.as_bytes());
+    nested_subagent_blob.extend_from_slice(b"\x32\x24");
+    nested_subagent_blob.extend_from_slice(root.as_bytes());
     write_swarm_db(
-        &conv.join(format!("{grandchild}.db")),
+        &conv.join(format!("{nested_subagent}.db")),
         "CREATE TABLE trajectory_metadata_blob (data BLOB);",
-        Some(&grandchild_blob),
+        Some(&nested_subagent_blob),
     );
 
     let mut self_blob = b"\x2a\x24".to_vec();
@@ -569,14 +569,17 @@ fn extracts_parent_id_from_trajectory_metadata_blob_and_ignores_self_links() {
 
     assert_eq!(meta.get(&ag_key(root)).unwrap().parent_id, None);
     assert_eq!(
-        meta.get(&ag_key(child)).unwrap().parent_id.as_deref(),
+        meta.get(&ag_key(subagent)).unwrap().parent_id.as_deref(),
         Some(root)
     );
     assert_eq!(
-        meta.get(&ag_key(grandchild)).unwrap().parent_id.as_deref(),
-        Some(child)
+        meta.get(&ag_key(nested_subagent))
+            .unwrap()
+            .parent_id
+            .as_deref(),
+        Some(subagent)
     );
-    assert_eq!(meta.root_of(&ag_key(grandchild)), ag_key(root));
+    assert_eq!(meta.root_of(&ag_key(nested_subagent)), ag_key(root));
     assert_eq!(meta.get(&ag_key(self_link)).unwrap().parent_id, None);
     assert_eq!(meta.get(&ag_key(malformed)).unwrap().parent_id, None);
 }
@@ -614,12 +617,12 @@ fn worker_links_require_a_matching_spawn_result_and_preserve_native_parents() {
     let conv = home.path().join(".gemini/antigravity/conversations");
     fs::create_dir_all(&conv).unwrap();
     let parent = "aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa";
-    let child = "bbbbbbbb-bbbb-bbbb-bbbb-bbbbbbbbbbbb";
+    let subagent = "bbbbbbbb-bbbb-bbbb-bbbb-bbbbbbbbbbbb";
     let other = "cccccccc-cccc-cccc-cccc-cccccccccccc";
     let native = "dddddddd-dddd-dddd-dddd-dddddddddddd";
     let link = format!("\x2a\x24{native}\x32\x24{native}");
     write_swarm_db(
-        &conv.join(format!("{child}.db")),
+        &conv.join(format!("{subagent}.db")),
         "CREATE TABLE trajectory_metadata_blob (data BLOB);",
         Some(link.as_bytes()),
     );
@@ -635,7 +638,7 @@ fn worker_links_require_a_matching_spawn_result_and_preserve_native_parents() {
         let payload = format!(
             r#"{{"Arguments":{{}},"ServerName":"{server}","ToolName":"spawn_worker"}}
 {{"_meta":{{}},"content":[],"structuredContent":{{"worker_id":"{worker}","workers":[
-{{"worker_id":"one","session_id":"{child}"}},
+{{"worker_id":"one","session_id":"{subagent}"}},
 {{"worker_id":"two","session_id":"{other}"}},
 {{"worker_id":"three","session_id":"{spawned}"}}]}}}}"#
         );
@@ -646,7 +649,7 @@ fn worker_links_require_a_matching_spawn_result_and_preserve_native_parents() {
     let mut meta = Metadata::default();
     let warnings = collect_antigravity(home.path(), &HostDirs::default(), None, &mut meta);
     assert!(warnings.is_empty());
-    assert_eq!(meta.root_of(&ag_key(child)), ag_key(native));
+    assert_eq!(meta.root_of(&ag_key(subagent)), ag_key(native));
     assert_eq!(meta.root_of(&ag_key(other)), ag_key(other));
     assert_eq!(meta.root_of(&ag_key(spawned)), ag_key(parent));
 }
@@ -657,7 +660,7 @@ fn worker_links_use_the_snapshot_after_a_direct_result_without_a_session() {
     let conv = home.path().join(".gemini/antigravity/conversations");
     fs::create_dir_all(&conv).unwrap();
     let parent = "aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa";
-    let child = "bbbbbbbb-bbbb-bbbb-bbbb-bbbbbbbbbbbb";
+    let subagent = "bbbbbbbb-bbbb-bbbb-bbbb-bbbbbbbbbbbb";
     let db = rusqlite::Connection::open(conv.join(format!("{parent}.db"))).unwrap();
     db.execute_batch("CREATE TABLE steps (step_type INTEGER, step_payload BLOB);")
         .unwrap();
@@ -665,23 +668,23 @@ fn worker_links_use_the_snapshot_after_a_direct_result_without_a_session() {
         r#"{{"Arguments":{{}},"ServerName":"telra_workers","ToolName":"spawn_worker"}}
 {{"worker_id":"one","conversation_id":"{parent}"}}
 {{"content":[],"structuredContent":{{"worker_id":"one","workers":[
-{{"worker_id":"one","session_id":"{child}"}}]}}}}"#
+{{"worker_id":"one","session_id":"{subagent}"}}]}}}}"#
     );
     db.execute("INSERT INTO steps VALUES (132, ?1)", [payload.as_bytes()])
         .unwrap();
     drop(db);
     let mut meta = Metadata::default();
     collect_antigravity(home.path(), &HostDirs::default(), None, &mut meta);
-    assert_eq!(meta.root_of(&ag_key(child)), ag_key(parent));
+    assert_eq!(meta.root_of(&ag_key(subagent)), ag_key(parent));
 }
 
 #[test]
-fn time_window_preserves_stale_antigravity_child_under_active_root() {
+fn time_window_preserves_stale_antigravity_subagent_under_active_root() {
     let home = TempHome::new("ag_stale_tree");
     let conv = home.path().join(".gemini/antigravity/conversations");
 
     let root = "aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa";
-    let stale_child = "bbbbbbbb-bbbb-bbbb-bbbb-bbbbbbbbbbbb";
+    let stale_subagent = "bbbbbbbb-bbbb-bbbb-bbbb-bbbbbbbbbbbb";
     let unrelated_stale = "cccccccc-cccc-cccc-cccc-cccccccccccc";
 
     let root_db = conv.join(format!("{root}.db"));
@@ -697,19 +700,19 @@ fn time_window_preserves_stale_antigravity_child_under_active_root() {
         .set_modified(SystemTime::UNIX_EPOCH + Duration::from_secs(1_764_504_000))
         .unwrap();
 
-    let mut child_blob = b"\x09stale-kid\x42Native swarm worker\x2a\x24".to_vec();
-    child_blob.extend_from_slice(root.as_bytes());
-    child_blob.extend_from_slice(b"\x32\x24");
-    child_blob.extend_from_slice(root.as_bytes());
-    let child_db = conv.join(format!("{stale_child}.db"));
+    let mut subagent_blob = b"\x09stale-sub\x42Native swarm worker\x2a\x24".to_vec();
+    subagent_blob.extend_from_slice(root.as_bytes());
+    subagent_blob.extend_from_slice(b"\x32\x24");
+    subagent_blob.extend_from_slice(root.as_bytes());
+    let subagent_db = conv.join(format!("{stale_subagent}.db"));
     write_swarm_db(
-        &child_db,
+        &subagent_db,
         "CREATE TABLE trajectory_metadata_blob (data BLOB);",
-        Some(&child_blob),
+        Some(&subagent_blob),
     );
     File::options()
         .write(true)
-        .open(&child_db)
+        .open(&subagent_db)
         .unwrap()
         .set_modified(SystemTime::UNIX_EPOCH + Duration::from_secs(1_764_331_200))
         .unwrap();
@@ -732,11 +735,19 @@ fn time_window_preserves_stale_antigravity_child_under_active_root() {
     let warnings = collect_antigravity(home.path(), &HostDirs::default(), since, &mut meta);
     assert!(warnings.is_empty(), "unexpected warnings: {warnings:?}");
 
-    let child_rec = meta.get(&ag_key(stale_child)).expect("stale child kept");
-    assert_eq!(child_rec.parent_id.as_deref(), Some(root));
-    assert_eq!(child_rec.updated, parse_timestamp("2025-11-28T12:00:00Z"));
-    assert!(child_rec.started.is_some());
-    assert_eq!(child_rec.title.as_deref(), Some("Swarm worker: stale-kid"));
+    let subagent_rec = meta
+        .get(&ag_key(stale_subagent))
+        .expect("stale subagent kept");
+    assert_eq!(subagent_rec.parent_id.as_deref(), Some(root));
+    assert_eq!(
+        subagent_rec.updated,
+        parse_timestamp("2025-11-28T12:00:00Z")
+    );
+    assert!(subagent_rec.started.is_some());
+    assert_eq!(
+        subagent_rec.title.as_deref(),
+        Some("Swarm worker: stale-sub")
+    );
     assert!(meta.get(&ag_key(unrelated_stale)).is_none());
 }
 
